@@ -125,7 +125,7 @@ main { grid-area: map; min-height: 0; position: relative; }
 .toast.show { opacity: 1; }
 
 /* ---------- unit popup ---------- */
-.pop { position: absolute; z-index: 4; width: 250px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 14px 40px rgba(0,0,0,.55); padding: 10px 12px 12px; display: none; }
+.pop { position: absolute; z-index: 4; width: 270px; max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 14px 40px rgba(0,0,0,.55); padding: 10px 12px 12px; display: none; }
 .pop.show { display: block; }
 .pop-h, .unitcard .pop-h { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; margin-bottom: 8px; }
 .pop-h b { display: block; font: 700 18px/1.05 var(--ui); }
@@ -141,6 +141,11 @@ main { grid-area: map; min-height: 0; position: relative; }
 .unitcard ul li, .pop ul li { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); }
 .unitcard ul li span:last-child, .pop ul li span:last-child { color: var(--ink); text-align: right; }
 .unitcard .note, .pop .note { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+.opills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.opill { padding: 6px 11px; min-height: 34px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); font: 600 14px/1 var(--ui); letter-spacing: .03em; cursor: pointer; }
+.opill[aria-selected="true"] { background: var(--ink); color: var(--bg, #1c1a14); border-color: var(--ink); }
+.opill.dim { opacity: .55; }
+.otitle { font: 700 16px/1 var(--ui); letter-spacing: .04em; text-transform: uppercase; }
 .order { display: grid; gap: 6px; padding: 10px; background: var(--panel-2); border-radius: 5px; margin-top: 6px; }
 .order p { margin: 0; font-size: 13px; color: var(--muted); }
 .order button { width: 100%; }
@@ -429,7 +434,7 @@ table.crt th { color: var(--muted); font-weight: 600; }
   .trayhead h3 { margin: 6px 0 0; font: 600 14px/1 var(--ui); text-transform: uppercase; letter-spacing: .14em; color: var(--signal); }
   .trayhead button { display: block; background: transparent; border: 0; color: var(--muted); font-size: 22px; padding: 4px 6px; }
   .traybody { flex: initial; padding: 12px 14px 14px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-  .pop { width: min(250px, calc(100vw - 24px)); }
+  .pop { width: min(300px, calc(100vw - 24px)); }
   .cover h2 { font-size: 36px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -2302,7 +2307,7 @@ const Engine = (() => {
       const wk = u.work, k = K(...wk.hex);
       if (wk.from !== K(u.c, u.r)) { u.work = null; continue; }
       if (wk.task === 'fortify' && --wk.left > 0) continue;
-      if (wk.task === 'bridge') { s.camp.bridges[k] = 1; delete s.camp.blown[k]; log(s, 'move', `${unitLabel(s, u)} bridges the river at ${k}`); }
+      if (wk.task === 'bridge') { s.camp.bridges[k] = 1; delete s.camp.blown[k]; log(s, 'move', `${unitLabel(s, u)} bridges the river in hex ${String(wk.hex[0] + 1).padStart(2, '0')}${String(wk.hex[1] + 1).padStart(2, '0')}`); }
       if (wk.task === 'fortify') { s.camp.forts[k] = 1; log(s, 'move', `${unitLabel(s, u)} completes fortifications`); }
       if (wk.task === 'mines') { s.camp.mines[k] = side; log(s, 'move', `${unitLabel(s, u)} lays a minefield`); }
       if (wk.task === 'clear') { delete s.camp.mines[k]; log(s, 'move', `${unitLabel(s, u)} clears a minefield`); }
@@ -4298,7 +4303,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.29.1', BUILD = '2026-11-28';
+  const VERSION = '0.30.0', BUILD = '2026-11-28';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -4566,7 +4571,7 @@ const TerrainArt = (() => {
     o += `<defs><clipPath id="hexclip"><polygon points="${hexPts(0, 0, S + 0.6)}"/></clipPath></defs>`;
     const art = artURL ? `<image href="${artURL}" x="0" y="0" width="${mapW.toFixed(1)}" height="${mapH.toFixed(1)}" preserveAspectRatio="none"/>` : '';
     o += hexes + art + glyph + `<g fill="none" stroke="${useTex ? 'rgba(64,52,30,.22)' : th.grid}" stroke-width="1">${grid}</g>`;
-    o += `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="rgba(30,50,70,.25)" stroke-width="8.5">${rivers}</g><g stroke="${th.river}" stroke-width="6" opacity=".95">${rivers}</g><g stroke="rgba(255,255,255,.22)" stroke-width="1.6" transform="translate(-1,-1)">${rivers}</g></g>`;
+    o += `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="rgba(30,50,70,.25)" stroke-width="8.5">${rivers}</g><g class="riv" stroke="${th.river}" stroke-width="6" opacity=".95">${rivers}</g><g stroke="rgba(255,255,255,.22)" stroke-width="1.6" transform="translate(-1,-1)">${rivers}</g></g>`;
     o += `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="rgba(255,250,230,.55)" stroke-width="5.5">${roads}</g><g stroke="${th.road}" stroke-width="2.6" stroke-dasharray="7 3">${roads}</g></g>`;
     if (m.railPaths.length) { // railways: dark line with cross ties
       let rails = ''; for (const p of m.railPaths) rails += `<path d="${curvePath(p, false)}"/>`;
@@ -4702,7 +4707,12 @@ const TerrainArt = (() => {
     o += territory(v, who);
     if (E.weather(state) === 'mud') o += `<rect x="-22" y="-22" width="${mapW + 44}" height="${mapH + 44}" fill="rgba(96,66,30,.16)"/>`;
     const at = k => center(...P(k));
-    for (const k of Object.keys(cp.forts)) { const [x, y] = at(k); o += `<polygon points="${hexPts(x, y, S - 4)}" fill="none" stroke="#4a3b2b" stroke-width="3.2" stroke-dasharray="5 3"/>`; }
+    for (const k of Object.keys(cp.forts)) {
+      // fortified hex: a bold dashed ring and a small castle on the hex's left point (clear of the counter)
+      const [x, y] = at(k), cx = x - S * 0.74, cy = y + S * 0.04;
+      o += `<polygon points="${hexPts(x, y, S - 4)}" fill="none" stroke="rgba(255,248,230,.75)" stroke-width="5.5"/><polygon points="${hexPts(x, y, S - 4)}" fill="none" stroke="#3a2e20" stroke-width="3.2" stroke-dasharray="6 3.5"/>`;
+      o += `<g transform="translate(${cx.toFixed(1)},${cy.toFixed(1)})" aria-label="Fortified"><path d="M-7 6V-3h2.4v-3h2.4v3h1.6v-3h2.4v3h1.6v-3h2.4v3H7v9z" fill="#3a2e20" stroke="#f3ead2" stroke-width="1.1" stroke-linejoin="round"/><path d="M-1.6 6v-3.4a1.6 1.6 0 0 1 3.2 0V6z" fill="#f3ead2"/></g>`;
+    }
     for (const k of Object.keys(cp.bridges)) { const [x, y, a] = riverSpot(m, k); o += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${a.toFixed(0)})"><rect x="-5" y="-12" width="10" height="24" rx="1.5" fill="#7a5a36" stroke="#2a1e12" stroke-width="1.2"/><path d="M-5 -6h10M-5 0h10M-5 6h10" stroke="#2a1e12" stroke-width=".8"/><path d="M-7 -12v24M7 -12v24" stroke="#2a1e12" stroke-width="1.6" stroke-linecap="round"/></g>`; }
     for (const k of Object.keys(cp.blown)) { const [x, y, a] = riverSpot(m, k); o += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${a.toFixed(0)})"><rect x="-5" y="-12" width="10" height="7" fill="#7a5a36" stroke="#2a1e12" stroke-width="1"/><rect x="-5" y="5" width="10" height="7" fill="#7a5a36" stroke="#2a1e12" stroke-width="1"/><path d="M-7 -5l14 10M7 -5l-14 10" stroke="#c0392b" stroke-width="3" stroke-linecap="round"/></g>`; }
     for (const [k, sd] of Object.entries(cp.mines)) { const [x, y] = at(k); o += `<g transform="translate(${x - 14},${y + 10})"><path d="M0 -6l6 10h-12z" fill="#e9c22e" stroke="#1a1e18" stroke-width="1"/><text y="3" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="7" fill="#1a1e18">M</text></g>`; }
@@ -4750,6 +4760,7 @@ const TerrainArt = (() => {
         for (const k of net.keys()) if (!wet.has(k)) { const [x, y] = center(...P(k)); o += `<circle cx="${x}" cy="${(y + S * 0.52).toFixed(1)}" r="4.6" fill="#d88a2a" stroke="#fff3dc" stroke-width="1.2"/>`; }
       }
     }
+    if (pickOrder) for (const k of pickOrder.hexes) { const [x, y] = center(...P(k)); o += `<polygon points="${hexPts(x, y, S - 3)}" fill="rgba(90,200,120,.28)" stroke="#2f8a4a" stroke-width="3"/><text x="${x}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="12" fill="#1d4a2a" stroke="#fff" stroke-width="3" paint-order="stroke">${hexId(...P(k))}</text>`; }
     const su = sel != null ? E.byId(v, sel) : null;
     if (route && (!su || route.unit !== sel)) route = null;
     if (su && route) o += pathLine(route.path.length > 1 ? route.path : [route.path[0], route.path[0]], '#4ea0d8', { w: 3.4 });
@@ -4878,47 +4889,61 @@ const TerrainArt = (() => {
     }
     pop = { kind, unit: unitId }; popAt = Date.now(); renderDyn(); renderPop();
   }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && pickOrder) { pickOrder = null; render(); } });
   function closePop() { if (!pop) return; pop = null; $('pop').classList.remove('show'); renderDyn(); }
-  function orderBlock(u) {
-    const mine = u.side === state.active && !isAI(u.side) && !aiBusy && !state.winner;
+  // ---------- orders: a row of pills; the chosen order's description and button below ----------
+  let ordSel = {};          // unit id -> chosen order id
+  let pickOrder = null;     // { unit, task, hexes: [k…], verb } while choosing a hex on the map
+  function orderList(u) {
+    const mine = u.side === state.active && !isAI(u.side) && !aiBusy && !state.winner, out = [];
+    const real = E.byId(state, u.id);
     let why = '';
     if (!mine) why = u.side === state.active ? 'The computer commands this unit.' : 'Orders can only be given to your own units on your turn.';
     else if (state.phase !== 'move') why = 'Orders are given in the movement phase.';
     else if (u.dig === 'dug') why = 'Already entrenched. It keeps the bonus until it moves.';
     else if (u.dig === 'digging') why = 'Already digging in.';
-    else if (E.byId(state, u.id).moved) why = 'This unit has already moved this turn.';
-    else if (E.byId(state, u.id).oos) why = 'Out of supply: it cannot dig in.';
-    return `<div class="order"><b style="font:700 16px/1 var(--ui);letter-spacing:.04em;text-transform:uppercase">Entrench</b><p>Stay put and dig in. If not attacked before your next turn, it defends at +${Math.round(E.DEF.dug * 100)}% until it moves.</p>
-        <button type="button" class="primary" data-pop="entrench" data-unit="${u.id}" ${why ? 'disabled' : ''}>Entrench</button>${why ? `<p style="color:var(--signal)">${esc(why)}</p>` : ''}</div>` + campOrders(u, mine);
-  }
-  // Would this order be accepted? Tried on a copy of the game; returns the refusal, or ''.
-  function tryAct(a) { const c = JSON.parse(JSON.stringify(state)); const r = E.apply(c, a); return r.error || ''; }
-  function campOrders(u, mine) {
-    if (!state.camp || !mine || state.phase !== 'move' || u.type === 'unk') return '';
-    const m = E.getMap(state.scen), real = E.byId(state, u.id), opts = [];
-    const add = (title, text, a, label) => { const why = tryAct(a); opts.push(`<div class="order"><b style="font:700 16px/1 var(--ui);letter-spacing:.04em;text-transform:uppercase">${title}</b><p>${text}</p><button type="button" class="primary" data-camp='${JSON.stringify(a)}' ${why ? 'disabled' : ''}>${label}</button>${why ? `<p style="color:var(--signal)">${esc(why)}</p>` : ''}</div>`); };
+    else if (real && real.moved) why = 'This unit has already moved this turn.';
+    else if (real && real.oos) why = 'Out of supply: it cannot dig in.';
+    out.push({ id: 'entrench', title: 'Entrench', text: `Stay put and dig in. If not attacked before your next turn, it defends at +${Math.round(E.DEF.dug * 100)}% until it moves.`, a: { t: 'entrench', unit: u.id }, label: 'Entrench', why });
+    if (!state.camp || !mine || state.phase !== 'move' || u.type === 'unk') return out;
+    const m = E.getMap(state.scen), add = (id, title, text, a, label) => out.push({ id, title, text, a, label, why: tryAct(a) });
+    // a hex-picking order: valid neighbouring hexes light up on the map
+    const pick = (id, title, text, task, hexes, label, verb) => {
+      const ok = hexes.filter(h => !tryAct({ t: 'work', unit: u.id, task, hex: h }));
+      out.push({ id, title, text, pick: { unit: u.id, task, hexes: ok.map(h => K(...h)), verb }, label, why: ok.length ? '' : hexes.length ? tryAct({ t: 'work', unit: u.id, task, hex: hexes[0] }) : 'Nowhere to do that here.' });
+    };
     const kv = sc().campaign.kiev;
     if (kv && u.type === 'hq' && u.name === kv.hq && u.side === kv.side && !state.camp.kievDone && state.turn >= kv.from && state.turn <= kv.to) {
       const kg = E.kievGroup(state);
-      add('Send south to Kiev', `Hitler's order of August 1941. ${kg.units ? `${kg.units.length - 1} panzer and motorized divisions within 3 hexes go with this HQ` : 'This HQ and every panzer or motorized division within 3 hexes go'}, leave the map for ${kv.away} turns and come back tired at the south edge. Germany gains ${kv.vp} VP for the Kiev pocket and ${kv.cut} Soviet reinforcements due later never arrive. Decide by turn ${kv.to}.`, { t: 'kiev' }, 'Go to Kiev');
+      add('kiev', 'Send south to Kiev', `Hitler's order of August 1941. ${kg.units ? `${kg.units.length - 1} panzer and motorized divisions within 3 hexes go with this HQ` : 'This HQ and every panzer or motorized division within 3 hexes go'}, leave the map for ${kv.away} turns and come back tired at the south edge. Germany gains ${kv.vp} VP for the Kiev pocket and ${kv.cut} Soviet reinforcements due later never arrive. Decide by turn ${kv.to}.`, { t: 'kiev' }, 'Go to Kiev');
     }
-    if (real.steps < 2 && !E.TYPES[real.type].steps) add('Replacements', `Bring it back to full strength for 1 replacement point (you have ${fmtN(state.camp.rp[state.active])}). Needs supply, an HQ within 3 hexes, and no enemy next to it.`, { t: 'replace', unit: u.id }, 'Replace');
-    const here = K(u.c, u.r), hi = E.hexInfo(m, here);
+    if (real.steps < 2 && !E.TYPES[real.type].steps) add('replace', 'Replacements', `Bring it back to full strength for 1 replacement point (you have ${fmtN(state.camp.rp[state.active])}). Needs supply, an HQ within 3 hexes, and no enemy next to it.`, { t: 'replace', unit: u.id }, 'Replace');
+    const here = K(u.c, u.r);
     const hasBridge = k => m.river.has(k) && !state.camp.blown[k] && (state.camp.bridges[k] || [...m.roadEdges].some(e => e.endsWith('|' + k)));
-    if (hasBridge(here)) add('Demolish bridge', 'Blow the bridge this unit stands on. Nobody can then cross here without stopping until engineers rebuild it.', { t: 'work', unit: u.id, task: 'demolish' }, 'Blow bridge');
     if (u.type === 'eng') {
       const nb = E.nbrs(m, u.c, u.r).map(([c, r]) => [c, r]);
-      for (const h of nb.filter(h => m.river.has(K(...h)))) {
-        add(`Bridge hex ${hexId(...h)}`, 'Spend the turn bridging this river hex. From your next turn anyone crosses it without stopping, until it is blown.', { t: 'work', unit: u.id, task: 'bridge', hex: h }, 'Build bridge');
-        if (hasBridge(K(...h))) add(`Demolish hex ${hexId(...h)}`, 'Blow the bridge in this neighbouring river hex.', { t: 'work', unit: u.id, task: 'demolish', hex: h }, 'Blow bridge');
-      }
-      add('Fortify', 'Spend 2 turns here building fortifications: +50% defense for whoever holds the hex, for the rest of the campaign.', { t: 'work', unit: u.id, task: 'fortify' }, 'Fortify');
-      add('Lay mines', 'Spend the turn mining this hex. Enemy units entering it stop and become Tired. Move off it next turn.', { t: 'work', unit: u.id, task: 'mines' }, 'Lay mines');
-      for (const h of nb.filter(h => state.camp.mines[K(...h)] && state.camp.mines[K(...h)] !== u.side)) add(`Clear mines ${hexId(...h)}`, 'Spend the turn clearing this enemy minefield.', { t: 'work', unit: u.id, task: 'clear', hex: h }, 'Clear');
-      if (E.weather(state) === 'mud') add('Corduroy road', 'Lay logs on this road hex so it stays fast through the mud.', { t: 'work', unit: u.id, task: 'cord' }, 'Lay corduroy');
-    }
-    return opts.join('');
+      pick('bridge', 'Build bridge', 'Engineers bridge a river hex next to them (not the one they stand in). It takes the turn; from your next turn anyone crosses there without stopping, until it is blown.', 'bridge', nb.filter(h => m.river.has(K(...h))), 'Choose hex on map', 'bridge');
+      const blow = nb.filter(h => hasBridge(K(...h))); if (hasBridge(here)) blow.unshift([u.c, u.r]);
+      if (blow.length) pick('demolish', 'Blow bridge', 'Blow a bridge here or next to the engineers. Nobody crosses there without stopping until it is rebuilt.', 'demolish', blow, 'Choose hex on map', 'blow the bridge in');
+      add('fortify', 'Fortify', 'Spend 2 turns here building fortifications: +50% defense for whoever holds the hex, for the rest of the campaign.', { t: 'work', unit: u.id, task: 'fortify' }, 'Fortify');
+      add('mines', 'Lay mines', 'Spend the turn mining this hex. Enemy units entering it stop and become Tired. Move off it next turn.', { t: 'work', unit: u.id, task: 'mines' }, 'Lay mines');
+      const mn = nb.filter(h => state.camp.mines[K(...h)] && state.camp.mines[K(...h)] !== u.side);
+      if (mn.length) pick('clear', 'Clear mines', 'Spend the turn clearing an enemy minefield next to the engineers.', 'clear', mn, 'Choose hex on map', 'clear the mines in');
+      if (E.weather(state) === 'mud') add('cord', 'Corduroy road', 'Lay logs on this road hex so it stays fast through the mud.', { t: 'work', unit: u.id, task: 'cord' }, 'Lay corduroy');
+    } else if (hasBridge(here)) add('demolish', 'Blow bridge', 'Blow the bridge this unit stands on. Nobody can then cross here without stopping until engineers rebuild it.', { t: 'work', unit: u.id, task: 'demolish' }, 'Blow bridge');
+    return out;
   }
+  function orderBlock(u) {
+    const list = orderList(u);
+    let cur = list.find(o => o.id === ordSel[u.id]) || list.find(o => !o.why) || list[0];
+    const pills = list.length > 1 ? `<div class="opills" role="tablist" aria-label="Orders">${list.map(o => `<button type="button" role="tab" class="opill${o.why ? ' dim' : ''}" data-opill="${o.id}" data-unit="${u.id}" aria-selected="${o === cur}">${esc(o.title)}</button>`).join('')}</div>` : '';
+    const btn = cur.pick
+      ? `<button type="button" class="primary" data-opick='${JSON.stringify(cur.pick).replace(/'/g, '&#39;')}' ${cur.why ? 'disabled' : ''}>${esc(cur.label)}</button>`
+      : `<button type="button" class="primary" data-camp='${JSON.stringify(cur.a).replace(/'/g, '&#39;')}' ${cur.why ? 'disabled' : ''}>${esc(cur.label)}</button>`;
+    return `${pills}<div class="order" role="tabpanel"><b class="otitle">${esc(cur.title)}</b><p>${cur.text}</p>${btn}${cur.why ? `<p style="color:var(--signal)">${esc(cur.why)}</p>` : ''}</div>`;
+  }
+  // Would this order be accepted? Tried on a copy of the game; returns the refusal, or ''.
+  function tryAct(a) { const c = JSON.parse(JSON.stringify(state)); const r = E.apply(c, a); return r.error || ''; }
   const fmtN = n => (Math.round(n * 10) / 10).toString();
   function statsHTML(f, base, dv) {
     const st = (lbl, val, b) => `<div><small>${lbl}</small><b class="${val < b ? 'down' : val > b ? 'up' : ''}">${fmtN(val)}</b></div>`;
@@ -4961,7 +4986,16 @@ const TerrainArt = (() => {
     }
     el.style.left = left + 'px'; el.style.top = top + 'px';
   }
-  const campClick = e => { const b = e.target.closest('[data-camp]'); if (!b || b.disabled) return false; const a = JSON.parse(b.dataset.camp); closePop(); const r = act(a); if (!r.error) toast2(a.t === 'replace' ? 'Back to full strength.' : 'Orders given.'); return true; };
+  const campClick = e => {
+    const pl = e.target.closest('[data-opill]');
+    if (pl) { ordSel[pl.dataset.unit] = pl.dataset.opill; if (pop) renderPop(); render(); return true; }
+    const pk = e.target.closest('[data-opick]');
+    if (pk && !pk.disabled) { pickOrder = JSON.parse(pk.dataset.opick); closePop(); if (PHONE.matches) closeTray(); render(); return true; }
+    const b = e.target.closest('[data-camp]'); if (!b || b.disabled) return false;
+    const a = JSON.parse(b.dataset.camp); closePop(); const r = act(a);
+    if (!r.error) toast2(a.t === 'replace' ? 'Back to full strength.' : a.t === 'entrench' ? 'Digging in. Entrenched at the start of your next turn if not attacked.' : 'Orders given.');
+    return true;
+  };
   $('detail').addEventListener('click', e => {
     if (campClick(e)) return;
     const b = e.target.closest('[data-pop="entrench"]'); if (!b) return;
@@ -5196,7 +5230,8 @@ const TerrainArt = (() => {
         : `<li class="${l.kind}" style="border-left-color:${hexA(c, 0.9)}">${esc(l.text)}</li>`;
     }).join('');
     let hint;
-    if (mapOnly) hint = 'Map only: units are hidden; tinted hexes show where they stand. Tap Map only again to bring them back.';
+    if (pickOrder) hint = `Click a lit hex to ${pickOrder.verb} it. Click anywhere else to cancel.`;
+    else if (mapOnly) hint = 'Map only: units are hidden; tinted hexes show where they stand. Tap Map only again to bring them back.';
     else if (state.winner) hint = `Game over. ${state.winner.reason}.`;
     else if (aiBusy || isAI(state.active)) hint = `${side.name} (computer) is ${state.phase === 'move' ? 'moving' : 'attacking'}…`;
     else if (mode === 'intel' && state.camp && state.fog && state.camp.flights[state.active] > 0 && state.phase === 'move' && !isAI(state.active)) hint = `Air recon: click a hex to fly over it (${state.camp.flights[state.active]} left). Badges show estimated enemy strength where you cannot see: 1 bar light, 3 heavy.`;
@@ -5272,6 +5307,12 @@ const TerrainArt = (() => {
   }
   function onHex(c, r) {
     if (fxBusy) return;
+    if (pickOrder) {
+      const po = pickOrder, k = K(c, r); pickOrder = null;
+      if (po.hexes.includes(k)) { const rr = act({ t: 'work', unit: po.unit, task: po.task, hex: [c, r] }); if (!rr.error) toast2(`Orders given: ${po.verb} hex ${hexId(c, r)}. Undo if that was a slip.`); }
+      else { toast('Cancelled: that hex was not one of the lit ones.'); render(); }
+      return;
+    }
     if (mapOnly) { info = K(c, r); closePop(); if (!PHONE.matches) openTray('unit'); render(); return; }
     const k = K(c, r), v = V(), u = E.occMap(v).get(k);
     if (mode === 'intel' && state.camp && state.fog && state.camp.flights[state.active] > 0 && state.phase === 'move' && !isAI(state.active) && !aiBusy && !state.winner) {
@@ -5740,7 +5781,7 @@ const TerrainArt = (() => {
     if (state.winner) { showWinner(); return; }
     if (isAI(state.active)) { runAI(); return; }
     smartFit(); render();
-    await showTurnModal();
+    if (briefOn()) openBrief(); else await showTurnModal();
   }
 
   // ---------- cover screens ----------
@@ -6210,6 +6251,7 @@ const TerrainArt = (() => {
     if (email) { g.mode = 'email'; g.gid = seed().toString(36); }
     $('newDlg').close(); closeTray();
     setState(g); persist();
+    if (!email && !isAI(g.active)) setTimeout(() => openBrief(), 500);
     if (email) { setMySide(pickMe); render(); if (pickMe !== 'A') { showWaiting(true); return; } smartFit(); toast2(`Your turn: ${sideOf('A').name}`); return; }
     if (!isAI('A')) { if (hasAI()) { smartFit(); toast2(`Your turn: ${sideOf('A').name}`); } else showHandoff('Turn 1 · New game'); }
   });
@@ -6272,7 +6314,7 @@ const TerrainArt = (() => {
   }
   window.claude?.hot?.snapshot?.(() => ({ state }));
   window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-  window.Hexfront = { get state() { return state; }, act, setState, openTray };
+  window.Hexfront = { get state() { return state; }, act, setState, openTray, center, get S() { return S; } };
 })();
 
 </script>
