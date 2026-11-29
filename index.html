@@ -317,6 +317,10 @@ dialog::backdrop { background: rgba(8,10,7,.72); }
 @media (max-width: 560px) { .bwmap { grid-template-columns: 1fr; } }
 .qrbox { display: grid; place-items: center; background: #fff; border-radius: 8px; padding: 14px; }
 .qrbox canvas, .qrbox video { width: min(420px, 100%); height: auto; aspect-ratio: 1; display: block; object-fit: cover; image-rendering: pixelated; }
+.ladder { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0 10px; font-size: 12px; }
+.ladder span { padding: 3px 7px; border: 1px solid var(--line, #c9c1ad); border-radius: 999px; color: var(--muted); }
+.ladder span.on { background: #e8a838; color: #1b1813; border-color: transparent; font-weight: 700; }
+.ladder i { font-style: normal; color: var(--muted); }
 .tbrief { max-width: min(660px, calc(100vw - 24px)); background: transparent; border: 0; box-shadow: none; overflow: visible; }
 .tbrief .paper { position: relative; background: #efe6cf linear-gradient(180deg, rgba(255,255,255,.35), rgba(120,96,50,.08)); color: #2b2418; border-radius: 3px; box-shadow: 0 24px 70px rgba(0,0,0,.65), inset 0 0 60px rgba(120,90,40,.18); padding: 22px 26px 18px; font-family: 'Special Elite', 'Courier New', monospace; max-height: calc(100vh - 40px); overflow: auto; }
 .hqhead { display: grid; grid-template-columns: 74px 1fr; gap: 14px; align-items: center; padding-bottom: 12px; border-bottom: 3px double #4a3d28; }
@@ -552,7 +556,7 @@ table.crt th { color: var(--muted); font-weight: 600; }
 <dialog id="newDlg"><div class="dlg">
   <div id="newPick">
     <h2>New game</h2>
-    <div class="seg ntabs" id="newTabs" role="tablist"><button type="button" data-tab="scen" aria-pressed="true">Scenarios</button><button type="button" data-tab="camp" aria-pressed="false">Campaigns</button></div>
+    <div class="seg ntabs" id="newTabs" role="tablist"><button type="button" data-tab="scen" aria-pressed="true">Scenarios</button><button type="button" data-tab="camp" aria-pressed="false">Campaigns</button><button type="button" data-tab="theater" aria-pressed="false">Theaters</button></div>
     <div class="slist" id="scenCards"></div>
   </div>
   <div id="setup" hidden></div>
@@ -897,147 +901,6 @@ const EXTRA_SCEN = {
       ['B', 'inf', 12, 10, 'Superga'], ['B', 'arm', 16, 11, 'Centauro'], ['B', 'inf', 18, 8, 'Spezia'],
     ],
   },
-  cw2k: {
-    id: 'cw2k', name: 'Civil War 2K: Battle of DC', setting: 'Near future', vertical: true,
-    blurb: "It began at the Woodrow Wilson Bridge. On a wet March night a Virginia Guard convoy and a federal police column met at the checkpoint in the middle of the span, a shot was fired, and by dawn fourteen men were dead and the footage was everywhere. Eleven southern states recalled their Guard units, seized the bases on their soil and proclaimed the Southern Movement Alliance. Now the two armies face each other from the West Virginia hills to the Chesapeake. The Union holds a belt of northern Virginia in front of Washington; the Alliance holds the Shenandoah and everything south of Manassas. The Alliance needs 40 victory points by turn 12, or wins by taking Washington and holding it through the next Union turn; the Union wins the same way by taking Richmond.",
-    situation: 'The Union and the Southern Movement Alliance face each other from the West Virginia hills to the Chesapeake; the Union holds northern Virginia as a buffer in front of Washington',
-    maxTurns: 12, capHold: true, victory: { type: 'target', side: 'A', vp: 40 }, supplyRange: Infinity, theme: 'temperate',
-    sides: {
-      A: { name: 'Southern Movement Alliance', short: 'Alliance', color: '#9b3328', ink: '#f8eee2', edge: 'S', flag: 'sma' },
-      B: { name: 'Union', short: 'Union', color: '#3b5a86', ink: '#f2efe4', edge: 'N', flag: 'union' },
-    },
-    terrainNames: { m: 'Appalachian ridges', w: 'Chesapeake Bay and the Atlantic', h: 'hills', s: 'tidal marsh' },
-    rows: [
-      'fffffhhhh..ffff..fffffhhhhhf....',
-      'hfffh..f.h.fh.f..ffhhfffffff.hf.',
-      'fhff.hf.ff.fhfm..fhfffhfhfff.f.f',
-      '.fhfhfffh.fffmh...h.fff..hh.fh.f',
-      'hhhhhfhfhffhhm..........hh.hf...',
-      'f.h.hhfff.hmmm..f..f..ff........',
-      '.hhfffhfffhhmfh....f.hf......ff.',
-      'hff.fffffhhhhmh....h..f..f..fs.f',
-      'fhffffffhhh..mmfmf....f...f...f.',
-      '.f.f..fffmhhhmm.m..h......s.fff.',
-      'hf.ffhhfhfh.hmfmm....ffffw...f.f',
-      'ffffff.hmh..m.fm..h...w..w.s..fw',
-      '.ffhh.fmmmfm.f.......wwf.f.....w',
-      'h.hffhfmhh..h.m......wf..fwffwww',
-      'ffffff.mhm.mmmf....ffw.f..wwfwww',
-      '.hfhfhfhmmhm.m....h..w.sf..wwwww',
-      'hfhhffmmmhm.mff.ff...w...ffwwwww',
-      'ffhfffmmmhfmmff.f....wff.f.wwwww',
-      '..hf.hmh.hfm........fws.f..wwwww',
-      'hhhhfmm.h.m.h..fff.ffwsff.fwwwww',
-      'fffm.mfmhmmf..h......fw....wwwww',
-      '..f.mmm..m..f.f.h...f.wf..wwwwww',
-      'hf.mhhf.m.hh..........w..swwwwww',
-      'ffmm.m.mm...fff...f...w..wwwwwww',
-      '.mmhf...ff.h......ff..wf.wwwwwww',
-      'hm.fmmm...fffff...f...w.wwwwwwww',
-      'fhhh.mfhh.f...h.f.....wwwwwwwwww',
-      '.m..mff.....f...f....fwwwwwwwwww',
-      'hh.mhh..fff..fh.ff.f.fwwwwwwwwww',
-      'f.m....ffh....f....fs..wwwwwwwww',
-      '.mmh..f...f..h.....fssf.wwwwwwww',
-      'hm..fh..........ff...s..wwwwwwww',
-    ],
-    rivers: [[[10, 10], [12, 11], [14, 12], [16, 14], [17, 15], [18, 15], [18, 16], [16, 18], [18, 19], [19, 20], [21, 21]], [[7, 13], [8, 11], [10, 10]], [[8, 20], [10, 17], [12, 15], [14, 12]], [[19, 0], [19, 2], [18, 6], [20, 8], [22, 11]], [[27, 0], [26, 4], [28, 6], [27, 8], [25, 10]], [[22, 3], [23, 6], [26, 8]], [[12, 16], [16, 19], [18, 21], [21, 24]], [[4, 22], [6, 24], [8, 25], [12, 24], [16, 24], [17, 26], [19, 27], [20, 28]], [[13, 21], [17, 22], [19, 24], [20, 26]], [[4, 26], [8, 28], [11, 30], [13, 31]], [[9, 25], [16, 26], [17, 26]], [[4, 10], [4, 8], [4, 5], [1, 4], [0, 4]], [[6, 0], [6, 3], [4, 5]], [[13, 6], [16, 5], [18, 5]]],
-    roads: [[[16, 31], [16, 26], [16, 24], [16, 19], [16, 18], [18, 16], [18, 15], [20, 13], [25, 10], [26, 8], [28, 6], [31, 5]], [[-1, 30], [4, 26], [8, 20], [9, 18], [12, 13], [14, 10], [15, 8], [18, 6], [20, 3], [21, 0]], [[14, 10], [16, 12], [20, 13]], [[16, 12], [18, 15]], [[14, 10], [10, 10], [4, 10], [0, 10]], [[4, 5], [9, 6], [18, 6], [23, 6], [26, 7], [28, 6]], [[18, 6], [19, 8], [20, 13]], [[18, 6], [21, 8], [26, 8]], [[23, 6], [25, 4], [24, 0]], [[25, 4], [30, 3]], [[18, 15], [16, 16], [12, 15], [12, 13]], [[21, 28], [19, 26], [16, 24], [11, 21], [8, 20], [0, 22]], [[18, 15], [20, 15], [24, 19], [22, 26], [22, 28], [21, 29]], [[26, 8], [30, 12]], [[25, 10], [25, 13], [24, 19]], [[11, 21], [8, 25], [7, 30]], [[16, 24], [11, 26], [8, 25], [4, 26]], [[16, 26], [15, 30], [15, 31]], [[21, 29], [15, 30], [7, 30]], [[4, 5], [4, 10], [2, 13], [4, 15], [9, 18]], [[4, 5], [11, 4], [14, 3], [19, 2]], [[16, 19], [13, 18], [11, 21]]],
-    cities: [
-      {"name": "Pittsburgh", "c": 4, "r": 5, "vp": 3, "owner": "B", "supply": true},
-      {"name": "Morgantown", "c": 4, "r": 10, "vp": 1, "owner": "B"},
-      {"name": "Clarksburg", "c": 2, "r": 13, "vp": 1, "owner": "B"},
-      {"name": "Altoona", "c": 11, "r": 4, "vp": 1, "owner": "B"},
-      {"name": "Johnstown", "c": 9, "r": 6, "vp": 1, "owner": "B"},
-      {"name": "State College", "c": 14, "r": 3, "vp": 1, "owner": "B"},
-      {"name": "Harrisburg", "c": 18, "r": 6, "vp": 2, "owner": "B", "supply": true},
-      {"name": "Lancaster", "c": 21, "r": 8, "vp": 1, "owner": "B"},
-      {"name": "York", "c": 19, "r": 8, "vp": 1, "owner": "B"},
-      {"name": "Reading", "c": 23, "r": 6, "vp": 1, "owner": "B"},
-      {"name": "Allentown", "c": 25, "r": 4, "vp": 2, "owner": "B"},
-      {"name": "Philadelphia", "c": 26, "r": 8, "vp": 4, "owner": "B", "supply": true},
-      {"name": "Trenton", "c": 28, "r": 6, "vp": 2, "owner": "B", "supply": true},
-      {"name": "Atlantic City", "c": 30, "r": 12, "vp": 1, "owner": "B"},
-      {"name": "Wilmington", "c": 26, "r": 10, "vp": 1, "owner": "B"},
-      {"name": "Dover", "c": 25, "r": 13, "vp": 1, "owner": "B"},
-      {"name": "Salisbury", "c": 24, "r": 19, "vp": 1, "owner": "A"},
-      {"name": "Gettysburg", "c": 17, "r": 9, "vp": 1, "owner": "B"},
-      {"name": "Chambersburg", "c": 15, "r": 8, "vp": 1, "owner": "B"},
-      {"name": "Hagerstown", "c": 14, "r": 10, "vp": 1, "owner": "B"},
-      {"name": "Cumberland", "c": 10, "r": 10, "vp": 1, "owner": "B"},
-      {"name": "Frederick", "c": 16, "r": 12, "vp": 2, "owner": "B"},
-      {"name": "Baltimore", "c": 20, "r": 13, "vp": 4, "owner": "B", "supply": true},
-      {"name": "Annapolis", "c": 20, "r": 15, "vp": 2, "owner": "B"},
-      {"name": "Washington", "c": 18, "r": 15, "vp": 6, "owner": "B", "supply": true, "cap": true},
-      {"name": "Martinsburg", "c": 13, "r": 11, "vp": 1, "owner": "A"},
-      {"name": "Sunbury", "c": 19, "r": 2, "vp": 1, "owner": "B"},
-      {"name": "Elkins", "c": 4, "r": 15, "vp": 1, "owner": "A"},
-      {"name": "Winchester", "c": 12, "r": 13, "vp": 1, "owner": "A"},
-      {"name": "Leesburg", "c": 15, "r": 14, "vp": 1, "owner": "B"},
-      {"name": "Manassas", "c": 16, "r": 16, "vp": 1, "owner": "B"},
-      {"name": "Alexandria", "c": 18, "r": 16, "vp": 2, "owner": "B"},
-      {"name": "Fredericksburg", "c": 16, "r": 19, "vp": 2, "owner": "A"},
-      {"name": "Culpeper", "c": 13, "r": 18, "vp": 1, "owner": "A"},
-      {"name": "Harrisonburg", "c": 9, "r": 18, "vp": 1, "owner": "A"},
-      {"name": "Staunton", "c": 8, "r": 20, "vp": 1, "owner": "A"},
-      {"name": "Charlottesville", "c": 11, "r": 21, "vp": 2, "owner": "A"},
-      {"name": "Lynchburg", "c": 8, "r": 25, "vp": 2, "owner": "A"},
-      {"name": "Roanoke", "c": 4, "r": 26, "vp": 2, "owner": "A", "supply": true},
-      {"name": "Richmond", "c": 16, "r": 24, "vp": 5, "owner": "A", "supply": true, "cap": true},
-      {"name": "Petersburg", "c": 16, "r": 26, "vp": 1, "owner": "A"},
-      {"name": "Williamsburg", "c": 19, "r": 26, "vp": 1, "owner": "A"},
-      {"name": "Norfolk", "c": 21, "r": 29, "vp": 3, "owner": "A", "supply": true},
-      {"name": "Danville", "c": 7, "r": 30, "vp": 1, "owner": "A", "supply": true},
-      {"name": "Emporia", "c": 15, "r": 30, "vp": 1, "owner": "A"},
-      {"name": "Farmville", "c": 11, "r": 26, "vp": 1, "owner": "A"},
-      {"name": "Quantico", "c": 16, "r": 18, "vp": 1, "owner": "A"},
-      {"name": "Cape Charles", "c": 21, "r": 26, "vp": 1, "owner": "A"},
-      {"name": "Blacksburg", "c": 2, "r": 26, "vp": 1, "owner": "A"},
-      {"name": "Front Royal", "c": 12, "r": 15, "vp": 1, "owner": "A"},
-    ],
-    units: [
-      ["B", "inf", 18, 15, "Old Guard", "dug"],
-      ["B", "inf", 18, 16, "DC Guard", "dug"],
-      ["B", "inf", 2, 13, "Ohio", "dug"],
-      ["B", "inf", 5, 12, "West Virginia", "dug"],
-      ["B", "inf", 7, 11, "Pennsylvania", "dug"],
-      ["B", "inf", 10, 10, "Maryland", "dug"],
-      ["B", "mech", 13, 10, "Strykers", "dug"],
-      ["B", "inf", 15, 15, "Military Police", "dug"],
-      ["B", "inf", 18, 17, "Delaware", "dug"],
-      ["B", "inf", 22, 18, "New Jersey", "dug"],
-      ["B", "inf", 24, 18, "Red Bulls", "dug"],
-      ["A", "cav", 2, 14, "Tennessee"],
-      ["A", "inf", 5, 13, "Virginia"],
-      ["A", "inf", 8, 13, "Georgia"],
-      ["A", "inf", 10, 11, "Kentucky"],
-      ["A", "arm", 13, 11, "N. Carolina"],
-      ["A", "arm", 16, 17, "3rd Infantry"],
-      ["A", "inf", 18, 18, "Alabama"],
-      ["A", "mech", 20, 19, "2nd Marines"],
-      ["A", "inf", 23, 18, "Florida"],
-      ["B", "arm", 17, 15, "1st Infantry"],
-      ["B", "arm", 19, 15, "4th Infantry"],
-      ["B", "arm", 8, 8, "Michigan"],
-      ["B", "inf", 14, 7, "10th Mountain"],
-      ["B", "inf", 20, 16, "New York"],
-      ["A", "arm", 6, 18, "1st Cavalry"],
-      ["A", "arm", 10, 13, "Texas"],
-      ["A", "arm", 14, 19, "Mississippi"],
-      ["A", "inf", 18, 21, "Louisiana"],
-      ["A", "inf", 23, 22, "S. Carolina"],
-      ["B", "abn", 9, 8, "173rd Airborne"],
-      ["B", "cav", 12, 7, "2nd Cavalry"],
-      ["B", "hel", 15, 9, "Union Aviation"],
-      ["B", "art", 18, 13, "Union Artillery"],
-      ["B", "art", 20, 12, "Union Rockets"],
-      ["A", "abn", 10, 14, "82nd Airborne"],
-      ["A", "aas", 13, 21, "101st Airborne"],
-      ["A", "hel", 17, 20, "Bragg Aviation"],
-      ["A", "art", 20, 24, "Bragg Artillery"],
-    ],
-    names: {"Old Guard": "3rd US Infantry Regiment, The Old Guard (Fort Myer)", "DC Guard": "District of Columbia National Guard", "Ohio": "37th Infantry Brigade, Ohio National Guard", "West Virginia": "1st Battalion, 150th Infantry, West Virginia National Guard", "Pennsylvania": "2nd Infantry Brigade, 28th Infantry Division, Pennsylvania National Guard", "Maryland": "1st Battalion, 175th Infantry, Maryland National Guard", "Strykers": "56th Stryker Brigade, Pennsylvania National Guard", "Military Police": "Joint Force Headquarters, National Capital Region", "Delaware": "261st Signal and 198th Infantry, Delaware National Guard", "New Jersey": "50th Infantry Brigade, New Jersey National Guard", "Red Bulls": "34th Infantry Division, Minnesota and Iowa National Guard", "Tennessee": "278th Armored Cavalry Regiment, Tennessee National Guard", "Virginia": "116th Infantry Brigade, Virginia National Guard (the Stonewall Brigade)", "Georgia": "48th Infantry Brigade, Georgia National Guard", "Kentucky": "149th Infantry Brigade, Kentucky National Guard", "N. Carolina": "30th Armored Brigade, North Carolina National Guard", "3rd Infantry": "3rd Infantry Division (Fort Stewart, Georgia)", "Alabama": "31st Infantry Brigade, Alabama National Guard", "2nd Marines": "2nd Marine Division (Camp Lejeune, North Carolina)", "Florida": "53rd Infantry Brigade, Florida National Guard", "1st Infantry": "1st Infantry Division (Fort Riley, Kansas)", "4th Infantry": "4th Infantry Division (Fort Carson, Colorado)", "Michigan": "46th Armored Brigade, Michigan National Guard", "10th Mountain": "10th Mountain Division (Fort Drum, New York)", "New York": "42nd Infantry Division, New York National Guard", "1st Cavalry": "1st Cavalry Division (Fort Hood, Texas)", "Texas": "56th Armored Brigade, Texas National Guard", "Mississippi": "155th Armored Brigade, Mississippi National Guard", "Louisiana": "256th Infantry Brigade, Louisiana National Guard", "S. Carolina": "218th Infantry Brigade, South Carolina National Guard", "173rd Airborne": "173rd Airborne Brigade", "2nd Cavalry": "2nd Cavalry Regiment (Stryker)", "Union Aviation": "28th Combat Aviation Brigade, Pennsylvania National Guard", "Union Artillery": "28th Infantry Division artillery", "Union Rockets": "197th Field Artillery Brigade, New Hampshire National Guard", "82nd Airborne": "82nd Airborne Division (Fort Bragg, North Carolina)", "101st Airborne": "101st Airborne Division, Air Assault (Fort Campbell, Kentucky)", "Bragg Aviation": "XVIII Airborne Corps aviation (Fort Bragg)", "Bragg Artillery": "18th Field Artillery Brigade (Fort Bragg)"},
-  },
   bugline: {
     id: 'bugline', name: 'NATO vs Russia: The Bug River', setting: 'Near future',
     blurb: "The Terespol bridge carries the main line from Moscow to Berlin over the Bug. For a year the crossing had been a flashpoint, and one October night a Polish border guard was shot dead from the Belarusian bank. Warsaw closed the border. Three days later a Russian military train, returning from exercises, stopped on the bridge and refused to turn back; at dawn Polish engineers lifted the span in front of it. Moscow called it an attack on the Union State. Within the week Russian and Belarusian armies crossed the Bug and the forests of Białowieża, heading for Warsaw. Russia needs 26 victory points by turn 12, or wins at once by taking Warsaw.",
@@ -1138,9 +1001,624 @@ const EXTRA_SCEN = {
       ["B", "mech", 13, 4, "16th Mech Div"],
     ],
   },
+  es3: {
+    id: "es3",
+    name: "Eastern Seaboard 3: Battle of the Old Dominion",
+    setting: "Civil War 2K · Eastern Seaboard Theater · opening battle",
+    blurb: "It began at the Woodrow Wilson Bridge. On a wet March night a Virginia Guard convoy and a federal police column met at the checkpoint in the middle of the span, a shot was fired, and by dawn fourteen men were dead and the footage was everywhere. The southern states recalled their Guard units, seized the bases on their soil and proclaimed the Southern Movement Alliance, with its capital at Raleigh. Virginia stayed with the Union. Now two armies face each other across southern Virginia, from the West Virginia hills to the Albemarle Sound. Whoever wins here carries the war into the other side's country.",
+    situation: "The Union holds Virginia and Washington; the Alliance holds North Carolina from Raleigh to the mountains. The front runs across southern Virginia",
+    maxTurns: 12,
+    capHold: true,
+    victory: {"type": "more"},
+    supplyRange: Infinity,
+    theme: "temperate",
+    sides: {"A": {"name": "Southern Movement Alliance", "short": "Alliance", "color": "#9b3328", "ink": "#f8eee2", "flag": "sma", "edge": "S"}, "B": {"name": "Union", "short": "Union", "color": "#3b5a86", "ink": "#f2efe4", "flag": "union", "edge": "N"}},
+    terrainNames: {"m": "Appalachian ridges", "w": "Chesapeake Bay and the sounds", "s": "Great Dismal Swamp"},
+    rows: [
+      "fmhm.h.f.f.mfm.h.h.f.mmfh.......ww",
+      "fmhmh.fm.f.mf.hmmf.h.h.......wf..w",
+      "hfhmffm.mm.mffmff...m.f......w.f..",
+      ".hhmfhmmf.mmhmmmf..hhff..ff.ff.f..",
+      "fhhffmhmfhhhhm.mh..m.....f.fw.s..f",
+      "h.hfffmhm.fmmm.h..mf..hh.f..w.s...",
+      ".ffmmhhhhmffmfh..mmf..h.....wff.f.",
+      "fmm.mhmmhhhfhmfhfm....f..f.sww.fs.",
+      "hfmmmmhmhfh..mh.mf....f.wwf.ww....",
+      ".m.m..mhmhhhhhmmm.......h.ww.w..f.",
+      "fm.hmffmhfh.h.m......ffff...ww...f",
+      "mhmhmm.fmh..mmhh..h......f.s.w.ffw",
+      ".mhhhfmhhmf.m........hhf.f...w...w",
+      "fffmmhmmfh.mm........ff..ffffw..ww",
+      "mmmhmm.mh.m...f....hf.sf...ffwfwww",
+      ".fmhhhfhhhmw......h....sf....wfwww",
+      "fhhhmhh.m....ff.ff.......ff....www",
+      "mhhmhfmmm...fff.f.....ff.f.fh..www",
+      "..hh.hm..........w..h...fh.fsfswww",
+      "hhfhfmm........ffh.fhf.ff.ffsf.www",
+      "mhmmhf.f..hf.........f.........www",
+      "..mm.ff.h...f.f.h......f....ff.sww",
+      "hmm....f..hh.........s...s.w.wswww",
+      "mhm.........fff...f.......fwwwwwww",
+      ".mf..ff.ff.h......hf...f...f..fw.w",
+      "hm........fffff...f.........fwwwfw",
+      "m.....f.h.f.....h......ff..fwwww.w",
+      ".h..fff.....f...f....ff.f...wwwwww",
+      "...f....fff..f..ff.f.f.....fwwwwww",
+      "h.f....ff.....f....h.......hwwwwww",
+    ],
+    rivers: [[[18, 0], [21, 1], [22, 3], [24, 4], [24, 5], [24, 6], [23, 6]], [[14, 9], [16, 6], [18, 4], [21, 1]], [[19, 5], [22, 8], [25, 10], [28, 12]], [[9, 10], [12, 12], [13, 13], [18, 12], [22, 13], [24, 14], [26, 15], [27, 15]], [[20, 10], [23, 10], [25, 12], [27, 14]], [[9, 14], [13, 15], [17, 18], [20, 19], [23, 20], [26, 23]], [[9, 20], [12, 19], [17, 18]], [[15, 22], [17, 24], [19, 28], [21, 29]], [[17, 21], [20, 23], [23, 26], [25, 27]], [[1, 20], [5, 15], [4, 13], [3, 10]]],
+    roads: [[[27, 1], [24, 4], [22, 8], [22, 13], [23, 14], [22, 18], [20, 23], [17, 28]], [[20, 0], [19, 2], [15, 7], [14, 9], [9, 15], [0, 19]], [[28, 14], [26, 14], [22, 13], [17, 9], [14, 9], [7, 10], [3, 15]], [[24, 4], [18, 5]], [[23, 14], [16, 19], [15, 23], [10, 22]], [[8, 22], [10, 22], [15, 23], [16, 24], [19, 28]], [[3, 15], [4, 19], [4, 29]], [[19, 0], [22, 1], [27, 1]], [[22, 1], [24, 4]], [[16, 24], [20, 23], [29, 20], [28, 14]], [[24, 4], [17, 9], [13, 13], [12, 19], [10, 22]], [[23, 14], [13, 13], [9, 15], [7, 15]], [[16, 24], [23, 26]], [[15, 7], [10, 4]], [[28, 14], [22, 18], [16, 19], [12, 19]]],
+    shields: [[25, 3, "95"], [22, 9, "95"], [23, 15, "95"], [21, 21, "95"], [18, 27, "95"], [11, 12, "81"], [6, 16, "81"], [19, 10, "64"], [12, 9, "64"], [6, 11, "64"], [21, 4, "66"], [20, 16, "85"], [16, 21, "85"], [11, 22, "85"], [4, 18, "77"], [4, 25, "77"], [19, 23, "87"], [26, 21, "87"], [28, 17, "87"], [16, 10, "US29"], [13, 15, "US29"], [12, 6, "US33"], [19, 18, "US58"]],
+    cities: [
+      {"name": "Washington", "c": 24, "r": 4, "vp": 4, "owner": "B", "cap": true, "supply": true},
+      {"name": "Baltimore", "c": 27, "r": 1, "vp": 2, "owner": "B", "supply": true},
+      {"name": "Richmond", "c": 22, "r": 13, "vp": 2, "owner": "B", "supply": true},
+      {"name": "Norfolk", "c": 28, "r": 14, "vp": 2, "owner": "B", "supply": true},
+      {"name": "Charlottesville", "c": 17, "r": 9, "vp": 1, "owner": "B"},
+      {"name": "Harrisonburg", "c": 15, "r": 7, "vp": 1, "owner": "B"},
+      {"name": "Elkins", "c": 10, "r": 4, "vp": 1, "owner": "B"},
+      {"name": "Frederick", "c": 22, "r": 1, "vp": 1, "owner": "B"},
+      {"name": "Fredericksburg", "c": 22, "r": 8, "vp": 1, "owner": "B"},
+      {"name": "Annapolis", "c": 27, "r": 3, "vp": 1, "owner": "B"},
+      {"name": "Winchester", "c": 19, "r": 2, "vp": 1, "owner": "B"},
+      {"name": "Lynchburg", "c": 13, "r": 13, "vp": 1, "owner": "B"},
+      {"name": "Williamsburg", "c": 26, "r": 14, "vp": 1, "owner": "B"},
+      {"name": "Petersburg", "c": 23, "r": 14, "vp": 1, "owner": "B"},
+      {"name": "Raleigh", "c": 16, "r": 24, "vp": 4, "owner": "A", "cap": true, "supply": true},
+      {"name": "Greensboro", "c": 10, "r": 22, "vp": 2, "owner": "A", "supply": true},
+      {"name": "Roanoke", "c": 9, "r": 15, "vp": 2, "owner": "A", "supply": true},
+      {"name": "Greenville", "c": 23, "r": 26, "vp": 1, "owner": "A"},
+      {"name": "Beckley", "c": 3, "r": 15, "vp": 1, "owner": "A"},
+      {"name": "Clarksville", "c": 16, "r": 19, "vp": 1, "owner": "A"},
+      {"name": "Durham", "c": 15, "r": 23, "vp": 1, "owner": "A"},
+      {"name": "Winston-Salem", "c": 8, "r": 22, "vp": 1, "owner": "A"},
+      {"name": "Danville", "c": 12, "r": 19, "vp": 1, "owner": "A"},
+      {"name": "Rocky Mount", "c": 20, "r": 23, "vp": 1, "owner": "A"},
+      {"name": "Blacksburg", "c": 7, "r": 15, "vp": 1, "owner": "A"},
+      {"name": "Elizabeth City", "c": 29, "r": 20, "vp": 1, "owner": "A"},
+      {"name": "Emporia", "c": 22, "r": 18, "vp": 1, "owner": "A"},
+    ],
+    units: [
+      ["A", "grd", 16, 24, "Raleigh Guard", "dug"],
+      ["A", "cav", 3, 15, "Tennessee"],
+      ["A", "inf", 7, 15, "Kentucky"],
+      ["A", "inf", 9, 15, "Georgia"],
+      ["A", "arm", 13, 15, "N. Carolina"],
+      ["A", "inf", 16, 15, "S. Carolina"],
+      ["A", "arm", 20, 15, "3rd Infantry"],
+      ["A", "inf", 23, 15, "Alabama"],
+      ["A", "mech", 27, 15, "2nd Marines"],
+      ["A", "inf", 30, 15, "Florida"],
+      ["A", "arm", 5, 18, "1st Cavalry"],
+      ["A", "arm", 11, 17, "Texas"],
+      ["A", "arm", 16, 18, "Mississippi"],
+      ["A", "inf", 22, 18, "Louisiana"],
+      ["A", "inf", 28, 17, "N. Carolina Guard"],
+      ["A", "abn", 6, 20, "82nd Airborne"],
+      ["A", "aas", 11, 19, "101st Airborne"],
+      ["A", "sof", 17, 20, "Green Berets"],
+      ["A", "hel", 22, 21, "Bragg Aviation"],
+      ["A", "art", 27, 20, "Bragg Artillery"],
+      ["A", "par", 14, 6, "Proudmen"],
+      ["A", "par", 23, 9, "Proudmen"],
+      ["B", "grd", 24, 4, "Old Guard", "dug"],
+      ["B", "inf", 3, 14, "West Virginia", "dug"],
+      ["B", "inf", 6, 14, "Virginia", "dug"],
+      ["B", "inf", 9, 14, "Ohio", "dug"],
+      ["B", "inf", 13, 14, "Pennsylvania", "dug"],
+      ["B", "inf", 16, 14, "Maryland", "dug"],
+      ["B", "mech", 20, 14, "Strykers", "dug"],
+      ["B", "inf", 24, 14, "Delaware", "dug"],
+      ["B", "inf", 26, 14, "New Jersey", "dug"],
+      ["B", "inf", 30, 14, "New York", "dug"],
+      ["B", "arm", 5, 10, "1st Infantry"],
+      ["B", "arm", 11, 12, "4th Infantry"],
+      ["B", "arm", 16, 12, "Michigan"],
+      ["B", "inf", 22, 12, "10th Mountain"],
+      ["B", "inf", 28, 12, "DC Guard"],
+      ["B", "abn", 6, 8, "173rd Airborne"],
+      ["B", "cav", 11, 8, "2nd Cavalry"],
+      ["B", "hel", 17, 11, "Union Aviation"],
+      ["B", "art", 22, 11, "Union Artillery"],
+      ["B", "grd", 27, 8, "Capitol Guard"],
+      ["B", "par", 30, 20, "ANTIMO"],
+      ["B", "par", 13, 19, "ANTIMO"],
+    ],
+    names: {"Raleigh Guard": "Alliance capital guard, Raleigh", "Tennessee": "278th Armored Cavalry Regiment, Tennessee National Guard", "Kentucky": "149th Infantry Brigade, Kentucky National Guard", "Georgia": "48th Infantry Brigade, Georgia National Guard", "N. Carolina": "30th Armored Brigade (Old Hickory), North Carolina National Guard", "S. Carolina": "218th Maneuver Enhancement Brigade, South Carolina National Guard", "3rd Infantry": "3rd Infantry Division (Fort Stewart, Georgia)", "Alabama": "31st Chemical Brigade and 1st Battalion, 167th Infantry, Alabama National Guard", "2nd Marines": "2nd Marine Division (Camp Lejeune, North Carolina)", "Florida": "53rd Infantry Brigade, Florida National Guard", "1st Cavalry": "1st Cavalry Division (Fort Hood, Texas)", "Texas": "56th Armored Brigade, Texas National Guard", "Mississippi": "155th Armored Brigade, Mississippi National Guard", "Louisiana": "256th Infantry Brigade, Louisiana National Guard", "N. Carolina Guard": "30th Infantry Division (Old Hickory) reserve brigades, North Carolina National Guard", "82nd Airborne": "82nd Airborne Division (Fort Bragg, North Carolina)", "101st Airborne": "101st Airborne Division, Air Assault (Fort Campbell, Kentucky)", "Green Berets": "3rd Special Forces Group (Fort Bragg)", "Bragg Aviation": "XVIII Airborne Corps aviation (Fort Bragg)", "Bragg Artillery": "18th Field Artillery Brigade (Fort Bragg)", "Proudmen": "Proudmen: Southern Movement irregulars operating behind Union lines", "Old Guard": "3rd US Infantry Regiment, The Old Guard (Fort Myer)", "West Virginia": "1st Battalion, 150th Infantry, West Virginia National Guard", "Virginia": "116th Infantry Brigade (the Stonewall Brigade), Virginia National Guard", "Ohio": "37th Infantry Brigade, Ohio National Guard", "Pennsylvania": "2nd Infantry Brigade, 28th Infantry Division, Pennsylvania National Guard", "Maryland": "1st Battalion, 175th Infantry, Maryland National Guard", "Strykers": "56th Stryker Brigade, Pennsylvania National Guard", "Delaware": "198th Signal and 1st Battalion, 198th Infantry, Delaware National Guard", "New Jersey": "50th Infantry Brigade, New Jersey National Guard", "New York": "27th Infantry Brigade, New York National Guard", "1st Infantry": "1st Infantry Division, the Big Red One (Fort Riley, Kansas)", "4th Infantry": "4th Infantry Division (Fort Carson, Colorado)", "Michigan": "46th Armored Brigade, Michigan National Guard", "10th Mountain": "10th Mountain Division (Fort Drum, New York)", "DC Guard": "District of Columbia National Guard", "173rd Airborne": "173rd Airborne Brigade", "2nd Cavalry": "2nd Cavalry Regiment (Stryker)", "Union Aviation": "28th Combat Aviation Brigade", "Union Artillery": "Union corps artillery", "Capitol Guard": "Capitol Guard Brigade, raised round the 3rd US Infantry (the Old Guard)", "ANTIMO": "ANTIMO (Anti-Movement): Union partisans operating behind Alliance lines"},
+  },
+  es2: {
+    id: "es2",
+    name: "Eastern Seaboard 2: The Road to New York",
+    setting: "Civil War 2K · Eastern Seaboard Theater · after an Alliance victory in Virginia",
+    blurb: "Virginia has fallen. The Alliance army crossed the Potomac and the government fled Washington for New York, where Congress now sits in the old Federal Hall. The Union holds a line along the Delaware valley, from the Poconos to Wilmington, covering Philadelphia and the approaches to New York. If the Alliance breaks it, the war moves on to New England; if the Union holds and throws them back, the fight returns to Virginia.",
+    situation: "The Alliance holds Washington, Baltimore and Harrisburg; the Union holds the Delaware valley, Philadelphia and New York",
+    maxTurns: 12,
+    capHold: true,
+    victory: {"type": "more"},
+    supplyRange: Infinity,
+    theme: "temperate",
+    sides: {"A": {"name": "Southern Movement Alliance", "short": "Alliance", "color": "#9b3328", "ink": "#f8eee2", "flag": "sma", "edge": "W"}, "B": {"name": "Union", "short": "Union", "color": "#3b5a86", "ink": "#f2efe4", "flag": "union", "edge": "E"}},
+    terrainNames: {"m": "Appalachian ridges", "w": "the Atlantic and the bays", "h": "hills"},
+    rows: [
+      "fmhm.h.f.f.mfm.h.h.f..fh.........f",
+      "fmhmh.fm.f.mf.hmhf.mh.fff.....h...",
+      "hfhmffm.mmfmffmff.mf..h.f....fww.w",
+      ".hhmfhmhf.mmhmmmffmhhhhhf.h.fhwwww",
+      "fhhffmhmfhhhhmmhhhh.mff.h...f.w..f",
+      "h.hfffmhh.fmmmmmh..mm.hh..........",
+      ".ffmmhhhhmffmfh.mmmf..h....w.ff...",
+      "fmm.mhmmhhhfh..ff.....f..f..wwwwww",
+      "hfmmmmhmh....f...f....f...f.wwwwww",
+      ".h.m..h.h.....fh............wwwwww",
+      "fm.hm..f.............fhff...wwwwww",
+      "hhmhhf.........h..h......f..wwwwww",
+      ".mhhh....f............hffff.wwwwww",
+      "ffffh..f....f........fh.fffwwwwwww",
+      "hmm.mf.f......h.....f..f.f.wwwwwww",
+      ".f.h.......f...........fff.wwwwwww",
+      "f..mh........ff.ffw......fhwwwwwww",
+      "m..h....f...fww.fs.w..f.fhwwwwwwww",
+      "...m.........ww..s.wf...fwwwwwwwww",
+      "......f..fs.ww.fff.fww.hh.wwwwwwww",
+      "..hf.f.ff.fwww......ww.wwwwwwwwwww",
+      "..h..ff.f..wwwf.f...ww.wwwwwwwwwww",
+      ".f.....f..fwww...s...wwwwwwwwwwwww",
+      "..f........wwwf...f..w.wwwwwwwwwww",
+      ".ff..ff.ff.www...sff.wwwwwwwwwwwww",
+      ".h........fwwwf..sf..wwwwwwwwwwwww",
+      "......fff.fwwwf.f....wwwwwwwwwwwww",
+      ".h..fff.....w.s.f....fw.w.w.wwwwww",
+    ],
+    rivers: [[[7, 3], [7, 9], [11, 12], [14, 16]], [[21, 0], [20, 6], [23, 10], [20, 13], [18, 15], [18, 16]], [[13, 5], [15, 9], [20, 12]], [[16, 4], [18, 7], [20, 6]], [[0, 16], [2, 18], [5, 22], [4, 26]], [[28, 0], [27, 5]], [[23, 6], [26, 7]], [[3, 6], [6, 8]]],
+    roads: [[[6, 22], [9, 18], [18, 15], [20, 13], [23, 10], [26, 5], [28, 5]], [[2, 18], [3, 15], [3, 12], [7, 9], [15, 0]], [[0, 12], [7, 9], [19, 11], [20, 13]], [[7, 9], [11, 7], [18, 7], [26, 5]], [[0, 2], [11, 2], [20, 3], [26, 4], [28, 5]], [[7, 9], [8, 12], [9, 18]], [[3, 15], [4, 18], [9, 18]], [[4, 18], [6, 22]], [[18, 7], [20, 13]], [[9, 18], [13, 14], [12, 12]], [[20, 13], [12, 12], [8, 12], [5, 13], [3, 12]], [[28, 5], [26, 13], [25, 19], [22, 23]], [[20, 13], [21, 16], [25, 19]], [[6, 22], [10, 22], [17, 26]], [[18, 15], [18, 20], [17, 26]]],
+    shields: [[8, 20, "95"], [14, 16, "95"], [24, 8, "95"], [6, 10, "81"], [11, 5, "81"], [3, 11, "76"], [10, 10, "76"], [17, 11, "76"], [17, 7, "78"], [3, 2, "80"], [10, 2, "80"], [17, 3, "80"], [24, 4, "80"], [5, 20, "270"], [11, 16, "US1"], [27, 8, "US9"], [26, 14, "US9"], [24, 20, "US9"], [21, 15, "US322"], [9, 22, "US50"], [15, 25, "US50"], [18, 18, "US13"]],
+    cities: [
+      {"name": "New York", "c": 28, "r": 5, "vp": 4, "owner": "B", "cap": true, "supply": true},
+      {"name": "Newark", "c": 26, "r": 5, "vp": 2, "owner": "B", "supply": true},
+      {"name": "Philadelphia", "c": 20, "r": 13, "vp": 2, "owner": "B", "supply": true},
+      {"name": "Allentown", "c": 18, "r": 7, "vp": 1, "owner": "B"},
+      {"name": "Trenton", "c": 23, "r": 10, "vp": 1, "owner": "B"},
+      {"name": "Wilmington", "c": 18, "r": 15, "vp": 1, "owner": "B"},
+      {"name": "New Brunswick", "c": 25, "r": 7, "vp": 1, "owner": "B"},
+      {"name": "Atlantic City", "c": 25, "r": 19, "vp": 1, "owner": "B"},
+      {"name": "Dover", "c": 18, "r": 20, "vp": 1, "owner": "B"},
+      {"name": "Vineland", "c": 21, "r": 16, "vp": 1, "owner": "B"},
+      {"name": "Toms River", "c": 26, "r": 13, "vp": 1, "owner": "B"},
+      {"name": "Cape May", "c": 22, "r": 23, "vp": 1, "owner": "B"},
+      {"name": "Stroudsburg", "c": 20, "r": 3, "vp": 1, "owner": "B"},
+      {"name": "Washington", "c": 6, "r": 22, "vp": 4, "owner": "A", "cap": true, "supply": true},
+      {"name": "Baltimore", "c": 9, "r": 18, "vp": 2, "owner": "A", "supply": true},
+      {"name": "Harrisburg", "c": 7, "r": 9, "vp": 2, "owner": "A", "supply": true},
+      {"name": "Reading", "c": 15, "r": 8, "vp": 1, "owner": "A"},
+      {"name": "Annapolis", "c": 10, "r": 22, "vp": 1, "owner": "A"},
+      {"name": "Chambersburg", "c": 3, "r": 12, "vp": 1, "owner": "A"},
+      {"name": "Lewisburg", "c": 7, "r": 3, "vp": 1, "owner": "A"},
+      {"name": "York", "c": 8, "r": 12, "vp": 1, "owner": "A"},
+      {"name": "Lancaster", "c": 12, "r": 12, "vp": 1, "owner": "A"},
+      {"name": "Frederick", "c": 4, "r": 18, "vp": 1, "owner": "A"},
+      {"name": "Hagerstown", "c": 3, "r": 15, "vp": 1, "owner": "A"},
+      {"name": "Wilkes-Barre", "c": 15, "r": 0, "vp": 1, "owner": "A"},
+      {"name": "Easton MD", "c": 14, "r": 24, "vp": 1, "owner": "A"},
+    ],
+    units: [
+      ["A", "grd", 6, 22, "Capital Guard", "dug"],
+      ["A", "inf", 16, 3, "West Virginia"],
+      ["A", "inf", 16, 5, "Virginia"],
+      ["A", "inf", 16, 8, "Maryland"],
+      ["A", "cav", 16, 11, "Tennessee"],
+      ["A", "arm", 16, 14, "N. Carolina"],
+      ["A", "arm", 16, 16, "3rd Infantry"],
+      ["A", "inf", 16, 19, "Georgia"],
+      ["A", "inf", 16, 22, "Kentucky"],
+      ["A", "inf", 16, 25, "S. Carolina"],
+      ["A", "arm", 12, 4, "1st Cavalry"],
+      ["A", "arm", 12, 9, "Texas"],
+      ["A", "arm", 13, 14, "Mississippi"],
+      ["A", "inf", 12, 18, "Alabama"],
+      ["A", "inf", 14, 22, "Florida"],
+      ["A", "abn", 10, 4, "82nd Airborne"],
+      ["A", "aas", 11, 8, "101st Airborne"],
+      ["A", "mar", 13, 12, "2nd Marines"],
+      ["A", "mar", 13, 15, "Marine Raiders"],
+      ["A", "hel", 11, 19, "Bragg Aviation"],
+      ["A", "art", 10, 22, "Bragg Artillery"],
+      ["A", "par", 19, 12, "Proudmen"],
+      ["A", "par", 22, 15, "Proudmen"],
+      ["B", "grd", 28, 5, "NYC Guard", "dug"],
+      ["B", "inf", 17, 2, "Pennsylvania", "dug"],
+      ["B", "mech", 17, 5, "Strykers", "dug"],
+      ["B", "inf", 17, 8, "New Jersey", "dug"],
+      ["B", "inf", 17, 11, "Delaware", "dug"],
+      ["B", "inf", 17, 13, "New York", "dug"],
+      ["B", "inf", 17, 16, "Rainbow Division", "dug"],
+      ["B", "inf", 17, 19, "Connecticut", "dug"],
+      ["B", "arm", 17, 22, "1st Infantry", "dug"],
+      ["B", "inf", 17, 25, "Massachusetts", "dug"],
+      ["B", "arm", 19, 4, "4th Infantry"],
+      ["B", "arm", 21, 9, "Michigan"],
+      ["B", "inf", 19, 13, "10th Mountain"],
+      ["B", "inf", 21, 18, "Ohio"],
+      ["B", "inf", 19, 23, "Philadelphia Guard"],
+      ["B", "abn", 22, 5, "173rd Airborne"],
+      ["B", "cav", 23, 9, "2nd Cavalry"],
+      ["B", "hel", 22, 14, "Union Aviation"],
+      ["B", "art", 22, 18, "Union Artillery"],
+      ["B", "grd", 20, 22, "Empire Guard"],
+      ["B", "par", 9, 17, "ANTIMO"],
+      ["B", "par", 11, 13, "ANTIMO"],
+    ],
+    names: {"Capital Guard": "Alliance garrison of Washington", "West Virginia": "1st Battalion, 150th Infantry, West Virginia National Guard", "Virginia": "116th Infantry Brigade (the Stonewall Brigade), Virginia National Guard", "Maryland": "1st Battalion, 175th Infantry, Maryland National Guard", "Tennessee": "278th Armored Cavalry Regiment, Tennessee National Guard", "N. Carolina": "30th Armored Brigade (Old Hickory), North Carolina National Guard", "3rd Infantry": "3rd Infantry Division (Fort Stewart, Georgia)", "Georgia": "48th Infantry Brigade, Georgia National Guard", "Kentucky": "149th Infantry Brigade, Kentucky National Guard", "S. Carolina": "218th Maneuver Enhancement Brigade, South Carolina National Guard", "1st Cavalry": "1st Cavalry Division (Fort Hood, Texas)", "Texas": "56th Armored Brigade, Texas National Guard", "Mississippi": "155th Armored Brigade, Mississippi National Guard", "Alabama": "31st Chemical Brigade and 1st Battalion, 167th Infantry, Alabama National Guard", "Florida": "53rd Infantry Brigade, Florida National Guard", "82nd Airborne": "82nd Airborne Division (Fort Bragg, North Carolina)", "101st Airborne": "101st Airborne Division, Air Assault (Fort Campbell, Kentucky)", "2nd Marines": "2nd Marine Division (Camp Lejeune, North Carolina)", "Marine Raiders": "Marine Raider Regiment (Camp Lejeune)", "Bragg Aviation": "XVIII Airborne Corps aviation (Fort Bragg)", "Bragg Artillery": "18th Field Artillery Brigade (Fort Bragg)", "Proudmen": "Proudmen: Southern Movement irregulars operating behind Union lines", "NYC Guard": "New York City guard brigade", "Pennsylvania": "2nd Infantry Brigade, 28th Infantry Division, Pennsylvania National Guard", "Strykers": "56th Stryker Brigade, Pennsylvania National Guard", "New Jersey": "50th Infantry Brigade, New Jersey National Guard", "Delaware": "198th Signal and 1st Battalion, 198th Infantry, Delaware National Guard", "New York": "27th Infantry Brigade, New York National Guard", "Rainbow Division": "42nd Infantry Division (Rainbow), New York National Guard", "Connecticut": "1st Battalion, 102nd Infantry, Connecticut National Guard", "1st Infantry": "1st Infantry Division, the Big Red One (Fort Riley, Kansas)", "Massachusetts": "26th Yankee Brigade, Massachusetts National Guard", "4th Infantry": "4th Infantry Division (Fort Carson, Colorado)", "Michigan": "46th Armored Brigade, Michigan National Guard", "10th Mountain": "10th Mountain Division (Fort Drum, New York)", "Ohio": "37th Infantry Brigade, Ohio National Guard", "Philadelphia Guard": "Philadelphia home defence brigade", "173rd Airborne": "173rd Airborne Brigade", "2nd Cavalry": "2nd Cavalry Regiment (Stryker)", "Union Aviation": "28th Combat Aviation Brigade", "Union Artillery": "Union corps artillery", "Empire Guard": "Empire Guard: New York City defence brigade", "ANTIMO": "ANTIMO (Anti-Movement): Union partisans operating behind Alliance lines"},
+  },
+  es4: {
+    id: "es4",
+    name: "Eastern Seaboard 4: The Carolinas",
+    setting: "Civil War 2K · Eastern Seaboard Theater · after a Union victory in Virginia",
+    blurb: "Raleigh has fallen. The Union army came down through Virginia and took North Carolina, and the Alliance government has gone south to Atlanta. Now the Union holds a line from Knoxville across the Carolina Piedmont to Fayetteville, and the Alliance holds South Carolina and Georgia from the Smokies to the sea. If the Union breaks through, the war moves on to Florida; if the Alliance throws them back, the fight returns to Virginia.",
+    situation: "The Union holds North Carolina and east Tennessee; the Alliance holds South Carolina and Georgia, with Atlanta as its capital",
+    maxTurns: 12,
+    capHold: true,
+    victory: {"type": "more"},
+    supplyRange: Infinity,
+    theme: "temperate",
+    sides: {"A": {"name": "Southern Movement Alliance", "short": "Alliance", "color": "#9b3328", "ink": "#f8eee2", "flag": "sma", "edge": "S"}, "B": {"name": "Union", "short": "Union", "color": "#3b5a86", "ink": "#f2efe4", "flag": "union", "edge": "N"}},
+    terrainNames: {"m": "Blue Ridge and the Smokies", "w": "the Atlantic", "s": "Lowcountry marsh"},
+    rows: [
+      "fmfm.....f.mfm.h.h.f..ffh........w",
+      "hmhf...f.h.mffmmmf.f..........f..w",
+      "mfhh..h.hmfmhfmhffh...f......f.f.w",
+      ".h.h..fhffmmmmmmh...fff..hh.fh.f.w",
+      "h....h.mhmhhhmfmm.......h..hf....w",
+      "m.....hmm.fmmmf....f..ff......f..w",
+      "...fh.hmhmfhhfh....f..f......ff.fw",
+      ".ff.hhmmhhhhh..ff.....f..f..ff.ffw",
+      "..fhfmhmhhhfff...f....f...f......w",
+      ".h.m..mhmmh...ff...........f....fw",
+      ".m.hmhhmhf...........ffff....f...w",
+      "mhmhmmfhm...h..f..h......f.f..sffw",
+      ".mhhhfmm.f.h.........hhf.f.....s.w",
+      "hffmmhmf....f........fh..fffff..fw",
+      "mmmmmf.f...w..f....hf..f...ff.f.fw",
+      ".hm........f......h....ff..s.ff.fw",
+      "h...f........ff.ff.......ff......w",
+      "...f..h.f...fff.f.....ff.f..s....w",
+      "......h.............f...fs..ffs..w",
+      ".....hf.....h..ffh.fff.ff.f..f.ffw",
+      "h.ff.f.f..hf..h...w..f..........ww",
+      "..f..ff.f...f.f.h...f..f....ff.www",
+      ".f.....f..hh.......s.f...f.f..swww",
+      "h.f.........fff...f.s.....ff..wwww",
+      ".ff..ff.ff.h.....fff...f...f.swwww",
+      ".h........fffff..ff.s.......wwwwww",
+      "h.....f.h.ff..f.f......ff..w.wwwww",
+      ".f..fff....sf.fff..f.sfwwwwwwwwwww",
+      "...fff..fff..ff.ff..fwww.wwwwwwwww",
+      "f.f....ff.f...f....hw.w.w.whw.w.w.",
+    ],
+    rivers: [[[10, 13], [15, 25], [17, 27], [19, 28]], [[19, 20], [21, 25], [26, 26]], [[18, 5], [19, 10], [20, 17], [21, 23]], [[23, 8], [25, 16], [27, 25]], [[28, 6], [28, 10], [32, 18]], [[30, 3], [32, 7], [33, 9]], [[7, 12], [6, 18], [4, 24], [2, 26], [2, 28]], [[6, 3], [4, 6], [0, 10], [0, 11]], [[6, 25], [8, 27], [11, 28]], [[9, 21], [11, 27]], [[12, 6], [10, 3], [6, 3]], [[15, 8], [19, 20]], [[19, 0], [22, 4], [23, 8]]],
+    roads: [[[28, 3], [24, 2], [21, 5], [20, 9], [15, 10], [13, 11], [12, 15], [7, 17], [4, 24], [1, 26]], [[29, 4], [28, 3], [24, 2], [22, 2], [18, 5], [12, 6], [10, 3], [6, 3], [0, 3]], [[33, 0], [31, 5], [28, 10], [28, 13], [24, 18], [22, 26], [20, 28], [19, 28], [18, 29]], [[12, 6], [15, 10], [19, 20], [24, 28]], [[20, 0], [20, 9], [19, 10], [19, 20]], [[4, 24], [8, 25], [15, 25], [19, 20], [24, 18]], [[6, 3], [3, 7], [0, 15], [1, 17], [4, 24], [8, 27], [7, 28]], [[8, 27], [15, 27], [19, 28]], [[4, 24], [7, 16]], [[20, 9], [25, 10], [28, 13], [32, 17]], [[28, 26], [24, 28], [19, 28]], [[29, 4], [26, 10], [19, 20], [15, 25]]],
+    shields: [[25, 2, "85"], [21, 6, "85"], [16, 10, "85"], [6, 19, "85"], [3, 24, "85"], [20, 3, "40"], [14, 6, "40"], [9, 3, "40"], [2, 3, "40"], [32, 2, "95"], [29, 8, "95"], [27, 14, "95"], [24, 20, "95"], [22, 26, "95"], [16, 13, "26"], [19, 19, "26"], [20, 10, "77"], [19, 16, "77"], [7, 25, "20"], [14, 25, "20"], [4, 5, "75"], [2, 11, "75"], [1, 16, "75"], [11, 27, "16"], [18, 28, "16"], [5, 21, "985"], [23, 10, "US74"], [25, 28, "US17"], [17, 22, "US1"]],
+    cities: [
+      {"name": "Raleigh", "c": 29, "r": 4, "vp": 4, "owner": "B", "cap": true, "supply": true},
+      {"name": "Charlotte", "c": 20, "r": 9, "vp": 2, "owner": "B", "supply": true},
+      {"name": "Fayetteville", "c": 28, "r": 10, "vp": 2, "owner": "B", "supply": true},
+      {"name": "Durham", "c": 28, "r": 3, "vp": 1, "owner": "B"},
+      {"name": "Winston-Salem", "c": 22, "r": 2, "vp": 1, "owner": "B"},
+      {"name": "Greenville", "c": 13, "r": 11, "vp": 1, "owner": "B"},
+      {"name": "Knoxville", "c": 6, "r": 3, "vp": 1, "owner": "B"},
+      {"name": "Asheville", "c": 12, "r": 6, "vp": 1, "owner": "B"},
+      {"name": "Greensboro", "c": 24, "r": 2, "vp": 1, "owner": "B"},
+      {"name": "Spartanburg", "c": 15, "r": 10, "vp": 1, "owner": "B"},
+      {"name": "Rock Hill", "c": 19, "r": 10, "vp": 1, "owner": "B"},
+      {"name": "Hickory", "c": 18, "r": 5, "vp": 1, "owner": "B"},
+      {"name": "Atlanta", "c": 4, "r": 24, "vp": 4, "owner": "A", "cap": true, "supply": true},
+      {"name": "Charleston", "c": 24, "r": 28, "vp": 2, "owner": "A", "supply": true},
+      {"name": "Savannah", "c": 19, "r": 28, "vp": 2, "owner": "A", "supply": true},
+      {"name": "Athens", "c": 9, "r": 21, "vp": 1, "owner": "A"},
+      {"name": "Macon", "c": 8, "r": 27, "vp": 1, "owner": "A"},
+      {"name": "Columbia", "c": 19, "r": 20, "vp": 1, "owner": "A"},
+      {"name": "Chattanooga", "c": 0, "r": 15, "vp": 1, "owner": "A"},
+      {"name": "Augusta", "c": 15, "r": 25, "vp": 1, "owner": "A"},
+      {"name": "Florence", "c": 24, "r": 18, "vp": 1, "owner": "A"},
+      {"name": "Myrtle Beach", "c": 28, "r": 26, "vp": 1, "owner": "A"},
+      {"name": "Gainesville", "c": 7, "r": 16, "vp": 1, "owner": "A"},
+      {"name": "Rome", "c": 1, "r": 17, "vp": 1, "owner": "A"},
+      {"name": "Anderson", "c": 12, "r": 15, "vp": 1, "owner": "A"},
+    ],
+    units: [
+      ["A", "grd", 4, 24, "Atlanta Guard", "dug"],
+      ["A", "inf", 3, 15, "Alabama"],
+      ["A", "inf", 6, 15, "Georgia"],
+      ["A", "inf", 9, 15, "S. Carolina"],
+      ["A", "arm", 13, 15, "3rd Infantry"],
+      ["A", "inf", 16, 15, "Kentucky"],
+      ["A", "inf", 20, 15, "Florida"],
+      ["A", "arm", 23, 15, "Mississippi"],
+      ["A", "inf", 27, 15, "Louisiana"],
+      ["A", "arm", 30, 15, "Texas"],
+      ["A", "arm", 5, 17, "1st Cavalry"],
+      ["A", "arm", 11, 17, "1st Armored"],
+      ["A", "arm", 16, 18, "Georgia Armor"],
+      ["A", "inf", 22, 18, "Carolina Rifles"],
+      ["A", "inf", 28, 19, "Tennessee Guard"],
+      ["A", "aas", 6, 18, "101st Airborne"],
+      ["A", "sof", 11, 19, "Rangers"],
+      ["A", "sof", 17, 20, "Ranger Battalion"],
+      ["A", "hel", 22, 21, "Bragg Aviation"],
+      ["A", "art", 27, 19, "Bragg Artillery"],
+      ["A", "par", 20, 11, "Proudmen"],
+      ["A", "par", 29, 11, "Proudmen"],
+      ["B", "grd", 29, 4, "Raleigh Garrison", "dug"],
+      ["B", "cav", 3, 14, "Tennessee", "dug"],
+      ["B", "inf", 6, 14, "Virginia", "dug"],
+      ["B", "arm", 10, 14, "N. Carolina", "dug"],
+      ["B", "inf", 13, 14, "West Virginia", "dug"],
+      ["B", "inf", 16, 14, "Pennsylvania", "dug"],
+      ["B", "mech", 20, 14, "Strykers", "dug"],
+      ["B", "inf", 24, 14, "New Jersey", "dug"],
+      ["B", "arm", 26, 14, "1st Infantry", "dug"],
+      ["B", "inf", 31, 14, "Maryland", "dug"],
+      ["B", "arm", 5, 10, "4th Infantry"],
+      ["B", "arm", 11, 12, "Michigan"],
+      ["B", "inf", 16, 12, "10th Mountain"],
+      ["B", "inf", 22, 12, "Ohio"],
+      ["B", "inf", 28, 10, "New York"],
+      ["B", "abn", 6, 8, "173rd Airborne"],
+      ["B", "cav", 11, 9, "2nd Cavalry"],
+      ["B", "hel", 16, 8, "Union Aviation"],
+      ["B", "art", 22, 11, "Union Artillery"],
+      ["B", "mar", 27, 8, "Union Marines"],
+      ["B", "par", 10, 21, "ANTIMO"],
+      ["B", "par", 24, 19, "ANTIMO"],
+    ],
+    names: {"Atlanta Guard": "Alliance capital guard, Atlanta", "Alabama": "31st Chemical Brigade and 1st Battalion, 167th Infantry, Alabama National Guard", "Georgia": "48th Infantry Brigade, Georgia National Guard", "S. Carolina": "218th Maneuver Enhancement Brigade, South Carolina National Guard", "3rd Infantry": "3rd Infantry Division (Fort Stewart, Georgia)", "Kentucky": "149th Infantry Brigade, Kentucky National Guard", "Florida": "53rd Infantry Brigade, Florida National Guard", "Mississippi": "155th Armored Brigade, Mississippi National Guard", "Louisiana": "256th Infantry Brigade, Louisiana National Guard", "Texas": "56th Armored Brigade, Texas National Guard", "1st Cavalry": "1st Cavalry Division (Fort Hood, Texas)", "1st Armored": "1st Armored Division (Fort Bliss, Texas)", "Georgia Armor": "48th Brigade armour reserve, Georgia National Guard", "Carolina Rifles": "South Carolina State Guard rifles", "Tennessee Guard": "30th Troop Command, Tennessee National Guard", "101st Airborne": "101st Airborne Division, Air Assault (Fort Campbell, Kentucky)", "Rangers": "75th Ranger Regiment (Fort Benning, Georgia)", "Ranger Battalion": "3rd Ranger Battalion (Fort Benning)", "Bragg Aviation": "XVIII Airborne Corps aviation (Fort Bragg)", "Bragg Artillery": "18th Field Artillery Brigade (Fort Bragg)", "Proudmen": "Proudmen: Southern Movement irregulars operating behind Union lines", "Raleigh Garrison": "Union garrison of Raleigh", "Tennessee": "278th Armored Cavalry Regiment, Tennessee National Guard", "Virginia": "116th Infantry Brigade (the Stonewall Brigade), Virginia National Guard", "N. Carolina": "30th Armored Brigade (Old Hickory), North Carolina National Guard", "West Virginia": "1st Battalion, 150th Infantry, West Virginia National Guard", "Pennsylvania": "2nd Infantry Brigade, 28th Infantry Division, Pennsylvania National Guard", "Strykers": "56th Stryker Brigade, Pennsylvania National Guard", "New Jersey": "50th Infantry Brigade, New Jersey National Guard", "1st Infantry": "1st Infantry Division, the Big Red One (Fort Riley, Kansas)", "Maryland": "1st Battalion, 175th Infantry, Maryland National Guard", "4th Infantry": "4th Infantry Division (Fort Carson, Colorado)", "Michigan": "46th Armored Brigade, Michigan National Guard", "10th Mountain": "10th Mountain Division (Fort Drum, New York)", "Ohio": "37th Infantry Brigade, Ohio National Guard", "New York": "27th Infantry Brigade, New York National Guard", "173rd Airborne": "173rd Airborne Brigade", "2nd Cavalry": "2nd Cavalry Regiment (Stryker)", "Union Aviation": "28th Combat Aviation Brigade", "Union Artillery": "Union corps artillery", "Union Marines": "II Marine Expeditionary Force, Union loyalists from Camp Lejeune", "ANTIMO": "ANTIMO (Anti-Movement): Union partisans operating behind Alliance lines"},
+  },
+  es5: {
+    id: "es5",
+    name: "Eastern Seaboard 5: The Florida Peninsula",
+    setting: "Civil War 2K · Eastern Seaboard Theater · final battle in the south",
+    blurb: "Atlanta has fallen, and with it the Alliance government's last hold on the old Confederacy. Its leaders have gone to Miami, and the war comes down the Florida peninsula. The Union holds the Panhandle, Jacksonville and Gainesville; the Alliance holds Orlando, Tampa and the Gold Coast. This is the final battle in the south: if the Union takes Florida the war is over; if the Alliance wins, it can strike back north into Georgia.",
+    situation: "The Union holds the Panhandle and north Florida from Pensacola to Jacksonville; the Alliance holds central and south Florida",
+    maxTurns: 12,
+    capHold: true,
+    victory: {"type": "more"},
+    supplyRange: Infinity,
+    theme: "temperate",
+    sides: {"A": {"name": "Southern Movement Alliance", "short": "Alliance", "color": "#9b3328", "ink": "#f8eee2", "flag": "sma", "edge": "S"}, "B": {"name": "Union", "short": "Union", "color": "#3b5a86", "ink": "#f2efe4", "flag": "union", "edge": "N"}},
+    terrainNames: {"w": "the Gulf and the Atlantic", "s": "Everglades", "f": "pine and palmetto"},
+    rows: [
+      "ffffh......fffs.......fffwwwwwww",
+      ".f.f...f...f..hff..ff....wwwwwww",
+      "h.hf..f.ff.f..f...f...f..wwwwwww",
+      "...f.hff..ffhfff..f.fff..wwwwwww",
+      ".....f.f.h...f.fs.......fwwwwwww",
+      "sw.ww.fhf..fff.....f..ff.wwwwwww",
+      "wwww.w.h.f.ff..sh..f.ff..wwwwwww",
+      "wwwwwwww...fff.ff..f..f..wwwwwww",
+      "wwwwwwww.....ws.sf....f...wwwwww",
+      "wwwwwwwwfh..wwww...f......wwwwww",
+      "wwwwwwwww..wwwww....hffff.wwwwww",
+      "wwwwwwwwwwwwwwwww.f..s...fwwwwww",
+      "wwwwwwwwwwwwwwwww....fff.fwwwwww",
+      "wwwwwwwwwwwwwwwwww..sff.ffwwwwww",
+      "wwwwwwwwwwwwwwwwww.ff.sf...wwwww",
+      "wwwwwwwwwwwwwwwwwwf....ff..wwwww",
+      "wwwwwwwwwwwwwwwwwwww.....ff.wwww",
+      "wwwwwwwwwwwwwwwwwwww..ff.f..wwww",
+      "wwwwwwwwwwwwwwwwwww.f...fh..wwww",
+      "wwwwwwwwwwwwwwwwwwwwff.ff.f..www",
+      "wwwwwwwwwwwwwwwwwwwwwf.......www",
+      "wwwwwwwwwwwwwwwwwwwwf..f....ffww",
+      "wwwwwwwwwwwwwwwwwwwwws...s.w..ww",
+      "wwwwwwwwwwwwwwwwwwwwww....ff..ww",
+      "wwwwwwwwwwwwwwwwwwwwwwwf...s..fw",
+      "wwwwwwwwwwwwwwwwwwwwwwww..sfs.ww",
+      "wwwwwwwwwwwwwwwwwwwwwww.ffsss.ww",
+      "wwwwwwwwwwwwwwwwwwwwwwwwwss..fww",
+      "wwwwwwwwwwwwwwwwwwwwwwwwwssss.ww",
+      "wwwwwwwwwwwwwwwwwwwwwwwww.fsssww",
+      "wwwwwwwwwwwwwwwwwwwwwwwwwfs..fww",
+      "wwwwwwwwwwwwwwwwwwwwwwwwwwssswww",
+    ],
+    rivers: [[[27, 17], [25, 15], [24, 11], [24, 5], [24, 5]], [[21, 1], [19, 5], [18, 14]], [[10, 0], [10, 10]], [[22, 18], [20, 16]], [[25, 18], [27, 21]], [[23, 19], [22, 23]], [[26, 23], [23, 23]], [[6, 0], [6, 4]], [[13, 0], [12, 8]]],
+    roads: [[[1, 4], [4, 6], [8, 2], [13, 4], [20, 7], [24, 5]], [[17, 1], [20, 7], [21, 10], [22, 15], [21, 17], [20, 19], [20, 21], [23, 23], [23, 26], [27, 25], [29, 26]], [[24, 0], [24, 5], [25, 8], [26, 15], [28, 19], [29, 21], [30, 24], [29, 26]], [[20, 19], [22, 19], [25, 17], [26, 15]], [[22, 16], [25, 17], [29, 21], [30, 24], [29, 26]], [[1, 4], [4, 6], [7, 6], [12, 9], [16, 7]], [[16, 7], [19, 13], [20, 18], [20, 19]], [[13, 4], [16, 7]]],
+    shields: [[9, 2, "10"], [16, 5, "10"], [23, 6, "10"], [21, 9, "75"], [21, 22, "75"], [24, 26, "75"], [24, 3, "95"], [25, 9, "95"], [26, 16, "95"], [23, 18, "4"], [29, 22, "TPK"], [11, 8, "US98"], [17, 9, "US19"], [19, 15, "US19"]],
+    cities: [
+      {"name": "Tallahassee", "c": 13, "r": 4, "vp": 4, "owner": "B", "cap": true, "supply": true},
+      {"name": "Jacksonville", "c": 24, "r": 5, "vp": 2, "owner": "B", "supply": true},
+      {"name": "Lake City", "c": 20, "r": 7, "vp": 2, "owner": "B", "supply": true},
+      {"name": "Gainesville", "c": 21, "r": 10, "vp": 1, "owner": "B"},
+      {"name": "Pensacola", "c": 1, "r": 4, "vp": 1, "owner": "B"},
+      {"name": "Panama City", "c": 7, "r": 6, "vp": 1, "owner": "B"},
+      {"name": "Daytona Beach", "c": 26, "r": 15, "vp": 1, "owner": "B"},
+      {"name": "St. Augustine", "c": 25, "r": 8, "vp": 1, "owner": "B"},
+      {"name": "Ocala", "c": 22, "r": 15, "vp": 1, "owner": "B"},
+      {"name": "Valdosta", "c": 17, "r": 1, "vp": 1, "owner": "B"},
+      {"name": "Fort Walton", "c": 4, "r": 6, "vp": 1, "owner": "B"},
+      {"name": "Miami", "c": 29, "r": 26, "vp": 4, "owner": "A", "cap": true, "supply": true},
+      {"name": "Orlando", "c": 25, "r": 17, "vp": 2, "owner": "A", "supply": true},
+      {"name": "Tampa", "c": 20, "r": 19, "vp": 2, "owner": "A", "supply": true},
+      {"name": "Port St. Lucie", "c": 29, "r": 21, "vp": 1, "owner": "A"},
+      {"name": "Fort Myers", "c": 23, "r": 23, "vp": 1, "owner": "A"},
+      {"name": "Sarasota", "c": 20, "r": 21, "vp": 1, "owner": "A"},
+      {"name": "Melbourne", "c": 28, "r": 19, "vp": 1, "owner": "A"},
+      {"name": "Lakeland", "c": 22, "r": 19, "vp": 1, "owner": "A"},
+      {"name": "West Palm Beach", "c": 30, "r": 24, "vp": 1, "owner": "A"},
+      {"name": "Naples", "c": 23, "r": 26, "vp": 1, "owner": "A"},
+      {"name": "Spring Hill", "c": 20, "r": 18, "vp": 1, "owner": "A"},
+      {"name": "The Villages", "c": 22, "r": 16, "vp": 1, "owner": "A"},
+    ],
+    units: [
+      ["A", "grd", 29, 26, "Miami Guard", "dug"],
+      ["A", "inf", 20, 16, "Florida"],
+      ["A", "inf", 21, 16, "Georgia"],
+      ["A", "inf", 22, 16, "S. Carolina"],
+      ["A", "arm", 23, 16, "3rd Infantry"],
+      ["A", "arm", 24, 16, "Mississippi"],
+      ["A", "inf", 25, 16, "Louisiana"],
+      ["A", "inf", 26, 16, "Kentucky"],
+      ["A", "arm", 19, 18, "1st Cavalry"],
+      ["A", "arm", 20, 19, "1st Armored"],
+      ["A", "arm", 20, 18, "Florida Armor"],
+      ["A", "inf", 21, 18, "Seminole Rifles"],
+      ["A", "inf", 26, 20, "Keys Brigade"],
+      ["A", "aas", 20, 21, "101st Airborne"],
+      ["A", "abn", 21, 21, "82nd Airborne"],
+      ["A", "msl", 21, 20, "Coastal Missiles"],
+      ["A", "msl", 21, 19, "Gulf Rockets"],
+      ["A", "hel", 25, 19, "Bragg Aviation"],
+      ["A", "par", 22, 10, "Proudmen"],
+      ["A", "par", 25, 9, "Proudmen"],
+      ["B", "grd", 13, 4, "Capitol Hill Guard", "dug"],
+      ["B", "inf", 19, 15, "Alabama", "dug"],
+      ["B", "inf", 20, 15, "Georgia", "dug"],
+      ["B", "cav", 21, 15, "Tennessee", "dug"],
+      ["B", "arm", 22, 15, "N. Carolina", "dug"],
+      ["B", "inf", 23, 15, "Virginia", "dug"],
+      ["B", "arm", 24, 15, "1st Infantry", "dug"],
+      ["B", "mech", 25, 15, "Strykers", "dug"],
+      ["B", "inf", 26, 15, "Pennsylvania", "dug"],
+      ["B", "arm", 17, 12, "4th Infantry"],
+      ["B", "arm", 18, 13, "Michigan"],
+      ["B", "inf", 18, 14, "10th Mountain"],
+      ["B", "inf", 21, 12, "Ohio"],
+      ["B", "inf", 25, 13, "New Jersey"],
+      ["B", "abn", 17, 11, "173rd Airborne"],
+      ["B", "cav", 17, 10, "2nd Cavalry"],
+      ["B", "hel", 18, 10, "Union Aviation"],
+      ["B", "art", 20, 10, "Union Artillery"],
+      ["B", "sof", 25, 10, "SEALs"],
+      ["B", "par", 28, 21, "ANTIMO"],
+      ["B", "par", 21, 22, "ANTIMO"],
+    ],
+    names: {"Miami Guard": "Alliance capital guard, Miami", "Florida": "53rd Infantry Brigade, Florida National Guard", "Georgia": "48th Infantry Brigade, Georgia National Guard", "S. Carolina": "218th Maneuver Enhancement Brigade, South Carolina National Guard", "3rd Infantry": "3rd Infantry Division (Fort Stewart, Georgia)", "Mississippi": "155th Armored Brigade, Mississippi National Guard", "Louisiana": "256th Infantry Brigade, Louisiana National Guard", "Kentucky": "149th Infantry Brigade, Kentucky National Guard", "1st Cavalry": "1st Cavalry Division (Fort Hood, Texas)", "1st Armored": "1st Armored Division (Fort Bliss, Texas)", "Florida Armor": "Florida Guard armour reserve", "Seminole Rifles": "Florida State Guard rifles", "Keys Brigade": "Florida Keys defence brigade", "101st Airborne": "101st Airborne Division, Air Assault (Fort Campbell, Kentucky)", "82nd Airborne": "82nd Airborne Division (Fort Bragg, North Carolina)", "Coastal Missiles": "Alliance coastal rocket brigade", "Gulf Rockets": "Gulf coast rocket battalion", "Bragg Aviation": "XVIII Airborne Corps aviation (Fort Bragg)", "Proudmen": "Proudmen: Southern Movement irregulars operating behind Union lines", "Capitol Hill Guard": "Union garrison of Tallahassee", "Alabama": "31st Chemical Brigade and 1st Battalion, 167th Infantry, Alabama National Guard", "Tennessee": "278th Armored Cavalry Regiment, Tennessee National Guard", "N. Carolina": "30th Armored Brigade (Old Hickory), North Carolina National Guard", "Virginia": "116th Infantry Brigade (the Stonewall Brigade), Virginia National Guard", "1st Infantry": "1st Infantry Division, the Big Red One (Fort Riley, Kansas)", "Strykers": "56th Stryker Brigade, Pennsylvania National Guard", "Pennsylvania": "2nd Infantry Brigade, 28th Infantry Division, Pennsylvania National Guard", "4th Infantry": "4th Infantry Division (Fort Carson, Colorado)", "Michigan": "46th Armored Brigade, Michigan National Guard", "10th Mountain": "10th Mountain Division (Fort Drum, New York)", "Ohio": "37th Infantry Brigade, Ohio National Guard", "New Jersey": "50th Infantry Brigade, New Jersey National Guard", "173rd Airborne": "173rd Airborne Brigade", "2nd Cavalry": "2nd Cavalry Regiment (Stryker)", "Union Aviation": "28th Combat Aviation Brigade", "Union Artillery": "Union corps artillery", "SEALs": "Naval Special Warfare (SEAL) teams, Union", "ANTIMO": "ANTIMO (Anti-Movement): Union partisans operating behind Alliance lines"},
+  },
+  es1: {
+    id: "es1",
+    name: "Eastern Seaboard 1: The Battle for New England",
+    setting: "Civil War 2K · Eastern Seaboard Theater · final battle in the north",
+    blurb: "New York has fallen. The Union government has withdrawn to Boston, and New England has become the last redoubt of the North. The Alliance holds the Hudson valley and the Connecticut shore as far as New Haven; the Union holds Hartford, Springfield, Providence and Boston behind the Connecticut River. This is the final battle in the north: if the Alliance takes New England the war is over; if the Union wins, it can march back on New York.",
+    situation: "The Alliance holds New York, the Hudson valley and New Haven; the Union holds the Connecticut valley, Rhode Island and Boston",
+    maxTurns: 12,
+    capHold: true,
+    victory: {"type": "more"},
+    supplyRange: Infinity,
+    theme: "temperate",
+    sides: {"A": {"name": "Southern Movement Alliance", "short": "Alliance", "color": "#9b3328", "ink": "#f8eee2", "flag": "sma", "edge": "W"}, "B": {"name": "Union", "short": "Union", "color": "#3b5a86", "ink": "#f2efe4", "flag": "union", "edge": "E"}},
+    terrainNames: {"m": "Catskills and Berkshires", "w": "Long Island Sound and the Atlantic", "h": "New England hills"},
+    rows: [
+      "fhfhh......hfhmh......fffhh..www",
+      "fhfh...f...hf.mhf..ff........www",
+      "h.hf....hf.hfmmf..f...f......www",
+      ".h.f..f...hmhmmh..f.fffh.ff.ffww",
+      ".......h.hfmfhmhh.......ffhffwww",
+      "h.......f.fmhh.h...f.hff.h...www",
+      "...ffh.h.hhmhmfhh..f.ff.....wwww",
+      ".fmff.ffhfmhfhfff..f..f..f.hwwww",
+      "h.mmmf.f.fm..hh.hf....f...f.wwww",
+      ".f.mf.fhfhmffhhf...f....h.fhwwww",
+      ".mfmm..f.mm.fhf.....hffff....www",
+      "fmmmff..ff..h..f..f..h...f.h..ww",
+      ".fh...fhhhfh.........fff.f....ww",
+      "...ff.ff.f..ffh.....hff..fffff.w",
+      "hhhhff.f.f.hh.f....ff.hf.w.ff.fw",
+      ".fh.....hh.f.h.h..f....hfw.h.ffw",
+      "fhf.fhhhf.h..ffhhhh......wfw.www",
+      "hfffhffhf...fff.fh.hh.ff.wwwwwww",
+      "..fh.ff.....h....h..f..wwwwwwwww",
+      "f....ff..fhhf..wfw.wffwwwwwwwwww",
+      "f.ff.f.ff.ffhwwwwwwwwfwwwwwwwwww",
+      "..f.hff.f..wwwwwwww.f.wwwwwwwwww",
+      ".f.h.....wwwwww.w....wwwwwwwwwww",
+      "fhfh.h.......ff....wwwwwwwwwwwww",
+      ".ff..ff..f.......wwwwwwwwwwwwwww",
+      ".f..h.....ff.wfwwwwwwwwwwwwwwwww",
+      "f..h.wfw.wwwwwwwwwwwwwwwwwwwwwww",
+      ".f..wwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    ],
+    rivers: [[[8, 0], [7, 4], [6, 9], [5, 14], [5, 16], [5, 20], [4, 24]], [[18, 0], [17, 5], [17, 10], [16, 14], [17, 17], [18, 19]], [[11, 6], [10, 12], [11, 17], [13, 20]], [[0, 2], [3, 2], [5, 3], [7, 3]], [[24, 0], [25, 4], [28, 3]], [[20, 15], [20, 18]], [[22, 9], [24, 13]]],
+    roads: [[[4, 25], [9, 21], [12, 20], [14, 19], [20, 18], [24, 13], [26, 8], [27, 2]], [[14, 19], [16, 14], [17, 10], [17, 0]], [[0, 18], [4, 17], [10, 18], [13, 15], [16, 14], [20, 11]], [[0, 2], [16, 4], [16, 6], [17, 10], [22, 9], [26, 8]], [[4, 25], [4, 21], [4, 17], [4, 12], [6, 9], [16, 4], [7, 0]], [[16, 4], [2, 4], [0, 7]], [[27, 2], [25, 4], [23, 8], [27, 12]], [[26, 8], [25, 4], [24, 1]], [[20, 18], [22, 9]], [[24, 13], [27, 15]], [[10, 18], [10, 12], [16, 6]]],
+    shields: [[6, 23, "95"], [13, 20, "95"], [26, 7, "95"], [15, 16, "91"], [17, 3, "91"], [3, 17, "84"], [3, 2, "90"], [10, 3, "90"], [18, 10, "90"], [4, 15, "87"], [13, 6, "87"], [6, 4, "88"], [0, 6, "88"], [24, 9, "495"], [21, 15, "395"], [26, 14, "195"], [10, 15, "US7"], [13, 9, "US7"]],
+    cities: [
+      {"name": "Boston", "c": 26, "r": 8, "vp": 4, "owner": "B", "cap": true, "supply": true},
+      {"name": "Providence", "c": 24, "r": 13, "vp": 2, "owner": "B", "supply": true},
+      {"name": "Hartford", "c": 16, "r": 14, "vp": 2, "owner": "B", "supply": true},
+      {"name": "Worcester", "c": 22, "r": 9, "vp": 1, "owner": "B"},
+      {"name": "Springfield", "c": 17, "r": 10, "vp": 1, "owner": "B"},
+      {"name": "Albany", "c": 16, "r": 4, "vp": 1, "owner": "B"},
+      {"name": "Lowell", "c": 25, "r": 4, "vp": 1, "owner": "B"},
+      {"name": "Pittsfield", "c": 16, "r": 6, "vp": 1, "owner": "B"},
+      {"name": "New London", "c": 20, "r": 18, "vp": 1, "owner": "B"},
+      {"name": "Manchester", "c": 24, "r": 1, "vp": 1, "owner": "B"},
+      {"name": "New Bedford", "c": 27, "r": 15, "vp": 1, "owner": "B"},
+      {"name": "New York", "c": 4, "r": 25, "vp": 4, "owner": "A", "cap": true, "supply": true},
+      {"name": "White Plains", "c": 7, "r": 21, "vp": 2, "owner": "A", "supply": true},
+      {"name": "New Haven", "c": 14, "r": 19, "vp": 2, "owner": "A", "supply": true},
+      {"name": "Stamford", "c": 9, "r": 21, "vp": 1, "owner": "A"},
+      {"name": "Poughkeepsie", "c": 5, "r": 14, "vp": 1, "owner": "A"},
+      {"name": "Catskill", "c": 6, "r": 9, "vp": 1, "owner": "A"},
+      {"name": "Cobleskill", "c": 2, "r": 4, "vp": 1, "owner": "A"},
+      {"name": "Bridgeport", "c": 12, "r": 20, "vp": 1, "owner": "A"},
+      {"name": "Danbury", "c": 10, "r": 18, "vp": 1, "owner": "A"},
+      {"name": "Newburgh", "c": 4, "r": 17, "vp": 1, "owner": "A"},
+      {"name": "Waterbury", "c": 13, "r": 15, "vp": 1, "owner": "A"},
+      {"name": "Kingston", "c": 4, "r": 12, "vp": 1, "owner": "A"},
+      {"name": "Hempstead", "c": 8, "r": 25, "vp": 1, "owner": "A"},
+    ],
+    units: [
+      ["A", "grd", 4, 25, "Gotham Guard", "dug"],
+      ["A", "inf", 15, 3, "West Virginia"],
+      ["A", "inf", 15, 5, "Virginia"],
+      ["A", "arm", 15, 8, "N. Carolina"],
+      ["A", "cav", 15, 10, "Tennessee"],
+      ["A", "arm", 15, 14, "3rd Infantry"],
+      ["A", "inf", 15, 16, "Georgia"],
+      ["A", "inf", 15, 18, "S. Carolina"],
+      ["A", "inf", 15, 22, "Kentucky"],
+      ["A", "inf", 15, 24, "Maryland"],
+      ["A", "arm", 13, 4, "1st Cavalry"],
+      ["A", "arm", 13, 9, "Texas"],
+      ["A", "arm", 13, 14, "Mississippi"],
+      ["A", "inf", 12, 18, "Alabama"],
+      ["A", "inf", 12, 23, "Florida"],
+      ["A", "abn", 9, 5, "82nd Airborne"],
+      ["A", "aas", 11, 8, "101st Airborne"],
+      ["A", "rdr", 11, 12, "Dixie Raiders"],
+      ["A", "rdr", 9, 15, "Delta Raiders"],
+      ["A", "hel", 10, 19, "Bragg Aviation"],
+      ["A", "art", 9, 23, "Bragg Artillery"],
+      ["A", "par", 22, 10, "Proudmen"],
+      ["A", "par", 19, 17, "Proudmen"],
+      ["B", "grd", 26, 8, "Bay State Guard", "dug"],
+      ["B", "inf", 16, 3, "Vermont", "dug"],
+      ["B", "inf", 16, 5, "Rainbow Division", "dug"],
+      ["B", "inf", 16, 8, "Massachusetts", "dug"],
+      ["B", "inf", 16, 11, "Connecticut", "dug"],
+      ["B", "inf", 16, 14, "Rhode Island", "dug"],
+      ["B", "inf", 16, 16, "New Hampshire Guard", "dug"],
+      ["B", "inf", 16, 19, "10th Mountain", "dug"],
+      ["B", "arm", 16, 23, "1st Infantry", "dug"],
+      ["B", "eng", 16, 24, "Maine", "dug"],
+      ["B", "arm", 20, 4, "4th Infantry"],
+      ["B", "arm", 20, 9, "Michigan"],
+      ["B", "inf", 19, 13, "Ohio"],
+      ["B", "art", 18, 18, "New Hampshire"],
+      ["B", "inf", 18, 23, "Boston Guard"],
+      ["B", "abn", 21, 5, "173rd Airborne"],
+      ["B", "cav", 21, 9, "2nd Cavalry"],
+      ["B", "hel", 22, 14, "Union Aviation"],
+      ["B", "art", 22, 18, "Union Artillery"],
+      ["B", "grd", 20, 22, "Minutemen"],
+      ["B", "par", 9, 17, "ANTIMO"],
+      ["B", "par", 12, 16, "ANTIMO"],
+    ],
+    names: {"Gotham Guard": "Alliance garrison of New York", "West Virginia": "1st Battalion, 150th Infantry, West Virginia National Guard", "Virginia": "116th Infantry Brigade (the Stonewall Brigade), Virginia National Guard", "N. Carolina": "30th Armored Brigade (Old Hickory), North Carolina National Guard", "Tennessee": "278th Armored Cavalry Regiment, Tennessee National Guard", "3rd Infantry": "3rd Infantry Division (Fort Stewart, Georgia)", "Georgia": "48th Infantry Brigade, Georgia National Guard", "S. Carolina": "218th Maneuver Enhancement Brigade, South Carolina National Guard", "Kentucky": "149th Infantry Brigade, Kentucky National Guard", "Maryland": "1st Battalion, 175th Infantry, Maryland National Guard", "1st Cavalry": "1st Cavalry Division (Fort Hood, Texas)", "Texas": "56th Armored Brigade, Texas National Guard", "Mississippi": "155th Armored Brigade, Mississippi National Guard", "Alabama": "31st Chemical Brigade and 1st Battalion, 167th Infantry, Alabama National Guard", "Florida": "53rd Infantry Brigade, Florida National Guard", "82nd Airborne": "82nd Airborne Division (Fort Bragg, North Carolina)", "101st Airborne": "101st Airborne Division, Air Assault (Fort Campbell, Kentucky)", "Dixie Raiders": "Dixie Raiders: Alliance light armoured raiding brigade", "Delta Raiders": "Mississippi Delta raiding brigade", "Bragg Aviation": "XVIII Airborne Corps aviation (Fort Bragg)", "Bragg Artillery": "18th Field Artillery Brigade (Fort Bragg)", "Proudmen": "Proudmen: Southern Movement irregulars operating behind Union lines", "Bay State Guard": "Massachusetts State Guard, Boston garrison", "Vermont": "86th Infantry Brigade (Mountain), Vermont National Guard", "Rainbow Division": "42nd Infantry Division (Rainbow), New York National Guard", "Massachusetts": "26th Yankee Brigade, Massachusetts National Guard", "Connecticut": "1st Battalion, 102nd Infantry, Connecticut National Guard", "Rhode Island": "43rd Military Police Brigade, Rhode Island National Guard", "New Hampshire Guard": "3rd Battalion, 172nd Infantry (Mountain), New Hampshire National Guard", "10th Mountain": "10th Mountain Division (Fort Drum, New York)", "1st Infantry": "1st Infantry Division, the Big Red One (Fort Riley, Kansas)", "Maine": "133rd Engineer Battalion, Maine National Guard", "4th Infantry": "4th Infantry Division (Fort Carson, Colorado)", "Michigan": "46th Armored Brigade, Michigan National Guard", "Ohio": "37th Infantry Brigade, Ohio National Guard", "New Hampshire": "197th Field Artillery Brigade, New Hampshire National Guard", "Boston Guard": "Boston home defence brigade", "173rd Airborne": "173rd Airborne Brigade", "2nd Cavalry": "2nd Cavalry Regiment (Stryker)", "Union Aviation": "28th Combat Aviation Brigade", "Union Artillery": "Union corps artillery", "Minutemen": "The Minutemen: Massachusetts guards brigade", "ANTIMO": "ANTIMO (Anti-Movement): Union partisans operating behind Alliance lines"},
+  },
 };
-const EXTRA_ORDER = ['torch', 'stalingrad', 'kursk', 'bulge', 'fulda', 'cw2k', 'bugline'];
-
+const THEATERS = {
+  east: {"id": "east", "name": "Eastern Seaboard Theater", "maps": ["es1", "es2", "es3", "es4", "es5"], "start": 2, "blurb": "Five battles from Boston to Miami. The war opens in Virginia; each victory carries it one map deeper into the loser's country, and the war is won in the final battle at either end: New England for the Alliance, Florida for the Union."},
+};
+const EXTRA_ORDER = ['torch', 'stalingrad', 'kursk', 'bulge', 'fulda', 'es3', 'bugline'];
+if (typeof module !== 'undefined') module.exports = { EXTRA_SCEN, EXTRA_ORDER, THEATERS };
 
 // ===================== HEXFRONT: campaigns =====================
 // Campaign maps use every Scenario rule plus the campaign systems (weather, fatigue, morale, experience,
@@ -1651,6 +2129,13 @@ const Engine = (() => {
     unk: { name: 'Unknown unit', a: 3, d: 4, m: 3, sym: 'unk', note: 'Spotted from the air, but cover hides what it is.' },
     aas: { name: 'Air Assault', a: 3, d: 3, m: 4, sym: 'abn', airdrop: 6, note: 'Helicopter-borne infantry: once per game, lifts into any empty hex up to 6 away that is not next to the enemy.' },
     drn: { name: 'Drone Group', a: 3, d: 1, m: 12, sym: 'drn', range: 2, ignoresZoc: true, strikes: 2, note: 'Strike drones: fly over zones of control, strike from 2 hexes away like artillery, and can strike twice a turn (two different targets). Weaker than helicopters and fragile if caught.' },
+    // Civil War 2K special formations (one kind per side on each theater map)
+    grd: { name: 'Guards', a: 3, d: 6, m: 4, sym: 'grd', holds: true, note: 'Picked defensive troops: they never retreat; a retreat result costs a step instead.' },
+    sof: { name: 'Special Forces', a: 4, d: 3, m: 6, sym: 'sof', ignoresZoc: true, airdrop: 8, note: 'Green Berets, SEALs and Rangers: ignore zones of control, and can be flown in once per game up to 8 hexes.' },
+    mar: { name: 'Marines', a: 5, d: 4, m: 5, sym: 'mar', breach: true, note: 'Assault troops: attacks they join from next door ignore entrenchment.' },
+    rdr: { name: 'Raiders', a: 5, d: 2, m: 8, sym: 'rdr', note: 'Fast light armour for deep raids: hits hard, breaks easily.' },
+    msl: { name: 'Missile Battery', a: 6, d: 1, m: 4, sym: 'msl', range: 3, note: 'Long-range rockets: join attacks or bombard from 3 hexes away.' },
+    par: { name: 'Partisans', a: 1, d: 1, m: 5, sym: 'par', steps: 1, ignoresZoc: true, hides: true, note: 'Irregulars behind the lines: very weak, but they slip through zones of control, can only be seen by units right next to them, and can seize empty cities.' },
     hel: { name: 'Attack Helicopter', a: 5, d: 1, m: 10, sym: 'hel', range: 2, ignoresZoc: true, note: 'Flies over zones of control and strikes from 2 hexes away, like artillery. Fragile if caught.' },
   };
   // Combat results table. Columns by odds; die 1-6 (low is good for the attacker).
@@ -1950,7 +2435,7 @@ const Engine = (() => {
       ],
     },
   };
-  const EXTRA = typeof EXTRA_SCEN !== 'undefined' ? { EXTRA_SCEN, EXTRA_ORDER } : (typeof require !== 'undefined' ? require('./scen2.js') : { EXTRA_SCEN: {}, EXTRA_ORDER: [] });
+  const EXTRA = typeof EXTRA_SCEN !== 'undefined' ? { EXTRA_SCEN, EXTRA_ORDER, THEATERS: typeof THEATERS !== 'undefined' ? THEATERS : {} } : (typeof require !== 'undefined' ? require('./scen2.js') : { EXTRA_SCEN: {}, EXTRA_ORDER: [], THEATERS: {} });
   const SCEN = new Proxy(SCEN_BASE, {
     get(t, k) { if (typeof k === 'string' && k.startsWith('bw-') && !(k in t) && BG) t[k] = BG.make(k); return t[k]; },
     has(t, k) { return (typeof k === 'string' && k.startsWith('bw-') && !!BG) || k in t; },
@@ -2158,7 +2643,7 @@ const Engine = (() => {
     const sc = SCEN[scenId];
     let id = 1;
     // start flags: 'dug' (entrenched), 'red' (starts reduced, one step), or both as 'dug red'
-    const units = sc.units.map(([side, type, c, r, name, start]) => ({ id: id++, side, type, c, r, name: name || '', full: fullName(name), nat: natOf(scenId, name), steps: /red/.test(start || '') ? 1 : 2, moved: false, attacked: false, dropped: false, oos: false, oosT: 0, self: (sc.selfSupplied || []).includes(name) || undefined, dig: /dug/.test(start || '') ? 'dug' : null }));
+    const units = sc.units.map(([side, type, c, r, name, start]) => ({ id: id++, side, type, c, r, name: name || '', full: fullName(name), nat: natOf(scenId, name), steps: TYPES[type].steps || (/red/.test(start || '') ? 1 : 2), moved: false, attacked: false, dropped: false, oos: false, oosT: 0, self: (sc.selfSupplied || []).includes(name) || undefined, dig: /dug/.test(start || '') ? 'dug' : null }));
     const owner = {};
     sc.cities.forEach(ct => { if (ct.owner) owner[K(ct.c, ct.r)] = ct.owner; });
     const s = { v: 4, scen: scenId, turn: 1, active: 'A', phase: 'move', rng: seed | 0, units, owner, log: [], trails: [], prevTrails: [], attacked: [], bombarded: [], pending: null, winner: null, dead: [], lastCombat: null, fog: !!opts.fog, seen: { A: {}, B: {} }, spot: { A: {}, B: {} } };
@@ -2394,7 +2879,9 @@ const Engine = (() => {
   }
   const masked = u => ({ id: u.id, side: u.side, type: 'unk', c: u.c, r: u.r, name: '', full: '', nat: '', steps: 2, moved: false, attacked: false, oos: false, oosT: 0, dig: null, fat: 0, mor: 0, lvl: 1, xp: 0, partial: true });
   function sightBonus(m, u) { return ['hel', 'drn'].includes(TYPES[u.type].sym) ? 0 : ((TERRAIN[m.terr[K(u.c, u.r)]] || {}).sight || 0); }
-  function canSee(s, side, u) { return !s.fog || u.side === side || visibleHexes(s, side).has(K(u.c, u.r)); }
+  // partisans (hides) can only be seen by an enemy unit right next to them
+  function lurks(s, side, u) { return TYPES[u.type].hides && !s.units.some(o => o.side === side && dist([o.c, o.r], [u.c, u.r]) <= 1); }
+  function canSee(s, side, u) { return !s.fog || u.side === side || (visibleHexes(s, side).has(K(u.c, u.r)) && !lurks(s, side, u)); }
   // seen[side]: enemies that were in sight and have since vanished (shown as faded "last seen" ghosts).
   // spot[side]: where each currently visible enemy is, so we know its last position once it slips away.
   function updateSeen(s) {
@@ -2408,7 +2895,7 @@ const Engine = (() => {
       const part = partialSet(s, side);
       for (const u of s.units) {
         if (u.side === side) continue;
-        if (vis.has(K(u.c, u.r))) { spot[u.id] = part.has(u.id) ? { c: u.c, r: u.r, type: 'unk', name: '', steps: 2, turn: s.turn } : { c: u.c, r: u.r, type: u.type, name: u.name, steps: u.steps, turn: s.turn }; delete seen[u.id]; }
+        if (vis.has(K(u.c, u.r)) && !lurks(s, side, u)) { spot[u.id] = part.has(u.id) ? { c: u.c, r: u.r, type: 'unk', name: '', steps: 2, turn: s.turn } : { c: u.c, r: u.r, type: u.type, name: u.name, steps: u.steps, turn: s.turn }; delete seen[u.id]; }
         else if (spot[u.id]) { seen[u.id] = spot[u.id]; delete spot[u.id]; }
       }
       for (const id of Object.keys(spot)) if (!alive.has(id)) delete spot[id];
@@ -2419,7 +2906,7 @@ const Engine = (() => {
     if (!s.fog) return s;
     const vis = visibleHexes(s, side), part = partialSet(s, side);
     const v = JSON.parse(JSON.stringify(s));
-    v.units = v.units.filter(u => u.side === side || vis.has(K(u.c, u.r))).map(u => part.has(u.id) ? masked(u) : u);
+    v.units = v.units.filter(u => u.side === side || (vis.has(K(u.c, u.r)) && !lurks(s, side, u))).map(u => part.has(u.id) ? masked(u) : u);
     if (v.camp) v.camp.reinf = v.camp.reinf.filter(r => r.side === side); // the enemy's schedule is secret
     return v;
   }
@@ -2455,7 +2942,7 @@ const Engine = (() => {
     const m = getMap(s.scen), tgt = occMap(s).get(tk);
     if (!tgt) return { valid: false, why: 'No unit there.' };
     const us = ids.map(id => byId(s, id)).filter(Boolean);
-    const assault = !!s.camp && us.some(u => u.type === 'eng' && dist([u.c, u.r], [tgt.c, tgt.r]) === 1);
+    const assault = us.some(u => ((s.camp && u.type === 'eng') || TYPES[u.type].breach) && dist([u.c, u.r], [tgt.c, tgt.r]) === 1);
     const att = Math.round(us.reduce((a, u) => a + attackValue(s, u), 0) * 10) / 10, dv = defense(s, tgt, assault), def = dv.d;
     const ratio = def ? att / def : 99;
     let col = -1;
@@ -2928,13 +3415,13 @@ const Engine = (() => {
         const adjAtt = us.filter(u => dist([u.c, u.r], [tgt.c, tgt.r]) === 1);
         const strongest = adjAtt.slice().sort((x, y) => factors(s, y).a - factors(s, x).a)[0];
         const from = [tgt.c, tgt.r];
-        const tcity = getMap(s.scen).cities[tk], inCap = !!(tcity && tcity.cap);
+        const tcity = getMap(s.scen).cities[tk], holdsWhy = TYPES[tgt.type].holds ? 'Guards hold' : 'Capital holds', inCap = !!(tcity && tcity.cap) || !!TYPES[tgt.type].holds;
         switch (res) {
           case 'A1': loseStep(s, strongest); break;
           case 'AE': adjAtt.forEach(u => loseStep(s, u)); break;
           case 'EX': loseStep(s, tgt); loseStep(s, strongest); break;
-          case 'DR': if (inCap) { log(s, 'loss', 'Capital holds: no retreat'); loseStep(s, tgt); } else if (!retreat(s, tgt)) { log(s, 'loss', 'No line of retreat'); loseStep(s, tgt); } break;
-          case 'D1': if (!loseStep(s, tgt)) { if (inCap) log(s, 'loss', 'Capital holds: no retreat'); else if (!retreat(s, tgt)) { log(s, 'loss', 'No line of retreat'); loseStep(s, tgt); } } break;
+          case 'DR': if (inCap) { log(s, 'loss', `${holdsWhy}: no retreat`); loseStep(s, tgt); } else if (!retreat(s, tgt)) { log(s, 'loss', 'No line of retreat'); loseStep(s, tgt); } break;
+          case 'D1': if (!loseStep(s, tgt)) { if (inCap) log(s, 'loss', `${holdsWhy}: no retreat`); else if (!retreat(s, tgt)) { log(s, 'loss', 'No line of retreat'); loseStep(s, tgt); } } break;
           case 'DE': while (alive(s, tgt)) loseStep(s, tgt); break;
         }
         if (s.camp) {
@@ -3011,7 +3498,7 @@ const Engine = (() => {
     return out;
   }
 
-  return { onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, TYPES, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, legalMoves, visibleHexes, canSee, fogView };
+  return { onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, TYPES, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, legalMoves, visibleHexes, canSee, fogView };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -4617,7 +5104,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.35.0', BUILD = '2026-11-28';
+  const VERSION = '0.36.0', BUILD = '2026-11-28';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -4640,7 +5127,7 @@ const TerrainArt = (() => {
 
   let state = null, sel = null, target = null, atk = new Set(), info = null, undo = [];
   let pickBW = { theme: 'n', dens: 'n' }, pickMode = 'screen', pickMe = 'A';
-  let aiBusy = false, aiToken = 0, pickScen = null, pickWho = { A: 'human', B: 'ai' }, pickFog = false, pickLevel = 'hard';
+  let aiBusy = false, aiToken = 0, pickScen = null, pickTheater = null, pickWho = { A: 'human', B: 'ai' }, pickFog = false, pickLevel = 'hard';
   try { pickLevel = localStorage.getItem('hexfront.level') || 'hard'; } catch (e) { /* default hard */ }
   const LEVELS = [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']];
   let showZoc = false, showSup = false, showLast = false, showIntel = false, route = null, vb = null, mapW = 0, mapH = 0, staticFor = null, hoverEl = null;
@@ -4794,10 +5281,25 @@ const TerrainArt = (() => {
       case 'hq': return box + `<text y="${(bh * 0.22).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="${(bh * 0.62).toFixed(1)}" fill="${ink}">HQ</text>` + `<path d="M${x0} ${-y0}v${(bh * 0.45).toFixed(1)}" ${st} stroke-width="1.4"/>`;
       case 'eng': return box + `<path d="M${(x0 + bw * 0.2).toFixed(1)} ${(bh * 0.22).toFixed(1)}V${(-bh * 0.18).toFixed(1)}H${(-x0 - bw * 0.2).toFixed(1)}V${(bh * 0.22).toFixed(1)}M0 ${(-bh * 0.18).toFixed(1)}V${(bh * 0.22).toFixed(1)}" ${st} stroke-width="1.3"/>`;
       case 'unk': return `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" ${st} stroke-width="1.3" stroke-dasharray="2 2"/><text y="${(bh * 0.3).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="${(bh * 0.85).toFixed(1)}" fill="${ink}">?</text>`;
+      case 'grd': return box + X + `<path d="M${x0} ${(y0 + bh * 0.2).toFixed(1)}H${-x0}" ${st} stroke-width="2"/>`;      // guards: infantry with a heavy top bar
+      case 'sof': return box + X + `<text y="${(-y0 - 1).toFixed(1)}" x="${(x0 + 1.5).toFixed(1)}" font-family="${FONT}" font-weight="800" font-size="${(bh * 0.42).toFixed(1)}" fill="${ink}">SF</text>`;
+      case 'mar': return box + X + `<path d="M${x0} ${(-y0 - bh * 0.18).toFixed(1)}q${bw / 4} ${-bh * 0.2} ${bw / 2} 0t${bw / 2} 0" ${st} stroke-width="1.2"/>`;   // marines: a wave
+      case 'rdr': return box + O + `<path d="M${(bw * 0.06).toFixed(1)} ${(-bh * 0.3).toFixed(1)}L${(-bw * 0.08).toFixed(1)} ${(bh * 0.02).toFixed(1)}H${(bw * 0.08).toFixed(1)}L${(-bw * 0.06).toFixed(1)} ${(bh * 0.3).toFixed(1)}" ${st} stroke-width="1.3"/>`;  // raiders: armour with a bolt
+      case 'msl': return box + `<path d="M${(-bw * 0.28).toFixed(1)} ${(bh * 0.22).toFixed(1)}L${(bw * 0.22).toFixed(1)} ${(-bh * 0.22).toFixed(1)}M${(bw * 0.05).toFixed(1)} ${(-bh * 0.24).toFixed(1)}L${(bw * 0.24).toFixed(1)} ${(-bh * 0.24).toFixed(1)}L${(bw * 0.24).toFixed(1)} ${(-bh * 0.04).toFixed(1)}" ${st} stroke-width="1.4"/><circle r="${(bh * 0.12).toFixed(1)}" cx="${(-bw * 0.28).toFixed(1)}" cy="${(bh * 0.22).toFixed(1)}" fill="${ink}"/>`;
+      case 'par': return `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" ${st} stroke-width="1.3" stroke-dasharray="2.2 1.6"/>` + X;   // partisans: dashed frame
       case 'drn': { const w = bw * 0.32, hh = bh * 0.3; return box + `<path d="M0 ${-hh}L${w} ${hh * .55}L0 ${hh * .1}L${-w} ${hh * .55}Z" fill="${ink}" stroke="${ink}" stroke-width=".8" stroke-linejoin="round"/>`; }
       case 'hel': { const w = bw * 0.3, hh = bh * 0.28; return box + `<path d="M${-w} ${-hh}L${w} ${hh}L${w} ${-hh}L${-w} ${hh}Z" fill="${ink}" stroke="${ink}" stroke-width=".8" stroke-linejoin="round"/>`; }
     }
     return box;
+  }
+  // Highway shield beside a road: an Interstate shield (red crown, blue body) or a white US-route shield ('US1').
+  function shieldSVG(x, y, num) {
+    const us = /^US/.test(num), n = num.replace(/^US/, ''), w = n.length > 2 ? 17 : 14, h = 15, X = x + S * 0.38, Y = y - S * 0.42;
+    const body = `M${-w / 2} ${-h / 2 + 3}Q0 ${-h / 2 - 1} ${w / 2} ${-h / 2 + 3}L${w / 2} ${h / 4}Q${w / 2} ${h / 2} 0 ${h / 2 + 1}Q${-w / 2} ${h / 2} ${-w / 2} ${h / 4}Z`;
+    return `<g transform="translate(${X.toFixed(1)},${Y.toFixed(1)})" pointer-events="none">` + (us
+      ? `<path d="${body}" fill="#fff" stroke="#222" stroke-width="1.1"/>`
+      : `<path d="${body}" fill="#1f4fa3" stroke="#fff" stroke-width="1.2"/><path d="M${-w / 2 + .8} ${-h / 2 + 3}Q0 ${-h / 2 - .4} ${w / 2 - .8} ${-h / 2 + 3}L${w / 2 - .8} ${-h / 2 + 5.5}H${-w / 2 + .8}Z" fill="#c8202c"/>`) +
+      `<text y="${(h / 2 - 2.2).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="${n.length > 2 ? 7 : 8}" fill="${us ? '#111' : '#fff'}">${esc(n)}</text></g>`;
   }
   // Two layouts per counter: "near" (name + symbol + factors) and "far" (big symbol + factors).
   // The map toggles between them by zoom; previews always use near.
@@ -4909,6 +5411,7 @@ const TerrainArt = (() => {
       let rails = ''; for (const p of m.railPaths) rails += `<path d="${curvePath(p, false)}"/>`;
       o += `<g fill="none" stroke-linecap="butt" transform="translate(0,5)"><g stroke="#2d2923" stroke-width="6.5" stroke-dasharray="1.6 4.4" opacity=".75">${rails}</g><g stroke="#2d2923" stroke-width="1.8">${rails}</g></g>`;
     }
+    for (const [c, r, num] of sc().shields || []) o += shieldSVG(...center(c, r), num);
     o += ids;
     const A = sc().sides.A, B = sc().sides.B;
     const edgeLbl = (side, x) => `<text transform="translate(${x},${mapH / 2}) rotate(-90)" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="11" letter-spacing="2" fill="${th.label}" opacity=".7">${esc(side.name.toUpperCase())} SUPPLY EDGE</text>`;
@@ -6234,8 +6737,36 @@ const TerrainArt = (() => {
       <div class="row"><button type="button" class="primary" data-cv="send">Send turn by email</button><button type="button" data-cv="load">Load reply</button><button type="button" data-cv="new">New game</button></div>`, true);
     if (justSent) openSend();
   }
+  // The chain of battles in a theater, with the current one marked; the Alliance (A) pushes toward index 0, the Union (B) toward the end.
+  function theaterLadder(t, at, done) {
+    return `<div class="ladder">${t.maps.map((id, i) => `<span class="${i === at ? 'on' : ''}${done && done.includes(i) ? ' won' : ''}" title="${esc(E.SCEN[id].name)}">${esc(E.SCEN[id].name.replace(/^.*?: /, ''))}</span>`).join('<i>›</i>')}</div>`;
+  }
+  // After a theater battle: where the war goes next (null when this battle decided the war)
+  function theaterNext(s) {
+    const th = s.theater, t = th && E.THEATERS[th.id]; if (!t) return null;
+    const w = s.winner.side, i = w === 'A' ? th.i - 1 : w === 'B' ? th.i + 1 : th.i;
+    return { t, i, over: i < 0 || i >= t.maps.length };
+  }
+  function nextBattle() {
+    const nx = theaterNext(state); if (!nx || nx.over) return;
+    const g = E.newGame(nx.t.maps[nx.i], seed(), { fog: state.fog });
+    g.players = { ...state.players }; g.level = { ...(state.level || {}) };
+    if (state.mode) { g.mode = state.mode; g.gid = state.gid; }
+    g.theater = { id: nx.t.id, i: nx.i, hist: [...(state.theater.hist || []), { map: state.scen, winner: state.winner.side || null }] };
+    setState(g); persist();
+    if (!isAI(g.active)) setTimeout(() => openBrief(), 400);
+  }
   function showWinner() {
     const w = state.winner, side = w.side ? sideOf(w.side) : null;
+    const nx = theaterNext(state);
+    if (nx) {
+      const warWon = nx.over ? `<p><b>${esc(side.name)} win the war.</b> This was the final battle of the ${esc(nx.t.name)}.</p>` :
+        `<p>${w.side ? `The war moves on to <b>${esc(E.SCEN[nx.t.maps[nx.i]].name.replace(/^.*?: /, ''))}</b>.` : 'A draw: the battle will be fought again.'}</p>`;
+      cover(`<div class="kicker">${esc(nx.t.name)}</div>${side ? `<div class="flagbig">${flagSVG(w.side, true)}</div>` : ''}<h2>${side ? esc(side.name) + ' win' : 'Draw'}</h2><p>${esc(w.reason)}. Final score ${E.vp(state, 'A')}–${E.vp(state, 'B')}.</p>
+        ${theaterLadder(nx.t, nx.over ? state.theater.i : nx.i)}${warWon}
+        <div class="row">${nx.over ? '' : '<button type="button" class="primary" data-cv="next">Next battle</button>'}<button type="button"${nx.over ? ' class="primary"' : ''} data-cv="new">New game</button><button type="button" data-cv="start">View the map</button></div>`);
+      return;
+    }
     cover(`<div class="kicker">Game over</div>${side ? `<div class="flagbig">${flagSVG(w.side, true)}</div>` : ''}<h2>${side ? esc(side.name) + ' win' : 'Draw'}</h2><p>${esc(w.reason)}. Final score ${E.vp(state, 'A')}–${E.vp(state, 'B')} VP.</p>
       <div class="row"><button type="button" class="primary" data-cv="new">New game</button><button type="button" data-cv="start">View the map</button></div>`);
   }
@@ -6385,12 +6916,18 @@ const TerrainArt = (() => {
   // ---------- new game ----------
   let newTab = 'scen';
   function openNew() {
-    newTab = 'scen'; pickScen = null; renderNewList(); renderSetup();
+    newTab = 'scen'; pickScen = null; pickTheater = null; renderNewList(); renderSetup();
     $('newDlg').showModal();
   }
   // Compact list: one row per front; details open only when one is chosen.
   function renderNewList() {
     $('newTabs').querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === newTab));
+    if (newTab === 'theater') {
+      $('scenCards').innerHTML = `<p class="empty" style="margin:0 0 4px">A theater is a chain of five battles. The war opens on the middle map; each victory carries it one map deeper into the loser’s country, and the war is won by winning the final battle at either end.</p>` +
+        Object.values(E.THEATERS).map(t => { const s2 = E.SCEN[t.maps[t.start]]; return `<button type="button" class="srow" data-theater="${t.id}"><span class="sw">${sideFlagSVG(t.maps[t.start], 'A', 'mflag')}${sideFlagSVG(t.maps[t.start], 'B', 'mflag')}</span>
+        <span class="t"><b>${esc(t.name)}</b><small>Civil War 2K · ${t.maps.length} battles · opens with ${esc(s2.name.replace(/^.*?: /, ''))}</small></span></button>`; }).join('');
+      return;
+    }
     const list = newTab === 'camp' ? E.CAMP_ORDER : E.SCEN_ORDER;
     $('scenCards').innerHTML = `<p class="empty" style="margin:0 0 4px">${newTab === 'camp'
       ? 'Long battles of 12 to 27 weekly turns on big maps, with weather, reinforcements, replacements, fatigue, morale, experience, headquarters, engineers and air recon. Best played over several sittings: save to a slot from the menu.'
@@ -6437,7 +6974,7 @@ const TerrainArt = (() => {
     box.hidden = false;
     box.innerHTML = `<div class="sdetail"><span class="set">${esc(sc2.setting)}</span><h3 class="nm">${esc(sc2.name)}</h3>
       <div class="vs">${mini('A')}${esc(sc2.sides.A.name)} <span style="color:var(--muted)">vs</span> ${mini('B')}${esc(sc2.sides.B.name)}</div>
-      <p>${esc(sc2.blurb)}</p>
+      ${pickTheater ? theaterLadder(E.THEATERS[pickTheater], E.THEATERS[pickTheater].start) + `<p>${esc(E.THEATERS[pickTheater].blurb)}</p>` : ''}<p>${esc(sc2.blurb)}</p>
       <p class="facts">${sc2.maxTurns} turns${sc2.campaign ? ` (one a week, ${esc(E.dateOf({ scen: pickScen }, 1))} to ${esc(E.dateOf({ scen: pickScen }, sc2.maxTurns))}) · about ${Math.round(sc2.maxTurns * 7 / 60 * 2) / 2}–${Math.round(sc2.maxTurns * 10 / 60 * 2) / 2} hours · fog of war recommended` : ''}${special.length ? ` · Special units: ${esc(special.join(', '))}` : ''}${typeof sc2.supplyRange === 'number' && sc2.supplyRange !== Infinity ? ` · Supply range ${sc2.supplyRange}${sc2.supplySide ? ` (${esc(sc2.sides[sc2.supplySide].name)} only)` : ''}` : ''}</p></div>
       <div class="setup"><h3>Who commands each side?</h3><div class="sides2">${['A', 'B'].map(sd => `<div class="sidecard" style="border-top-color:${sc2.sides[sd].color}">
       <div class="nm">${sideFlagSVG(pickScen, sd, 'mflag big')}<span>${esc(sc2.sides[sd].name)}<small>${sd === 'A' ? 'moves first' : 'moves second'}</small></span></div>
@@ -6652,8 +7189,10 @@ const TerrainArt = (() => {
   $('copyCode').addEventListener('click', () => copy(lastCode));
   document.querySelectorAll('dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
   $('scenCards').addEventListener('click', e => {
+    const th = e.target.closest('[data-theater]');
+    if (th) { const t = E.THEATERS[th.dataset.theater]; pickTheater = t.id; pickScen = t.maps[t.start]; renderSetup(); return; }
     const card = e.target.closest('[data-scen]'); if (!card) return;
-    pickScen = card.dataset.scen;
+    pickScen = card.dataset.scen; pickTheater = null;
     if (pickScen.startsWith('bw-')) pickScen = BorderGen.newId(BorderGen.parse(pickScen).turns, pickBW.theme, pickBW.dens);
     if (E.SCEN[pickScen].campaign) pickFog = true; renderSetup();
     $('newDlg').querySelector('.dlg').scrollTop = 0;
@@ -6676,10 +7215,11 @@ const TerrainArt = (() => {
   $('newRow').addEventListener('click', e => {
     const b = e.target.closest('[data-nr]'); if (!b) return;
     if (b.dataset.nr === 'cancel') { $('newDlg').close(); return; }
-    if (b.dataset.nr === 'back') { pickScen = null; renderSetup(); return; }
+    if (b.dataset.nr === 'back') { pickScen = null; pickTheater = null; renderSetup(); return; }
     const g = E.newGame(pickScen, seed(), { fog: pickFog });
     g.players = { A: pickWho.A, B: pickWho.B };
     g.level = { A: pickLevel, B: pickLevel };
+    if (pickTheater) g.theater = { id: pickTheater, i: E.THEATERS[pickTheater].start, hist: [] };
     const email = pickWho.A === 'human' && pickWho.B === 'human' && pickMode === 'email';
     if (email) { g.mode = 'email'; g.gid = seed().toString(36); }
     $('newDlg').close(); closeTray();
@@ -6702,6 +7242,7 @@ const TerrainArt = (() => {
     hideCover();
     if (b.dataset.cv === 'send') { openSend(); if (waiting()) $('sendDlg').addEventListener('close', () => { if (waiting()) showWaiting(); }, { once: true }); }
     if (b.dataset.cv === 'new') openNew();
+    if (b.dataset.cv === 'next') nextBattle();
     if (b.dataset.cv === 'start') setTimeout(() => openBrief(), 60);
     if (b.dataset.cv === 'load') { $('loadErr').textContent = ''; $('loadDlg').showModal(); $('loadDlg').addEventListener('close', () => { if (waiting()) showWaiting(); }, { once: true }); }
   });
