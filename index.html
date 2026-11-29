@@ -898,143 +898,154 @@ const EXTRA_SCEN = {
     ],
   },
   cw2k: {
-    id: 'cw2k', name: "Civil War 2K: Battle of DC", setting: "Near future", vertical: true,
-    blurb: "It began at the Woodrow Wilson Bridge. On a wet March night a Virginia Guard convoy and a federal police column met at the checkpoint in the middle of the span, a shot was fired, and by dawn fourteen men were dead and the footage was everywhere. Eleven southern states recalled their Guard units, seized the bases on their soil and proclaimed the Southern Coalition. Now its army stands on the Virginia bank, in sight of the Capitol dome. The Coalition needs 30 victory points by turn 12, or wins at once by taking Washington.",
-    situation: "The Coalition army stands on the Virginia bank of the Potomac, in sight of the Capitol, and Union troops hold the Pentagon and Alexandria as bridgeheads across the river",
-    maxTurns: 12, victory: {"type": "target", "side": "A", "vp": 30}, supplyRange: Infinity, theme: 'temperate',
-    sides: {"A": {"name": "Southern Coalition", "short": "Coalition", "color": "#7b7d74", "ink": "#f4f1e6", "edge": "S", "flag": "southern"}, "B": {"name": "Union", "short": "Union", "color": "#3b5a86", "ink": "#f2efe4", "edge": "N", "flag": "union"}},
-    terrainNames: {"m": "Blue Ridge", "w": "Chesapeake Bay", "h": "Piedmont hills"},
+    id: 'cw2k', name: 'Civil War 2K: Battle of DC', setting: 'Near future', vertical: true,
+    blurb: "It began at the Woodrow Wilson Bridge. On a wet March night a Virginia Guard convoy and a federal police column met at the checkpoint in the middle of the span, a shot was fired, and by dawn fourteen men were dead and the footage was everywhere. Eleven southern states recalled their Guard units, seized the bases on their soil and proclaimed the Southern Movement Alliance. Now the two armies face each other from the West Virginia hills to the Chesapeake. The Union holds a belt of northern Virginia in front of Washington; the Alliance holds the Shenandoah and everything south of Manassas. The Alliance needs 40 victory points by turn 12, or wins by taking Washington and holding it through the next Union turn; the Union wins the same way by taking Richmond.",
+    situation: 'The Union and the Southern Movement Alliance face each other from the West Virginia hills to the Chesapeake; the Union holds northern Virginia as a buffer in front of Washington',
+    maxTurns: 12, capHold: true, victory: { type: 'target', side: 'A', vp: 40 }, supplyRange: Infinity, theme: 'temperate',
+    sides: {
+      A: { name: 'Southern Movement Alliance', short: 'Alliance', color: '#9b3328', ink: '#f8eee2', edge: 'S', flag: 'sma' },
+      B: { name: 'Union', short: 'Union', color: '#3b5a86', ink: '#f2efe4', edge: 'N', flag: 'union' },
+    },
+    terrainNames: { m: 'Appalachian ridges', w: 'Chesapeake Bay and the Atlantic', h: 'hills', s: 'tidal marsh' },
     rows: [
-      'fmhmmf.mmmmh..h...........f.....',
-      'hm.mm.fmmm.h........h.h.........',
-      'fmh.mmhm..f..m.......h...f......',
-      'hmf.mh.m..h..m......f.....f...f.',
-      'fm.hm.mf.f...m...............f..',
-      '..hmm........h.h..........f.ff..',
-      'hfm.hm.h..f.mhh.f....w.....fff.w',
-      'fhmf.mh....h...f....ww..ww.ff..w',
-      'hfmhm.m....m.......wwf..www.f.ww',
-      'fmhf.m.mmhm........wwwf.wwwf.www',
-      '..mhm.mh..m.f......ww....www.www',
-      'hfmm.hm.m..........www....wwwwww',
-      'fhm.m.hmmm.h.....f.wwwf...wwwwww',
-      'mfhm.m..mm.f......fwwws...wwwwww',
-      'fmh.m.m.m.hff....f.www.....wwwww',
-      'hfmmh.m.mh........fwww....wwwwww',
-      'fmh.m...........f.wwwf...wwwwwww',
-      'mhfm.mh..hf......f.wwwf..wwwwwww',
-      'hmf.m.h..f.f....f.fwwws.wwwwwwww',
-      'fmhm..f.h.h....f.f.www..wwwwwwww',
-      'mh.mh.....f......f.wws.wwwwwwwww',
-      'hmfh.....h.f.......ww.wwwwwwwwww',
-      '.mhf.h.fh......f..sww.wwwwwwwwww',
-      'hmf.h.......f.......wwwwwwwwwwww',
+      'fffffhhhh..ffff..fffffhhhhhf....',
+      'hfffh..f.h.fh.f..ffhhfffffff.hf.',
+      'fhff.hf.ff.fhfm..fhfffhfhfff.f.f',
+      '.fhfhfffh.fffmh...h.fff..hh.fh.f',
+      'hhhhhfhfhffhhm..........hh.hf...',
+      'f.h.hhfff.hmmm..f..f..ff........',
+      '.hhfffhfffhhmfh....f.hf......ff.',
+      'hff.fffffhhhhmh....h..f..f..fs.f',
+      'fhffffffhhh..mmfmf....f...f...f.',
+      '.f.f..fffmhhhmm.m..h......s.fff.',
+      'hf.ffhhfhfh.hmfmm....ffffw...f.f',
+      'ffffff.hmh..m.fm..h...w..w.s..fw',
+      '.ffhh.fmmmfm.f.......wwf.f.....w',
+      'h.hffhfmhh..h.m......wf..fwffwww',
+      'ffffff.mhm.mmmf....ffw.f..wwfwww',
+      '.hfhfhfhmmhm.m....h..w.sf..wwwww',
+      'hfhhffmmmhm.mff.ff...w...ffwwwww',
+      'ffhfffmmmhfmmff.f....wff.f.wwwww',
+      '..hf.hmh.hfm........fws.f..wwwww',
+      'hhhhfmm.h.m.h..fff.ffwsff.fwwwww',
+      'fffm.mfmhmmf..h......fw....wwwww',
+      '..f.mmm..m..f.f.h...f.wf..wwwwww',
+      'hf.mhhf.m.hh..........w..swwwwww',
+      'ffmm.m.mm...fff...f...w..wwwwwww',
+      '.mmhf...ff.h......ff..wf.wwwwwww',
+      'hm.fmmm...fffff...f...w.wwwwwwww',
+      'fhhh.mfhh.f...h.f.....wwwwwwwwww',
+      '.m..mff.....f...f....fwwwwwwwwww',
+      'hh.mhh..fff..fh.ff.f.fwwwwwwwwww',
+      'f.m....ffh....f....fs..wwwwwwwww',
+      '.mmh..f...f..h.....fssf.wwwwwwww',
+      'hm..fh..........ff...s..wwwwwwww',
     ],
-    rivers: [[[2, 7], [6, 5], [8, 5], [10, 6], [12, 7], [14, 9], [14, 10], [15, 11], [15, 12], [14, 13], [16, 15], [18, 16]], [[9, 11], [9, 10], [10, 8], [12, 7]], [[15, 0], [16, 1], [18, 3], [20, 5], [20, 6]], [[9, 14], [11, 14], [13, 15], [15, 16], [16, 17], [18, 19]], [[9, 16], [12, 17], [14, 18], [16, 19], [18, 21]], [[4, 21], [6, 19], [8, 18], [11, 19], [13, 20], [15, 21], [18, 23]], [[31, 0], [28, 1], [26, 3], [24, 4], [24, 6]], [[24, 0], [26, 3]]],
-    roads: [[[13, 23], [13, 22], [13, 20], [13, 15], [14, 13], [15, 12], [15, 10], [18, 7], [20, 6], [21, 5], [23, 4]], [[16, 0], [16, 1], [14, 1], [12, 3], [12, 5], [9, 8], [9, 10], [8, 12]], [[12, 5], [13, 7], [18, 7]], [[13, 7], [15, 10]], [[15, 10], [14, 11], [13, 12], [9, 10]], [[16, 1], [14, 4], [13, 7], [12, 9], [10, 13], [8, 16]], [[16, 1], [17, 3], [18, 7]], [[19, 2], [17, 3], [14, 4], [12, 3]], [[19, 2], [21, 5]], [[8, 16], [13, 20], [17, 22], [19, 23]], [[15, 10], [17, 9], [18, 10]], [[15, 10], [16, 13], [16, 15], [15, 17], [13, 20]], [[23, 4], [23, 8], [23, 14], [22, 19], [21, 22]], [[8, 12], [6, 13], [5, 16], [0, 22]], [[8, 16], [5, 16], [0, 15]], [[8, 16], [4, 21], [0, 22]], [[12, 5], [6, 5], [0, 5]], [[16, 1], [7, 2], [0, 2]], [[16, 1], [19, 2], [26, 3], [28, 1], [31, 0]], [[23, 4], [26, 3]], [[26, 3], [27, 6], [30, 7], [28, 10]], [[9, 8], [4, 9], [0, 10]], [[6, 13], [0, 10]], [[23, 14], [26, 14]], [[10, 6], [12, 5]]],
+    rivers: [[[10, 10], [12, 11], [14, 12], [16, 14], [17, 15], [18, 15], [18, 16], [16, 18], [18, 19], [19, 20], [21, 21]], [[7, 13], [8, 11], [10, 10]], [[8, 20], [10, 17], [12, 15], [14, 12]], [[19, 0], [19, 2], [18, 6], [20, 8], [22, 11]], [[27, 0], [26, 4], [28, 6], [27, 8], [25, 10]], [[22, 3], [23, 6], [26, 8]], [[12, 16], [16, 19], [18, 21], [21, 24]], [[4, 22], [6, 24], [8, 25], [12, 24], [16, 24], [17, 26], [19, 27], [20, 28]], [[13, 21], [17, 22], [19, 24], [20, 26]], [[4, 26], [8, 28], [11, 30], [13, 31]], [[9, 25], [16, 26], [17, 26]], [[4, 10], [4, 8], [4, 5], [1, 4], [0, 4]], [[6, 0], [6, 3], [4, 5]], [[13, 6], [16, 5], [18, 5]]],
+    roads: [[[16, 31], [16, 26], [16, 24], [16, 19], [16, 18], [18, 16], [18, 15], [20, 13], [25, 10], [26, 8], [28, 6], [31, 5]], [[-1, 30], [4, 26], [8, 20], [9, 18], [12, 13], [14, 10], [15, 8], [18, 6], [20, 3], [21, 0]], [[14, 10], [16, 12], [20, 13]], [[16, 12], [18, 15]], [[14, 10], [10, 10], [4, 10], [0, 10]], [[4, 5], [9, 6], [18, 6], [23, 6], [26, 7], [28, 6]], [[18, 6], [19, 8], [20, 13]], [[18, 6], [21, 8], [26, 8]], [[23, 6], [25, 4], [24, 0]], [[25, 4], [30, 3]], [[18, 15], [16, 16], [12, 15], [12, 13]], [[21, 28], [19, 26], [16, 24], [11, 21], [8, 20], [0, 22]], [[18, 15], [20, 15], [24, 19], [22, 26], [22, 28], [21, 29]], [[26, 8], [30, 12]], [[25, 10], [25, 13], [24, 19]], [[11, 21], [8, 25], [7, 30]], [[16, 24], [11, 26], [8, 25], [4, 26]], [[16, 26], [15, 30], [15, 31]], [[21, 29], [15, 30], [7, 30]], [[4, 5], [4, 10], [2, 13], [4, 15], [9, 18]], [[4, 5], [11, 4], [14, 3], [19, 2]], [[16, 19], [13, 18], [11, 21]]],
     cities: [
-      {"name": "Harrisburg", "c": 16, "r": 1, "vp": 2, "supply": true, "owner": "B"},
-      {"name": "Lancaster", "c": 19, "r": 2, "vp": 1, "supply": true, "owner": "B"},
-      {"name": "York", "c": 17, "r": 3, "vp": 1, "owner": "B"},
-      {"name": "Chambersburg", "c": 12, "r": 3, "vp": 1, "owner": "B"},
-      {"name": "Gettysburg", "c": 14, "r": 4, "vp": 1, "owner": "B"},
-      {"name": "Wilmington", "c": 23, "r": 4, "vp": 1, "supply": true, "owner": "B"},
-      {"name": "Hagerstown", "c": 12, "r": 5, "vp": 1, "owner": "B"},
-      {"name": "Aberdeen", "c": 20, "r": 6, "vp": 1, "owner": "B"},
-      {"name": "Frederick", "c": 13, "r": 7, "vp": 2, "owner": "B"},
-      {"name": "Baltimore", "c": 18, "r": 7, "vp": 3, "supply": true, "owner": "B"},
-      {"name": "Dover", "c": 23, "r": 8, "vp": 1, "owner": "B"},
-      {"name": "Fort Meade", "c": 17, "r": 9, "vp": 1, "owner": "B"},
-      {"name": "Washington", "c": 15, "r": 10, "vp": 5, "cap": true, "supply": true, "owner": "B"},
-      {"name": "Annapolis", "c": 18, "r": 10, "vp": 2, "owner": "B"},
-      {"name": "Pentagon", "c": 14, "r": 11, "vp": 2, "owner": "B"},
-      {"name": "La Plata", "c": 16, "r": 13, "vp": 1, "owner": "B"},
-      {"name": "Salisbury", "c": 23, "r": 14, "vp": 1, "owner": "B"},
-      {"name": "Winchester", "c": 9, "r": 8, "vp": 1, "owner": "A"},
-      {"name": "Leesburg", "c": 12, "r": 9, "vp": 1, "owner": "A"},
-      {"name": "Front Royal", "c": 9, "r": 10, "vp": 1, "owner": "A"},
-      {"name": "Alexandria", "c": 15, "r": 12, "vp": 1, "owner": "B"},
-      {"name": "Manassas", "c": 13, "r": 12, "vp": 1, "owner": "A"},
-      {"name": "Quantico", "c": 14, "r": 13, "vp": 1, "owner": "A"},
-      {"name": "Culpeper", "c": 10, "r": 13, "vp": 1, "owner": "A"},
-      {"name": "Fredericksburg", "c": 13, "r": 15, "vp": 2, "owner": "A"},
-      {"name": "Charlottesville", "c": 8, "r": 16, "vp": 1, "owner": "A"},
-      {"name": "Richmond", "c": 13, "r": 20, "vp": 4, "cap": true, "supply": true, "owner": "A"},
-      {"name": "Williamsburg", "c": 17, "r": 22, "vp": 1, "owner": "A"},
-      {"name": "Petersburg", "c": 13, "r": 22, "vp": 1, "supply": true, "owner": "A"},
-      {"name": "Cape Charles", "c": 21, "r": 22, "vp": 1, "owner": "A"},
-      {"name": "Norfolk", "c": 19, "r": 23, "vp": 2, "supply": true, "owner": "A"},
-      {"name": "Bedford", "c": 7, "r": 2, "vp": 1, "owner": "B"},
-      {"name": "Cumberland", "c": 6, "r": 5, "vp": 1, "owner": "B"},
-      {"name": "Morgantown", "c": 0, "r": 5, "vp": 1, "owner": "B"},
-      {"name": "Martinsburg", "c": 10, "r": 6, "vp": 1, "owner": "B"},
-      {"name": "Elkins", "c": 0, "r": 10, "vp": 1, "owner": "B"},
-      {"name": "Philadelphia", "c": 26, "r": 3, "vp": 4, "owner": "B", "supply": true},
-      {"name": "Trenton", "c": 28, "r": 1, "vp": 2, "owner": "B", "supply": true},
-      {"name": "Vineland", "c": 27, "r": 6, "vp": 1, "owner": "B"},
-      {"name": "Atlantic City", "c": 30, "r": 7, "vp": 1, "owner": "B"},
-      {"name": "Cape May", "c": 28, "r": 10, "vp": 1, "owner": "B"},
-      {"name": "Ocean City", "c": 26, "r": 14, "vp": 1, "owner": "B"},
-      {"name": "Harrisonburg", "c": 6, "r": 13, "vp": 1, "owner": "A"},
-      {"name": "Staunton", "c": 5, "r": 16, "vp": 1, "owner": "A"},
-      {"name": "Lynchburg", "c": 4, "r": 21, "vp": 2, "owner": "A"},
-      {"name": "Roanoke", "c": 0, "r": 22, "vp": 1, "owner": "A", "supply": true},
+      {"name": "Pittsburgh", "c": 4, "r": 5, "vp": 3, "owner": "B", "supply": true},
+      {"name": "Morgantown", "c": 4, "r": 10, "vp": 1, "owner": "B"},
+      {"name": "Clarksburg", "c": 2, "r": 13, "vp": 1, "owner": "B"},
+      {"name": "Altoona", "c": 11, "r": 4, "vp": 1, "owner": "B"},
+      {"name": "Johnstown", "c": 9, "r": 6, "vp": 1, "owner": "B"},
+      {"name": "State College", "c": 14, "r": 3, "vp": 1, "owner": "B"},
+      {"name": "Harrisburg", "c": 18, "r": 6, "vp": 2, "owner": "B", "supply": true},
+      {"name": "Lancaster", "c": 21, "r": 8, "vp": 1, "owner": "B"},
+      {"name": "York", "c": 19, "r": 8, "vp": 1, "owner": "B"},
+      {"name": "Reading", "c": 23, "r": 6, "vp": 1, "owner": "B"},
+      {"name": "Allentown", "c": 25, "r": 4, "vp": 2, "owner": "B"},
+      {"name": "Philadelphia", "c": 26, "r": 8, "vp": 4, "owner": "B", "supply": true},
+      {"name": "Trenton", "c": 28, "r": 6, "vp": 2, "owner": "B", "supply": true},
+      {"name": "Atlantic City", "c": 30, "r": 12, "vp": 1, "owner": "B"},
+      {"name": "Wilmington", "c": 26, "r": 10, "vp": 1, "owner": "B"},
+      {"name": "Dover", "c": 25, "r": 13, "vp": 1, "owner": "B"},
+      {"name": "Salisbury", "c": 24, "r": 19, "vp": 1, "owner": "A"},
+      {"name": "Gettysburg", "c": 17, "r": 9, "vp": 1, "owner": "B"},
+      {"name": "Chambersburg", "c": 15, "r": 8, "vp": 1, "owner": "B"},
+      {"name": "Hagerstown", "c": 14, "r": 10, "vp": 1, "owner": "B"},
+      {"name": "Cumberland", "c": 10, "r": 10, "vp": 1, "owner": "B"},
+      {"name": "Frederick", "c": 16, "r": 12, "vp": 2, "owner": "B"},
+      {"name": "Baltimore", "c": 20, "r": 13, "vp": 4, "owner": "B", "supply": true},
+      {"name": "Annapolis", "c": 20, "r": 15, "vp": 2, "owner": "B"},
+      {"name": "Washington", "c": 18, "r": 15, "vp": 6, "owner": "B", "supply": true, "cap": true},
+      {"name": "Martinsburg", "c": 13, "r": 11, "vp": 1, "owner": "A"},
+      {"name": "Sunbury", "c": 19, "r": 2, "vp": 1, "owner": "B"},
+      {"name": "Elkins", "c": 4, "r": 15, "vp": 1, "owner": "A"},
+      {"name": "Winchester", "c": 12, "r": 13, "vp": 1, "owner": "A"},
+      {"name": "Leesburg", "c": 15, "r": 14, "vp": 1, "owner": "B"},
+      {"name": "Manassas", "c": 16, "r": 16, "vp": 1, "owner": "B"},
+      {"name": "Alexandria", "c": 18, "r": 16, "vp": 2, "owner": "B"},
+      {"name": "Fredericksburg", "c": 16, "r": 19, "vp": 2, "owner": "A"},
+      {"name": "Culpeper", "c": 13, "r": 18, "vp": 1, "owner": "A"},
+      {"name": "Harrisonburg", "c": 9, "r": 18, "vp": 1, "owner": "A"},
+      {"name": "Staunton", "c": 8, "r": 20, "vp": 1, "owner": "A"},
+      {"name": "Charlottesville", "c": 11, "r": 21, "vp": 2, "owner": "A"},
+      {"name": "Lynchburg", "c": 8, "r": 25, "vp": 2, "owner": "A"},
+      {"name": "Roanoke", "c": 4, "r": 26, "vp": 2, "owner": "A", "supply": true},
+      {"name": "Richmond", "c": 16, "r": 24, "vp": 5, "owner": "A", "supply": true, "cap": true},
+      {"name": "Petersburg", "c": 16, "r": 26, "vp": 1, "owner": "A"},
+      {"name": "Williamsburg", "c": 19, "r": 26, "vp": 1, "owner": "A"},
+      {"name": "Norfolk", "c": 21, "r": 29, "vp": 3, "owner": "A", "supply": true},
+      {"name": "Danville", "c": 7, "r": 30, "vp": 1, "owner": "A", "supply": true},
+      {"name": "Emporia", "c": 15, "r": 30, "vp": 1, "owner": "A"},
+      {"name": "Farmville", "c": 11, "r": 26, "vp": 1, "owner": "A"},
+      {"name": "Quantico", "c": 16, "r": 18, "vp": 1, "owner": "A"},
+      {"name": "Cape Charles", "c": 21, "r": 26, "vp": 1, "owner": "A"},
+      {"name": "Blacksburg", "c": 2, "r": 26, "vp": 1, "owner": "A"},
+      {"name": "Front Royal", "c": 12, "r": 15, "vp": 1, "owner": "A"},
     ],
     units: [
-      ["A", "arm", 13, 13, "1/3 ID"],
-      ["A", "arm", 12, 12, "2/3 ID"],
-      ["A", "arm", 13, 18, "1st Cav"],
-      ["A", "arm", 12, 19, "3/1 Cav"],
-      ["A", "mech", 14, 14, "30th ABCT"],
-      ["A", "mech", 14, 16, "2nd MarDiv"],
-      ["A", "mech", 11, 14, "155th ABCT"],
-      ["A", "inf", 13, 11, "116th IBCT"],
-      ["A", "inf", 11, 11, "48th IBCT"],
-      ["A", "inf", 15, 13, "53rd IBCT"],
-      ["A", "abn", 13, 17, "1/82 Abn"],
-      ["A", "abn", 12, 18, "2/82 Abn"],
-      ["A", "aas", 11, 16, "1/101 AA"],
-      ["A", "aas", 10, 16, "2/101 AA"],
-      ["A", "hel", 13, 14, "82nd CAB"],
-      ["A", "art", 12, 13, "18th FA Bde"],
-      ["A", "cav", 11, 9, "1-73 Cav"],
-      ["B", "inf", 14, 11, "Old Guard", "dug"],
-      ["B", "mech", 15, 10, "56th SBCT", "dug"],
-      ["B", "inf", 16, 10, "JTF-NCR", "dug"],
-      ["B", "inf", 15, 12, "200th MP Bde", "dug"],
-      ["B", "arm", 16, 9, "1/1 AD"],
-      ["B", "arm", 18, 8, "2/1 AD"],
-      ["B", "art", 17, 11, "1st FA Bde"],
-      ["B", "inf", 14, 9, "1-175 Inf", "dug"],
-      ["B", "inf", 13, 8, "29th ID (MD)", "dug"],
-      ["B", "inf", 16, 13, "2/28 IBCT", "dug"],
-      ["B", "cav", 12, 7, "104th Cav"],
-      ["B", "arm", 16, 3, "1/1 ID"],
-      ["B", "arm", 17, 4, "2/1 ID"],
-      ["B", "inf", 18, 5, "1/10 Mtn"],
-      ["B", "inf", 19, 4, "2/10 Mtn"],
-      ["B", "inf", 20, 5, "42nd ID"],
-      ["B", "inf", 21, 5, "50th IBCT"],
-      ["B", "hel", 17, 8, "28th CAB"],
-      ["B", "art", 16, 8, "28th DIVARTY"],
-      ["B", "inf", 23, 8, "261st Bde"],
-      ["B", "cav", 3, 9, "1-150 Cav (WV)"],
-      ["B", "inf", 9, 4, "1-112 Inf (PA)"],
-      ["B", "mech", 26, 4, "55th MEB"],
-      ["B", "mech", 18, 9, "3/1 ID"],
-      ["A", "cav", 7, 14, "2-183 Cav"],
-      ["A", "inf", 5, 17, "39th IBCT"],
-      ["A", "mech", 5, 20, "1-116 ABCT"],
+      ["B", "inf", 18, 15, "Old Guard", "dug"],
+      ["B", "inf", 18, 16, "DC Guard", "dug"],
+      ["B", "inf", 2, 13, "Ohio", "dug"],
+      ["B", "inf", 5, 12, "West Virginia", "dug"],
+      ["B", "inf", 7, 11, "Pennsylvania", "dug"],
+      ["B", "inf", 10, 10, "Maryland", "dug"],
+      ["B", "mech", 13, 10, "Strykers", "dug"],
+      ["B", "inf", 15, 15, "Military Police", "dug"],
+      ["B", "inf", 18, 17, "Delaware", "dug"],
+      ["B", "inf", 22, 18, "New Jersey", "dug"],
+      ["B", "inf", 24, 18, "Red Bulls", "dug"],
+      ["A", "cav", 2, 14, "Tennessee"],
+      ["A", "inf", 5, 13, "Virginia"],
+      ["A", "inf", 8, 13, "Georgia"],
+      ["A", "inf", 10, 11, "Kentucky"],
+      ["A", "arm", 13, 11, "N. Carolina"],
+      ["A", "arm", 16, 17, "3rd Infantry"],
+      ["A", "inf", 18, 18, "Alabama"],
+      ["A", "mech", 20, 19, "2nd Marines"],
+      ["A", "inf", 23, 18, "Florida"],
+      ["B", "arm", 17, 15, "1st Infantry"],
+      ["B", "arm", 19, 15, "4th Infantry"],
+      ["B", "arm", 8, 8, "Michigan"],
+      ["B", "inf", 14, 7, "10th Mountain"],
+      ["B", "inf", 20, 16, "New York"],
+      ["A", "arm", 6, 18, "1st Cavalry"],
+      ["A", "arm", 10, 13, "Texas"],
+      ["A", "arm", 14, 19, "Mississippi"],
+      ["A", "inf", 18, 21, "Louisiana"],
+      ["A", "inf", 23, 22, "S. Carolina"],
+      ["B", "abn", 9, 8, "173rd Airborne"],
+      ["B", "cav", 12, 7, "2nd Cavalry"],
+      ["B", "hel", 15, 9, "Union Aviation"],
+      ["B", "art", 18, 13, "Union Artillery"],
+      ["B", "art", 20, 12, "Union Rockets"],
+      ["A", "abn", 10, 14, "82nd Airborne"],
+      ["A", "aas", 13, 21, "101st Airborne"],
+      ["A", "hel", 17, 20, "Bragg Aviation"],
+      ["A", "art", 20, 24, "Bragg Artillery"],
     ],
+    names: {"Old Guard": "3rd US Infantry Regiment, The Old Guard (Fort Myer)", "DC Guard": "District of Columbia National Guard", "Ohio": "37th Infantry Brigade, Ohio National Guard", "West Virginia": "1st Battalion, 150th Infantry, West Virginia National Guard", "Pennsylvania": "2nd Infantry Brigade, 28th Infantry Division, Pennsylvania National Guard", "Maryland": "1st Battalion, 175th Infantry, Maryland National Guard", "Strykers": "56th Stryker Brigade, Pennsylvania National Guard", "Military Police": "Joint Force Headquarters, National Capital Region", "Delaware": "261st Signal and 198th Infantry, Delaware National Guard", "New Jersey": "50th Infantry Brigade, New Jersey National Guard", "Red Bulls": "34th Infantry Division, Minnesota and Iowa National Guard", "Tennessee": "278th Armored Cavalry Regiment, Tennessee National Guard", "Virginia": "116th Infantry Brigade, Virginia National Guard (the Stonewall Brigade)", "Georgia": "48th Infantry Brigade, Georgia National Guard", "Kentucky": "149th Infantry Brigade, Kentucky National Guard", "N. Carolina": "30th Armored Brigade, North Carolina National Guard", "3rd Infantry": "3rd Infantry Division (Fort Stewart, Georgia)", "Alabama": "31st Infantry Brigade, Alabama National Guard", "2nd Marines": "2nd Marine Division (Camp Lejeune, North Carolina)", "Florida": "53rd Infantry Brigade, Florida National Guard", "1st Infantry": "1st Infantry Division (Fort Riley, Kansas)", "4th Infantry": "4th Infantry Division (Fort Carson, Colorado)", "Michigan": "46th Armored Brigade, Michigan National Guard", "10th Mountain": "10th Mountain Division (Fort Drum, New York)", "New York": "42nd Infantry Division, New York National Guard", "1st Cavalry": "1st Cavalry Division (Fort Hood, Texas)", "Texas": "56th Armored Brigade, Texas National Guard", "Mississippi": "155th Armored Brigade, Mississippi National Guard", "Louisiana": "256th Infantry Brigade, Louisiana National Guard", "S. Carolina": "218th Infantry Brigade, South Carolina National Guard", "173rd Airborne": "173rd Airborne Brigade", "2nd Cavalry": "2nd Cavalry Regiment (Stryker)", "Union Aviation": "28th Combat Aviation Brigade, Pennsylvania National Guard", "Union Artillery": "28th Infantry Division artillery", "Union Rockets": "197th Field Artillery Brigade, New Hampshire National Guard", "82nd Airborne": "82nd Airborne Division (Fort Bragg, North Carolina)", "101st Airborne": "101st Airborne Division, Air Assault (Fort Campbell, Kentucky)", "Bragg Aviation": "XVIII Airborne Corps aviation (Fort Bragg)", "Bragg Artillery": "18th Field Artillery Brigade (Fort Bragg)"},
   },
   bugline: {
     id: 'bugline', name: 'NATO vs Russia: The Bug River', setting: 'Near future',
-    blurb: "The Terespol bridge carries the main line from Moscow to Berlin over the Bug. For a year the crossing had been a flashpoint, and one October night a Polish border guard was shot dead from the Belarusian bank. Warsaw closed the border. Three days later a Russian military train, returning from exercises, stopped on the bridge and refused to turn back; at dawn Polish engineers lifted the span in front of it. Moscow called it an attack on the Union State. Within the week Russian and Belarusian armies crossed the Bug and the forests of Białowieża, heading for Warsaw. Russia needs 17 victory points by turn 12, or wins at once by taking Warsaw.",
+    blurb: "The Terespol bridge carries the main line from Moscow to Berlin over the Bug. For a year the crossing had been a flashpoint, and one October night a Polish border guard was shot dead from the Belarusian bank. Warsaw closed the border. Three days later a Russian military train, returning from exercises, stopped on the bridge and refused to turn back; at dawn Polish engineers lifted the span in front of it. Moscow called it an attack on the Union State. Within the week Russian and Belarusian armies crossed the Bug and the forests of Białowieża, heading for Warsaw. Russia needs 26 victory points by turn 12, or wins at once by taking Warsaw.",
     situation: 'Russian and Belarusian armies are crossing the Bug and the Białowieża forest into eastern Poland; Polish, US, German and British brigades are moving up to meet them',
-    maxTurns: 12, victory: { type: 'target', side: 'A', vp: 17 }, supplyRange: Infinity, theme: 'temperate',
+    maxTurns: 12, victory: { type: 'target', side: 'A', vp: 26 }, supplyRange: Infinity, theme: 'temperate',
     sides: {
       A: { name: 'Russia', short: 'Russian', color: '#8a4038', ink: '#f6ece0', edge: 'E', flag: 'russia' },
-      B: { name: 'NATO', short: 'NATO', color: '#2f5a7e', ink: '#f2efe4', edge: 'W', flag: 'nato' },
+      B: { name: 'NATO', short: 'NATO', color: '#626a32', ink: '#f2efe4', edge: 'W', flag: 'nato' },
     },
     terrainNames: { s: 'Polesie and Biebrza marshes', f: 'Białowieża and Masovian forests', h: 'Lublin upland', w: 'Polesie lakes' },
     rows: [
@@ -1120,6 +1131,8 @@ const EXTRA_SCEN = {
       ["B", "abn", 1, 10, "173rd Abn"],
       ["B", "mech", 4, 8, "PzGren Bde 41"],
       ["B", "mech", 3, 6, "12th Armd Inf Bde"],
+      ["B", "drn", 6, 8, "NATO Drones"],
+      ["A", "drn", 23, 8, "Russian Drones"],
       ["B", "inf", 2, 9, "6th Mazovian TDF", "dug"],
       ["B", "arm", 12, 11, "1/3 ID ABCT"],
       ["B", "mech", 13, 4, "16th Mech Div"],
@@ -1290,7 +1303,7 @@ const CAMP_SCEN = {
       'Siberian Ski': 'Siberian Ski Battalions', '10th Army': '10th Army', '20th Army II': '20th Army (re-formed)', '112th Tank Div': '112th Tank Division', 'Siberian Gds': 'Siberian Guards Rifle Corps', 'Moscow MD': 'Moscow Military District',
     },
   },
-  vistula: {"id": "vistula", "name": "NATO vs Russia: The Vistula Line", "setting": "Near future", "campaign": {"start": "2031-08-04", "weather": [{"w": "summer"}, {"w": "mud", "from": "2031-10-13", "shift": true}, {"w": "frost", "from": "2031-11-17"}, {"w": "winter", "from": "2031-12-08", "shift": true}], "supply": {"A": {"range": 10, "mud": 6}, "B": {"range": 10, "mud": 6}}, "recon": {"A": {"summer": 2, "mud": 1, "frost": 2, "winter": 1}, "B": {"summer": 3, "mud": 1, "frost": 2, "winter": 1}}, "rp": {"A": [[1, 1]], "B": [[1, 1], [6, 1.5]]}, "xp": {"A": {"_": 1, "abn": 2}, "B": {"_": 1, "arm": 2}}, "forts": [], "rails": [[[0, 9], [1, 9], [5, 11], [9, 11], [13, 10], [17, 11], [19, 11], [21, 11], [23, 10], [28, 6], [32, 2], [35, 1]], [[6, 1], [6, 6], [7, 8], [9, 13], [9, 14], [9, 17]], [[6, 1], [8, 1], [11, 5], [13, 10]], [[13, 10], [14, 14], [12, 17]], [[13, 10], [19, 6], [21, 3], [26, 2], [32, 2]], [[13, 10], [18, 15], [20, 16], [22, 16]], [[1, 9], [4, 6], [6, 6], [12, 3], [17, 2]], [[1, 9], [5, 13], [9, 13]], [[23, 10], [28, 11], [30, 10], [35, 10]], [[19, 6], [23, 6], [26, 6], [28, 6]], [[28, 6], [32, 6], [32, 2]]], "reinf": [{"side": "B", "date": "2031-08-11", "units": [["abn", "82nd Abn", 2]], "at": "Warsaw", "then": ["Łódź", "Poznań"]}, {"side": "B", "date": "2031-08-11", "units": [["arm", "1/3 ID ABCT", 1]], "row": 9}, {"side": "B", "date": "2031-08-18", "units": [["arm", "Pz Bde 12", 1], ["mech", "PzGren Bde 37", 1]], "row": 8}, {"side": "B", "date": "2031-08-25", "units": [["mech", "17th Mech Bde", 1]], "row": 11}, {"side": "B", "date": "2031-09-01", "units": [["arm", "7th Armd Bde", 1]], "row": 10}, {"side": "B", "date": "2031-09-08", "units": [["mech", "Norrland Bde", 1]], "at": "Gdańsk", "then": ["Bydgoszcz", "Poznań"]}, {"side": "B", "date": "2031-09-15", "units": [["arm", "1st Cav ABCT", 1], ["hel", "12th CAB", 1]], "row": 9}, {"side": "B", "date": "2031-09-29", "units": [["arm", "3rd UK Div", 1]], "at": "Gdańsk", "then": ["Bydgoszcz", "Poznań"]}, {"side": "B", "date": "2031-10-13", "units": [["arm", "2/3 ID ABCT", 1], ["mech", "Pz Div 10", 1]], "row": 12}, {"side": "B", "date": "2031-11-03", "units": [["mech", "Jaeger Bde", 2]], "at": "Gdańsk", "then": ["Bydgoszcz", "Toruń"]}, {"side": "A", "date": "2031-08-11", "units": [["mech", "150th MRD", 1]], "row": 3}, {"side": "A", "date": "2031-08-18", "units": [["arm", "90th Gds TD", 1]], "row": 6}, {"side": "A", "date": "2031-08-25", "units": [["mech", "42nd MRD", 0]], "row": 10}, {"side": "A", "date": "2031-09-08", "units": [["abn", "106th Gds VDV", 1]], "row": 4}, {"side": "A", "date": "2031-09-22", "units": [["mech", "72nd MRD", 0], ["inf", "1st Mobilised Corps", 0]], "row": 7}, {"side": "A", "date": "2031-10-06", "units": [["arm", "2nd Gds Tank Rgt", 1]], "row": 2}, {"side": "A", "date": "2031-10-20", "units": [["inf", "2nd Mobilised Corps", 0], ["inf", "3rd Mobilised Corps", 0]], "row": 9}, {"side": "A", "date": "2031-11-10", "units": [["mech", "3rd Army Corps", 0]], "row": 5}]}, "blurb": "The Terespol bridge carries the main line from Moscow to Berlin over the Bug. For a year the crossing had been a flashpoint, and one August night a Polish border guard was shot dead from the Belarusian bank. Warsaw closed the border. Three days later a Russian military train, returning from exercises, stopped on the bridge and refused to turn back; at dawn Polish engineers lifted the span in front of it. Moscow called it an attack on the Union State, and within the week Russian and Belarusian armies crossed the Bug on a front from Grodno to Brest. Poland must hold the line of the Vistula and Warsaw while NATO reinforcements arrive from Germany and through Gdańsk. Taking Warsaw wins at once; otherwise victory is graded on cities held and enemy brigades destroyed after 20 weeks.", "situation": "Russian and Belarusian armies are crossing the Bug from Grodno to Brest; Polish divisions hold the border with US, German and British brigades behind them", "maxTurns": 20, "theme": "temperate", "victory": {"type": "grades", "side": "A", "material": 4, "grades": [{"min": 34, "side": "A", "name": "Russian major victory"}, {"min": 29, "side": "A", "name": "Russian minor victory"}, {"min": 22, "side": null, "name": "Draw: a frozen front"}, {"min": 17, "side": "B", "name": "NATO minor victory"}, {"min": -99, "side": "B", "name": "NATO major victory"}]}, "sides": {"A": {"name": "Russia", "short": "Russian", "color": "#8a4038", "ink": "#f6ece0", "edge": "E", "flag": "russia"}, "B": {"name": "NATO", "short": "NATO", "color": "#2f5a7e", "ink": "#f2efe4", "edge": "W", "flag": "nato"}}, "terrainNames": {"w": "lakes and the Baltic", "s": "Polesie marshes", "h": "uplands"}, "rows": ["wwwww..wwwww........................", "....w.......f.w.w......f......f..h..", "..hw.h.....f.w.w..f............h..f.", "...ff............f.........ff.h.h...", "..f.....f........ssf....f...ff.f....", "..............ff....................", "..........f.........................", ".ff..................ff.............", "......................ff..f..f...f..", "......f.....f.......f....f.....f....", "....................................", "......f..f..............ss...s..s...", "..f........f....f......s..sss.s...f.", ".............f....f.....ss.s.s.s.s..", "..........................s.s.s.....", ".....f................w...f.....f...", ".......f...hh..f.hh..........f......", "...........h.h.....h................"], "rivers": [[[15, 17], [15, 14], [13, 10], [10, 9], [7, 8], [6, 6], [5, 3], [6, 0]], [[21, 17], [21, 14], [21, 11], [19, 10], [16, 8], [14, 8], [13, 9]], [[23, 7], [19, 7], [16, 6], [14, 6], [13, 8]], [[33, 4], [28, 4], [24, 3], [21, 3], [21, 0]], [[35, 13], [31, 11], [28, 11], [24, 12], [22, 12]], [[10, 17], [7, 13], [3, 10], [1, 9], [0, 8]], [[0, 6], [4, 6]], [[18, 15], [15, 14]]], "roads": [[[0, 9], [1, 9], [5, 11], [9, 11], [13, 10], [17, 11], [19, 11], [21, 11], [23, 10], [28, 6], [32, 2], [35, 1]], [[6, 1], [6, 6], [7, 8], [9, 13], [9, 14], [9, 17]], [[6, 1], [8, 1], [11, 5], [13, 10]], [[13, 10], [14, 14], [12, 17]], [[13, 10], [19, 6], [21, 3], [26, 2], [32, 2]], [[13, 10], [15, 8], [16, 6], [17, 2], [19, 1], [21, 0]], [[13, 10], [18, 15], [20, 16], [22, 16]], [[1, 9], [4, 6], [6, 6], [12, 3], [17, 2]], [[1, 9], [5, 13], [9, 13]], [[9, 9], [13, 10]], [[7, 8], [9, 9]], [[23, 10], [28, 11], [30, 10], [35, 10]], [[19, 6], [23, 6], [26, 6], [28, 6]], [[26, 2], [27, 4], [28, 6]], [[28, 6], [32, 6], [32, 2]], [[30, 0], [32, 2]], [[32, 2], [35, 4]], [[9, 13], [13, 10]], [[21, 11], [18, 15]], [[14, 6], [15, 8]], [[12, 3], [14, 6]], [[35, 7], [32, 6]]], "cities": [{"name": "Gdańsk", "c": 6, "r": 1, "vp": 3, "owner": "B", "supply": true}, {"name": "Elbląg", "c": 8, "r": 1, "vp": 1, "owner": "B"}, {"name": "Olsztyn", "c": 12, "r": 3, "vp": 1, "owner": "B"}, {"name": "Bydgoszcz", "c": 4, "r": 6, "vp": 2, "owner": "B"}, {"name": "Toruń", "c": 6, "r": 6, "vp": 1, "owner": "B"}, {"name": "Poznań", "c": 1, "r": 9, "vp": 3, "owner": "B", "supply": true}, {"name": "Łódź", "c": 9, "r": 13, "vp": 3, "owner": "B"}, {"name": "Warsaw", "c": 13, "r": 10, "vp": 6, "owner": "B", "supply": true, "cap": true}, {"name": "Płock", "c": 9, "r": 9, "vp": 1, "owner": "B"}, {"name": "Radom", "c": 14, "r": 14, "vp": 2, "owner": "B"}, {"name": "Lublin", "c": 18, "r": 15, "vp": 3, "owner": "B", "supply": true}, {"name": "Białystok", "c": 19, "r": 6, "vp": 3, "owner": "B"}, {"name": "Łomża", "c": 16, "r": 6, "vp": 1, "owner": "B"}, {"name": "Siedlce", "c": 17, "r": 11, "vp": 2, "owner": "B"}, {"name": "Biała Podlaska", "c": 19, "r": 11, "vp": 1, "owner": "B"}, {"name": "Suwałki", "c": 19, "r": 1, "vp": 2, "owner": "B"}, {"name": "Ełk", "c": 17, "r": 2, "vp": 1, "owner": "B"}, {"name": "Chełm", "c": 20, "r": 16, "vp": 1, "owner": "B"}, {"name": "Kielce", "c": 12, "r": 17, "vp": 1, "owner": "B"}, {"name": "Piotrków", "c": 9, "r": 14, "vp": 1, "owner": "B"}, {"name": "Włocławek", "c": 7, "r": 8, "vp": 1, "owner": "B"}, {"name": "Kalisz", "c": 5, "r": 13, "vp": 1, "owner": "B"}, {"name": "Ostrołęka", "c": 14, "r": 6, "vp": 1, "owner": "B"}, {"name": "Grodno", "c": 21, "r": 3, "vp": 2, "owner": "A"}, {"name": "Brest", "c": 21, "r": 11, "vp": 3, "owner": "A", "supply": true}, {"name": "Lida", "c": 26, "r": 2, "vp": 1, "owner": "A"}, {"name": "Baranavichy", "c": 28, "r": 6, "vp": 2, "owner": "A", "supply": true}, {"name": "Slonim", "c": 26, "r": 6, "vp": 1, "owner": "A"}, {"name": "Vawkavysk", "c": 23, "r": 6, "vp": 1, "owner": "A"}, {"name": "Pinsk", "c": 28, "r": 11, "vp": 2, "owner": "A"}, {"name": "Kobryn", "c": 23, "r": 10, "vp": 1, "owner": "A"}, {"name": "Minsk", "c": 32, "r": 2, "vp": 4, "owner": "A", "supply": true}, {"name": "Maladzyechna", "c": 30, "r": 0, "vp": 1, "owner": "A"}, {"name": "Slutsk", "c": 32, "r": 6, "vp": 1, "owner": "A"}, {"name": "Luninets", "c": 30, "r": 10, "vp": 1, "owner": "A"}, {"name": "Navahrudak", "c": 27, "r": 4, "vp": 1, "owner": "A"}], "units": [["A", "mech", 22, 3, "3rd MRD"], ["A", "mech", 22, 2, "144th Gds MRD"], ["A", "mech", 21, 4, "6th Mech Bde"], ["A", "arm", 23, 4, "10th Tank Div"], ["A", "art", 23, 3, "288th Art Bde"], ["A", "abn", 25, 2, "76th Gds VDV"], ["A", "hq", 24, 2, "20th Army"], ["A", "arm", 24, 6, "4th Gds TD"], ["A", "arm", 24, 7, "47th Gds TD"], ["A", "mech", 25, 6, "2nd Gds MRD"], ["A", "mech", 23, 5, "27th Gds MRB"], ["A", "art", 26, 5, "112th Msl Bde"], ["A", "hel", 27, 5, "15th Avn Bde"], ["A", "hq", 26, 7, "1st GTA"], ["A", "mech", 22, 10, "11th Mech Bde"], ["A", "aas", 22, 11, "38th AA Bde"], ["A", "mech", 24, 10, "120th Mech Bde"], ["A", "arm", 23, 11, "6th Tank Bde"], ["A", "abn", 25, 10, "98th Gds VDV"], ["A", "art", 24, 9, "9th Gds Art Bde"], ["A", "cav", 22, 8, "45th Recon Bde"], ["A", "eng", 25, 8, "1st GTA Engr"], ["A", "hel", 27, 9, "332nd Avn"], ["A", "hq", 26, 10, "Western OC"], ["A", "mech", 29, 6, "19th Mech Bde"], ["A", "inf", 32, 2, "Minsk Garrison", "dug"], ["B", "inf", 19, 6, "1st Legions Div", "dug"], ["B", "mech", 17, 2, "15th Mech Bde"], ["B", "mech", 18, 5, "20th Mech Bde"], ["B", "arm", 15, 3, "9th Armd Cav Bde"], ["B", "cav", 19, 1, "2nd Cav Regt"], ["B", "inf", 20, 5, "Podlasie TDF", "dug"], ["B", "hq", 13, 4, "16th Mech Div"], ["B", "arm", 15, 10, "1st Armd Bde"], ["B", "hq", 17, 11, "18th Mech Div"], ["B", "arm", 18, 10, "2/1 AD ABCT"], ["B", "art", 16, 10, "41st FA Bde"], ["B", "inf", 20, 9, "Border Guard", "dug"], ["B", "inf", 19, 11, "Biała TDF", "dug"], ["B", "mech", 18, 14, "19th Lublin Bde"], ["B", "inf", 19, 15, "21st Rifle Bde"], ["B", "inf", 20, 13, "Lublin TDF", "dug"], ["B", "art", 17, 13, "18th Art Rgt"], ["B", "inf", 13, 10, "6th Mazovian TDF", "dug"], ["B", "hel", 12, 9, "1st CAB"], ["B", "abn", 12, 11, "173rd Abn", "dug"], ["B", "mech", 14, 11, "2nd Legions Bde", "dug"], ["B", "inf", 12, 10, "Warsaw Garrison", "dug"], ["B", "mech", 10, 10, "PzGren Bde 41"], ["B", "mech", 11, 8, "12th Armd Inf Bde"], ["B", "arm", 7, 10, "11th Armd Cav Div"], ["B", "hq", 5, 7, "MNC Northeast"], ["B", "arm", 2, 8, "12th Mech Div"], ["B", "eng", 14, 9, "Polish Engr Rgt"]], "names": {"3rd MRD": "3rd Motor Rifle Division", "144th Gds MRD": "144th Guards Motor Rifle Division", "6th Mech Bde": "6th Mechanised Brigade (Belarus)", "10th Tank Div": "10th Tank Division", "288th Art Bde": "288th Artillery Brigade", "76th Gds VDV": "76th Guards Air Assault Division", "20th Army": "20th Combined Arms Army HQ", "4th Gds TD": "4th Guards Tank Division (Kantemirovskaya)", "47th Gds TD": "47th Guards Tank Division", "2nd Gds MRD": "2nd Guards Motor Rifle Division (Tamanskaya)", "27th Gds MRB": "27th Guards Motor Rifle Brigade", "112th Msl Bde": "112th Missile Brigade", "15th Avn Bde": "15th Army Aviation Brigade", "1st GTA": "1st Guards Tank Army HQ", "11th Mech Bde": "11th Mechanised Brigade (Belarus)", "38th AA Bde": "38th Air Assault Brigade (Belarus)", "120th Mech Bde": "120th Mechanised Brigade (Belarus)", "98th Gds VDV": "98th Guards Airborne Division", "9th Gds Art Bde": "9th Guards Artillery Brigade", "45th Recon Bde": "45th Guards Recon Brigade", "Western OC": "Western Operational Command HQ (Belarus)", "19th Mech Bde": "19th Mechanised Brigade (Belarus)", "1st Legions Div": "1st Legions Infantry Division", "15th Mech Bde": "15th Giżycko Mechanised Brigade", "20th Mech Bde": "20th Bartoszyce Mechanised Brigade", "9th Armd Cav Bde": "9th Armoured Cavalry Brigade", "2nd Cav Regt": "2nd Cavalry Regiment (Stryker)", "Podlasie TDF": "1st Podlasie Territorial Defence Brigade", "16th Mech Div": "16th Pomeranian Mechanised Division HQ", "1st Armd Bde": "1st Warsaw Armoured Brigade", "18th Mech Div": "18th Mechanised Division HQ", "2/1 AD ABCT": "2nd Armored Brigade Combat Team, 1st Armored Division", "41st FA Bde": "41st Field Artillery Brigade", "Border Guard": "Podlasie Border Guard", "Biała TDF": "2nd Lublin Territorial Defence Brigade (Biała Podlaska)", "19th Lublin Bde": "19th Lublin Mechanised Brigade", "21st Rifle Bde": "21st Podhale Rifles Brigade", "Lublin TDF": "2nd Lublin Territorial Defence Brigade", "18th Art Rgt": "18th Artillery Regiment", "6th Mazovian TDF": "6th Mazovian Territorial Defence Brigade", "1st CAB": "1st Combat Aviation Brigade", "173rd Abn": "173rd Airborne Brigade", "PzGren Bde 41": "Panzergrenadierbrigade 41", "12th Armd Inf Bde": "12th Armoured Infantry Brigade", "11th Armd Cav Div": "11th Lubusz Armoured Cavalry Division", "2nd Legions Bde": "2nd Legions Mechanised Brigade", "Warsaw Garrison": "Warsaw Garrison Command", "MNC Northeast": "Multinational Corps Northeast HQ", "12th Mech Div": "12th Szczecin Mechanised Division", "Polish Engr Rgt": "2nd Engineer Regiment", "82nd Abn": "82nd Airborne Division", "1/3 ID ABCT": "1st ABCT, 3rd Infantry Division", "Pz Bde 12": "Panzerbrigade 12", "PzGren Bde 37": "Panzergrenadierbrigade 37", "17th Mech Bde": "17th Wielkopolska Mechanised Brigade", "7th Armd Bde": "7e brigade blindée", "Norrland Bde": "Norrland Brigade", "1st Cav ABCT": "1st Cavalry Division ABCT", "12th CAB": "12th Combat Aviation Brigade", "3rd UK Div": "3rd (UK) Division", "2/3 ID ABCT": "2nd ABCT, 3rd Infantry Division", "Pz Div 10": "10. Panzerdivision", "Jaeger Bde": "Jaeger Brigade (Finland)", "150th MRD": "150th Motor Rifle Division", "90th Gds TD": "90th Guards Tank Division", "42nd MRD": "42nd Motor Rifle Division", "106th Gds VDV": "106th Guards Airborne Division", "72nd MRD": "72nd Motor Rifle Division", "3rd Army Corps": "3rd Army Corps (volunteer)"}},
+  vistula: {"id": "vistula", "name": "NATO vs Russia: The Vistula Line", "setting": "Near future", "campaign": {"start": "2031-08-04", "weather": [{"w": "summer"}, {"w": "mud", "from": "2031-10-13", "shift": true}, {"w": "frost", "from": "2031-11-17"}, {"w": "winter", "from": "2031-12-08", "shift": true}], "supply": {"A": {"range": 10, "mud": 6}, "B": {"range": 10, "mud": 6}}, "recon": {"A": {"summer": 2, "mud": 1, "frost": 2, "winter": 1}, "B": {"summer": 3, "mud": 1, "frost": 2, "winter": 1}}, "rp": {"A": [[1, 1]], "B": [[1, 1], [6, 1.5]]}, "xp": {"A": {"_": 1, "abn": 2}, "B": {"_": 1, "arm": 2}}, "forts": [], "rails": [[[0, 9], [1, 9], [5, 11], [9, 11], [13, 10], [17, 11], [19, 11], [21, 11], [23, 10], [28, 6], [32, 2], [35, 1]], [[6, 1], [6, 6], [7, 8], [9, 13], [9, 14], [9, 17]], [[6, 1], [8, 1], [11, 5], [13, 10]], [[13, 10], [14, 14], [12, 17]], [[13, 10], [19, 6], [21, 3], [26, 2], [32, 2]], [[13, 10], [18, 15], [20, 16], [22, 16]], [[1, 9], [4, 6], [6, 6], [12, 3], [17, 2]], [[1, 9], [5, 13], [9, 13]], [[23, 10], [28, 11], [30, 10], [35, 10]], [[19, 6], [23, 6], [26, 6], [28, 6]], [[28, 6], [32, 6], [32, 2]]], "reinf": [{"side": "B", "date": "2031-08-11", "units": [["abn", "82nd Abn", 2]], "at": "Warsaw", "then": ["Łódź", "Poznań"]}, {"side": "B", "date": "2031-08-11", "units": [["arm", "1/3 ID ABCT", 1]], "row": 9}, {"side": "B", "date": "2031-08-18", "units": [["arm", "Pz Bde 12", 1], ["mech", "PzGren Bde 37", 1]], "row": 8}, {"side": "B", "date": "2031-08-25", "units": [["mech", "17th Mech Bde", 1]], "row": 11}, {"side": "B", "date": "2031-09-01", "units": [["arm", "7th Armd Bde", 1]], "row": 10}, {"side": "B", "date": "2031-09-08", "units": [["mech", "Norrland Bde", 1]], "at": "Gdańsk", "then": ["Bydgoszcz", "Poznań"]}, {"side": "B", "date": "2031-09-15", "units": [["arm", "1st Cav ABCT", 1], ["hel", "12th CAB", 1]], "row": 9}, {"side": "B", "date": "2031-09-29", "units": [["arm", "3rd UK Div", 1]], "at": "Gdańsk", "then": ["Bydgoszcz", "Poznań"]}, {"side": "B", "date": "2031-10-13", "units": [["arm", "2/3 ID ABCT", 1], ["mech", "Pz Div 10", 1]], "row": 12}, {"side": "B", "date": "2031-11-03", "units": [["mech", "Jaeger Bde", 2]], "at": "Gdańsk", "then": ["Bydgoszcz", "Toruń"]}, {"side": "A", "date": "2031-08-11", "units": [["mech", "150th MRD", 1]], "row": 3}, {"side": "A", "date": "2031-08-18", "units": [["arm", "90th Gds TD", 1]], "row": 6}, {"side": "A", "date": "2031-08-25", "units": [["mech", "42nd MRD", 0]], "row": 10}, {"side": "A", "date": "2031-09-08", "units": [["abn", "106th Gds VDV", 1]], "row": 4}, {"side": "A", "date": "2031-09-22", "units": [["mech", "72nd MRD", 0], ["inf", "1st Mobilised Corps", 0]], "row": 7}, {"side": "A", "date": "2031-10-06", "units": [["arm", "2nd Gds Tank Rgt", 1]], "row": 2}, {"side": "A", "date": "2031-10-20", "units": [["inf", "2nd Mobilised Corps", 0], ["inf", "3rd Mobilised Corps", 0]], "row": 9}, {"side": "A", "date": "2031-11-10", "units": [["mech", "3rd Army Corps", 0]], "row": 5}]}, "blurb": "The Terespol bridge carries the main line from Moscow to Berlin over the Bug. For a year the crossing had been a flashpoint, and one August night a Polish border guard was shot dead from the Belarusian bank. Warsaw closed the border. Three days later a Russian military train, returning from exercises, stopped on the bridge and refused to turn back; at dawn Polish engineers lifted the span in front of it. Moscow called it an attack on the Union State, and within the week Russian and Belarusian armies crossed the Bug on a front from Grodno to Brest. Poland must hold the line of the Vistula and Warsaw while NATO reinforcements arrive from Germany and through Gdańsk. Taking Warsaw wins at once; otherwise victory is graded on cities held and enemy brigades destroyed after 20 weeks.", "situation": "Russian and Belarusian armies are crossing the Bug from Grodno to Brest; Polish divisions hold the border with US, German and British brigades behind them", "maxTurns": 20, "theme": "temperate", "victory": {"type": "grades", "side": "A", "material": 4, "grades": [{"min": 40, "side": "A", "name": "Russian major victory"}, {"min": 34, "side": "A", "name": "Russian minor victory"}, {"min": 27, "side": null, "name": "Draw: a frozen front"}, {"min": 22, "side": "B", "name": "NATO minor victory"}, {"min": -99, "side": "B", "name": "NATO major victory"}]}, "sides": {"A": {"name": "Russia", "short": "Russian", "color": "#8a4038", "ink": "#f6ece0", "edge": "E", "flag": "russia"}, "B": {"name": "NATO", "short": "NATO", "color": "#626a32", "ink": "#f2efe4", "edge": "W", "flag": "nato"}}, "terrainNames": {"w": "lakes and the Baltic", "s": "Polesie marshes", "h": "uplands"}, "rows": ["wwwww..wwwww........................", "....w.......f.w.w......f......f..h..", "..hw.h.....f.w.w..f............h..f.", "...ff............f.........ff.h.h...", "..f.....f........ssf....f...ff.f....", "..............ff....................", "..........f.........................", ".ff..................ff.............", "......................ff..f..f...f..", "......f.....f.......f....f.....f....", "....................................", "......f..f..............ss...s..s...", "..f........f....f......s..sss.s...f.", ".............f....f.....ss.s.s.s.s..", "..........................s.s.s.....", ".....f................w...f.....f...", ".......f...hh..f.hh..........f......", "...........h.h.....h................"], "rivers": [[[15, 17], [15, 14], [13, 10], [10, 9], [7, 8], [6, 6], [5, 3], [6, 0]], [[21, 17], [21, 14], [21, 11], [19, 10], [16, 8], [14, 8], [13, 9]], [[23, 7], [19, 7], [16, 6], [14, 6], [13, 8]], [[33, 4], [28, 4], [24, 3], [21, 3], [21, 0]], [[35, 13], [31, 11], [28, 11], [24, 12], [22, 12]], [[10, 17], [7, 13], [3, 10], [1, 9], [0, 8]], [[0, 6], [4, 6]], [[18, 15], [15, 14]]], "roads": [[[0, 9], [1, 9], [5, 11], [9, 11], [13, 10], [17, 11], [19, 11], [21, 11], [23, 10], [28, 6], [32, 2], [35, 1]], [[6, 1], [6, 6], [7, 8], [9, 13], [9, 14], [9, 17]], [[6, 1], [8, 1], [11, 5], [13, 10]], [[13, 10], [14, 14], [12, 17]], [[13, 10], [19, 6], [21, 3], [26, 2], [32, 2]], [[13, 10], [15, 8], [16, 6], [17, 2], [19, 1], [21, 0]], [[13, 10], [18, 15], [20, 16], [22, 16]], [[1, 9], [4, 6], [6, 6], [12, 3], [17, 2]], [[1, 9], [5, 13], [9, 13]], [[9, 9], [13, 10]], [[7, 8], [9, 9]], [[23, 10], [28, 11], [30, 10], [35, 10]], [[19, 6], [23, 6], [26, 6], [28, 6]], [[26, 2], [27, 4], [28, 6]], [[28, 6], [32, 6], [32, 2]], [[30, 0], [32, 2]], [[32, 2], [35, 4]], [[9, 13], [13, 10]], [[21, 11], [18, 15]], [[14, 6], [15, 8]], [[12, 3], [14, 6]], [[35, 7], [32, 6]]], "cities": [{"name": "Gdańsk", "c": 6, "r": 1, "vp": 3, "owner": "B", "supply": true}, {"name": "Elbląg", "c": 8, "r": 1, "vp": 1, "owner": "B"}, {"name": "Olsztyn", "c": 12, "r": 3, "vp": 1, "owner": "B"}, {"name": "Bydgoszcz", "c": 4, "r": 6, "vp": 2, "owner": "B"}, {"name": "Toruń", "c": 6, "r": 6, "vp": 1, "owner": "B"}, {"name": "Poznań", "c": 1, "r": 9, "vp": 3, "owner": "B", "supply": true}, {"name": "Łódź", "c": 9, "r": 13, "vp": 3, "owner": "B"}, {"name": "Warsaw", "c": 13, "r": 10, "vp": 6, "owner": "B", "supply": true, "cap": true}, {"name": "Płock", "c": 9, "r": 9, "vp": 1, "owner": "B"}, {"name": "Radom", "c": 14, "r": 14, "vp": 2, "owner": "B"}, {"name": "Lublin", "c": 18, "r": 15, "vp": 3, "owner": "B", "supply": true}, {"name": "Białystok", "c": 19, "r": 6, "vp": 3, "owner": "B"}, {"name": "Łomża", "c": 16, "r": 6, "vp": 1, "owner": "B"}, {"name": "Siedlce", "c": 17, "r": 11, "vp": 2, "owner": "B"}, {"name": "Biała Podlaska", "c": 19, "r": 11, "vp": 1, "owner": "B"}, {"name": "Suwałki", "c": 19, "r": 1, "vp": 2, "owner": "B"}, {"name": "Ełk", "c": 17, "r": 2, "vp": 1, "owner": "B"}, {"name": "Chełm", "c": 20, "r": 16, "vp": 1, "owner": "B"}, {"name": "Kielce", "c": 12, "r": 17, "vp": 1, "owner": "B"}, {"name": "Piotrków", "c": 9, "r": 14, "vp": 1, "owner": "B"}, {"name": "Włocławek", "c": 7, "r": 8, "vp": 1, "owner": "B"}, {"name": "Kalisz", "c": 5, "r": 13, "vp": 1, "owner": "B"}, {"name": "Ostrołęka", "c": 14, "r": 6, "vp": 1, "owner": "B"}, {"name": "Grodno", "c": 21, "r": 3, "vp": 2, "owner": "A"}, {"name": "Brest", "c": 21, "r": 11, "vp": 3, "owner": "A", "supply": true}, {"name": "Lida", "c": 26, "r": 2, "vp": 1, "owner": "A"}, {"name": "Baranavichy", "c": 28, "r": 6, "vp": 2, "owner": "A", "supply": true}, {"name": "Slonim", "c": 26, "r": 6, "vp": 1, "owner": "A"}, {"name": "Vawkavysk", "c": 23, "r": 6, "vp": 1, "owner": "A"}, {"name": "Pinsk", "c": 28, "r": 11, "vp": 2, "owner": "A"}, {"name": "Kobryn", "c": 23, "r": 10, "vp": 1, "owner": "A"}, {"name": "Minsk", "c": 32, "r": 2, "vp": 4, "owner": "A", "supply": true}, {"name": "Maladzyechna", "c": 30, "r": 0, "vp": 1, "owner": "A"}, {"name": "Slutsk", "c": 32, "r": 6, "vp": 1, "owner": "A"}, {"name": "Luninets", "c": 30, "r": 10, "vp": 1, "owner": "A"}, {"name": "Navahrudak", "c": 27, "r": 4, "vp": 1, "owner": "A"}], "units": [["A", "mech", 22, 3, "3rd MRD"], ["A", "mech", 22, 2, "144th Gds MRD"], ["A", "mech", 21, 4, "6th Mech Bde"], ["A", "arm", 23, 4, "10th Tank Div"], ["A", "art", 23, 3, "288th Art Bde"], ["A", "abn", 25, 2, "76th Gds VDV"], ["A", "hq", 24, 2, "20th Army"], ["A", "arm", 24, 6, "4th Gds TD"], ["A", "arm", 24, 7, "47th Gds TD"], ["A", "mech", 25, 6, "2nd Gds MRD"], ["A", "mech", 23, 5, "27th Gds MRB"], ["A", "art", 26, 5, "112th Msl Bde"], ["A", "hel", 27, 5, "15th Avn Bde"], ["A", "hq", 26, 7, "1st GTA"], ["A", "mech", 22, 10, "11th Mech Bde"], ["A", "aas", 22, 11, "38th AA Bde"], ["A", "mech", 24, 10, "120th Mech Bde"], ["A", "arm", 23, 11, "6th Tank Bde"], ["A", "abn", 25, 10, "98th Gds VDV"], ["A", "art", 24, 9, "9th Gds Art Bde"], ["A", "cav", 22, 8, "45th Recon Bde"], ["A", "eng", 25, 8, "1st GTA Engr"], ["A", "hel", 27, 9, "332nd Avn"], ["A", "hq", 26, 10, "Western OC"], ["A", "mech", 29, 6, "19th Mech Bde"], ["A", "inf", 32, 2, "Minsk Garrison", "dug"], ["B", "inf", 19, 6, "1st Legions Div", "dug"], ["B", "mech", 17, 2, "15th Mech Bde"], ["B", "mech", 18, 5, "20th Mech Bde"], ["B", "arm", 15, 3, "9th Armd Cav Bde"], ["B", "cav", 19, 1, "2nd Cav Regt"], ["B", "inf", 20, 5, "Podlasie TDF", "dug"], ["B", "hq", 13, 4, "16th Mech Div"], ["B", "arm", 15, 10, "1st Armd Bde"], ["B", "hq", 17, 11, "18th Mech Div"], ["B", "arm", 18, 10, "2/1 AD ABCT"], ["B", "art", 16, 10, "41st FA Bde"], ["B", "inf", 20, 9, "Border Guard", "dug"], ["B", "inf", 19, 11, "Biała TDF", "dug"], ["B", "mech", 18, 14, "19th Lublin Bde"], ["B", "inf", 19, 15, "21st Rifle Bde"], ["B", "inf", 20, 13, "Lublin TDF", "dug"], ["B", "art", 17, 13, "18th Art Rgt"], ["B", "inf", 13, 10, "6th Mazovian TDF", "dug"], ["B", "hel", 12, 9, "1st CAB"], ["B", "abn", 12, 11, "173rd Abn", "dug"], ["B", "mech", 14, 11, "2nd Legions Bde", "dug"], ["B", "inf", 12, 10, "Warsaw Garrison", "dug"], ["B", "mech", 10, 10, "PzGren Bde 41"], ["B", "mech", 11, 8, "12th Armd Inf Bde"], ["B", "arm", 7, 10, "11th Armd Cav Div"], ["B", "hq", 5, 7, "MNC Northeast"], ["B", "arm", 2, 8, "12th Mech Div"], ["B", "eng", 14, 9, "Polish Engr Rgt"], ["B", "drn", 11, 9, "NATO Drones"], ["A", "drn", 27, 7, "Russian Drones"]], "names": {"3rd MRD": "3rd Motor Rifle Division", "144th Gds MRD": "144th Guards Motor Rifle Division", "6th Mech Bde": "6th Mechanised Brigade (Belarus)", "10th Tank Div": "10th Tank Division", "288th Art Bde": "288th Artillery Brigade", "76th Gds VDV": "76th Guards Air Assault Division", "20th Army": "20th Combined Arms Army HQ", "4th Gds TD": "4th Guards Tank Division (Kantemirovskaya)", "47th Gds TD": "47th Guards Tank Division", "2nd Gds MRD": "2nd Guards Motor Rifle Division (Tamanskaya)", "27th Gds MRB": "27th Guards Motor Rifle Brigade", "112th Msl Bde": "112th Missile Brigade", "15th Avn Bde": "15th Army Aviation Brigade", "1st GTA": "1st Guards Tank Army HQ", "11th Mech Bde": "11th Mechanised Brigade (Belarus)", "38th AA Bde": "38th Air Assault Brigade (Belarus)", "120th Mech Bde": "120th Mechanised Brigade (Belarus)", "98th Gds VDV": "98th Guards Airborne Division", "9th Gds Art Bde": "9th Guards Artillery Brigade", "45th Recon Bde": "45th Guards Recon Brigade", "Western OC": "Western Operational Command HQ (Belarus)", "19th Mech Bde": "19th Mechanised Brigade (Belarus)", "1st Legions Div": "1st Legions Infantry Division", "15th Mech Bde": "15th Giżycko Mechanised Brigade", "20th Mech Bde": "20th Bartoszyce Mechanised Brigade", "9th Armd Cav Bde": "9th Armoured Cavalry Brigade", "2nd Cav Regt": "2nd Cavalry Regiment (Stryker)", "Podlasie TDF": "1st Podlasie Territorial Defence Brigade", "16th Mech Div": "16th Pomeranian Mechanised Division HQ", "1st Armd Bde": "1st Warsaw Armoured Brigade", "18th Mech Div": "18th Mechanised Division HQ", "2/1 AD ABCT": "2nd Armored Brigade Combat Team, 1st Armored Division", "41st FA Bde": "41st Field Artillery Brigade", "Border Guard": "Podlasie Border Guard", "Biała TDF": "2nd Lublin Territorial Defence Brigade (Biała Podlaska)", "19th Lublin Bde": "19th Lublin Mechanised Brigade", "21st Rifle Bde": "21st Podhale Rifles Brigade", "Lublin TDF": "2nd Lublin Territorial Defence Brigade", "18th Art Rgt": "18th Artillery Regiment", "6th Mazovian TDF": "6th Mazovian Territorial Defence Brigade", "1st CAB": "1st Combat Aviation Brigade", "173rd Abn": "173rd Airborne Brigade", "PzGren Bde 41": "Panzergrenadierbrigade 41", "12th Armd Inf Bde": "12th Armoured Infantry Brigade", "11th Armd Cav Div": "11th Lubusz Armoured Cavalry Division", "2nd Legions Bde": "2nd Legions Mechanised Brigade", "Warsaw Garrison": "Warsaw Garrison Command", "NATO Drones": "NATO strike drone group", "Russian Drones": "Rubikon strike drone centre", "MNC Northeast": "Multinational Corps Northeast HQ", "12th Mech Div": "12th Szczecin Mechanised Division", "Polish Engr Rgt": "2nd Engineer Regiment", "82nd Abn": "82nd Airborne Division", "1/3 ID ABCT": "1st ABCT, 3rd Infantry Division", "Pz Bde 12": "Panzerbrigade 12", "PzGren Bde 37": "Panzergrenadierbrigade 37", "17th Mech Bde": "17th Wielkopolska Mechanised Brigade", "7th Armd Bde": "7e brigade blindée", "Norrland Bde": "Norrland Brigade", "1st Cav ABCT": "1st Cavalry Division ABCT", "12th CAB": "12th Combat Aviation Brigade", "3rd UK Div": "3rd (UK) Division", "2/3 ID ABCT": "2nd ABCT, 3rd Infantry Division", "Pz Div 10": "10. Panzerdivision", "Jaeger Bde": "Jaeger Brigade (Finland)", "150th MRD": "150th Motor Rifle Division", "90th Gds TD": "90th Guards Tank Division", "42nd MRD": "42nd Motor Rifle Division", "106th Gds VDV": "106th Guards Airborne Division", "72nd MRD": "72nd Motor Rifle Division", "3rd Army Corps": "3rd Army Corps (volunteer)"}},
 };
 const CAMP_ORDER = ['bw-12-n-n-1', 'bw-27-n-n-1', 'moscow', 'typhoon', 'vistula']; // Border War entries: a fresh map is made when chosen
 
@@ -1637,6 +1650,7 @@ const Engine = (() => {
     eng: { name: 'Engineers', a: 2, d: 3, m: 4, sym: 'eng', note: 'Builds bridges, fortifications, minefields and corduroy roads; demolishes bridges; attacks with engineers ignore entrenchment.' },
     unk: { name: 'Unknown unit', a: 3, d: 4, m: 3, sym: 'unk', note: 'Spotted from the air, but cover hides what it is.' },
     aas: { name: 'Air Assault', a: 3, d: 3, m: 4, sym: 'abn', airdrop: 6, note: 'Helicopter-borne infantry: once per game, lifts into any empty hex up to 6 away that is not next to the enemy.' },
+    drn: { name: 'Drone Group', a: 3, d: 1, m: 12, sym: 'drn', range: 2, ignoresZoc: true, strikes: 2, note: 'Strike drones: fly over zones of control, strike from 2 hexes away like artillery, and can strike twice a turn (two different targets). Weaker than helicopters and fragile if caught.' },
     hel: { name: 'Attack Helicopter', a: 5, d: 1, m: 10, sym: 'hel', range: 2, ignoresZoc: true, note: 'Flies over zones of control and strikes from 2 hexes away, like artillery. Fragile if caught.' },
   };
   // Combat results table. Columns by odds; die 1-6 (low is good for the attacker).
@@ -1748,13 +1762,13 @@ const Engine = (() => {
       units: { '4th MRD': 'DDR', '7th PzD': 'DDR', 'PzGrenBde 5': 'BRD', 'PzBde 14': 'BRD', HSchKdo: 'BRD' }, main: { A: ['SU', 'Soviet'], B: ['US', 'American'] } },
     stalingrad: { nations: { RO: { name: 'Romanian', color: '#7a7c66' } }, units: { '1st Rom': 'RO', '2nd Rom': 'RO' }, main: { A: ['DE', 'German'], B: ['SU', 'Soviet'] } },
     kursk: { nations: {}, units: {}, main: { A: ['DE', 'German'], B: ['SU', 'Soviet'] } },
-    vistula: { nations: { BY: { name: 'Belarusian', color: '#7d4a3e' }, US: { name: 'American', color: '#4c6a5a' }, BD: { name: 'German', color: '#5c6670' }, GB: { name: 'British', color: '#6f6a45' },
+    vistula: { nations: { BY: { name: 'Belarusian', color: '#7d4a3e' }, US: { name: 'American', color: '#355a35' }, BD: { name: 'German', color: '#5c6670' }, GB: { name: 'British', color: '#6f6a45' },
         FR: { name: 'French', color: '#4d5a78' }, SE: { name: 'Swedish', color: '#3f6688' }, FI: { name: 'Finnish', color: '#56718a' } },
       units: { '6th Mech Bde': 'BY', '11th Mech Bde': 'BY', '120th Mech Bde': 'BY', '19th Mech Bde': 'BY', '38th AA Bde': 'BY', 'Western OC': 'BY', 'Minsk Garrison': 'BY',
         '2nd Cav Regt': 'US', '2/1 AD ABCT': 'US', '41st FA Bde': 'US', '1st CAB': 'US', '173rd Abn': 'US', '82nd Abn': 'US', '1/3 ID ABCT': 'US', '1st Cav ABCT': 'US', '12th CAB': 'US', '2/3 ID ABCT': 'US',
         'PzGren Bde 41': 'BD', 'Pz Bde 12': 'BD', 'PzGren Bde 37': 'BD', 'Pz Div 10': 'BD', '12th Armd Inf Bde': 'GB', '3rd UK Div': 'GB', '7th Armd Bde': 'FR', 'Norrland Bde': 'SE', 'Jaeger Bde': 'FI' },
       main: { A: ['RU', 'Russian'], B: ['PL', 'Polish'] } },
-    bugline: { nations: { BY: { name: 'Belarusian', color: '#7d4a3e' }, US: { name: 'American', color: '#4c6a5a' }, BD: { name: 'German', color: '#5c6670' }, GB: { name: 'British', color: '#6f6a45' } },
+    bugline: { nations: { BY: { name: 'Belarusian', color: '#7d4a3e' }, US: { name: 'American', color: '#355a35' }, BD: { name: 'German', color: '#5c6670' }, GB: { name: 'British', color: '#6f6a45' } },
       units: { '6th Mech Bde': 'BY', '11th Mech Bde': 'BY', '120th Mech Bde': 'BY', '38th AA Bde': 'BY', '2/1 AD ABCT': 'US', '2nd Cav Regt': 'US', '1st CAB': 'US', '41st FA Bde': 'US', '173rd Abn': 'US',
         'PzGren Bde 41': 'BD', 'Pz Bde 12': 'BD', '1/3 ID ABCT': 'US', '12th Armd Inf Bde': 'GB' }, main: { A: ['RU', 'Russian'], B: ['PL', 'Polish'] } },
     bulge: { nations: { GB: { name: 'British', color: '#77703f' } }, units: { '29th Armd Bde': 'GB' }, main: { A: ['DE', 'German'], B: ['US', 'American'] } },
@@ -1942,6 +1956,7 @@ const Engine = (() => {
     has(t, k) { return (typeof k === 'string' && k.startsWith('bw-') && !!BG) || k in t; },
   });
   Object.assign(SCEN, EXTRA.EXTRA_SCEN);
+  for (const c of Object.values(EXTRA.EXTRA_SCEN)) Object.assign(FULL, c.names || {});
   const SCEN_ORDER = ['generic', 'europe', 'desert', ...EXTRA.EXTRA_ORDER];
   // Campaigns live in camp1.js; they share SCEN for lookups but have their own menu order.
   const CAMPS = typeof CAMP_SCEN !== 'undefined' ? { CAMP_SCEN, CAMP_ORDER } : (typeof require !== 'undefined' ? require('./camp1.js') : { CAMP_SCEN: {}, CAMP_ORDER: [] });
@@ -2008,7 +2023,7 @@ const Engine = (() => {
     const hi = hexInfo(m, b), t = TYPES[u.type];
     if (hi.impass) return { cost: Infinity, stop: true };
     const cp = s.camp, w = cp ? weather(s) : null;
-    if (t.sym === 'hel') return { cost: m.roadEdges.has(a + '|' + b) ? 0.5 : 1, stop: false };
+    if (t.sym === 'hel' || t.sym === 'drn') return { cost: m.roadEdges.has(a + '|' + b) ? 0.5 : 1, stop: false };
     const blown = cp && cp.blown[b] && hi.river;
     const road = m.roadEdges.has(a + '|' + b) && !blown;
     const mined = cp && cp.mines[b] && cp.mines[b] !== u.side;
@@ -2068,6 +2083,8 @@ const Engine = (() => {
     s.ev = (s.ev || []).filter(x => x.t >= s.turn - 1);
     s.ev.push({ t: s.turn, ...e });
   }
+  // A unit has used its attack for the turn; drones (strikes: 2) may strike twice before they are spent.
+  function spend(u) { const n = TYPES[u.type].strikes || 1; u.struck = (u.struck || 0) + 1; u.attacked = u.struck >= n; }
   function log(s, kind, text) {
     s.log.push({ turn: s.turn, side: s.active, kind, text });
     if (s.log.length > 120) s.log.splice(0, s.log.length - 120);
@@ -2376,7 +2393,7 @@ const Engine = (() => {
     return out;
   }
   const masked = u => ({ id: u.id, side: u.side, type: 'unk', c: u.c, r: u.r, name: '', full: '', nat: '', steps: 2, moved: false, attacked: false, oos: false, oosT: 0, dig: null, fat: 0, mor: 0, lvl: 1, xp: 0, partial: true });
-  function sightBonus(m, u) { return TYPES[u.type].sym === 'hel' ? 0 : ((TERRAIN[m.terr[K(u.c, u.r)]] || {}).sight || 0); }
+  function sightBonus(m, u) { return ['hel', 'drn'].includes(TYPES[u.type].sym) ? 0 : ((TERRAIN[m.terr[K(u.c, u.r)]] || {}).sight || 0); }
   function canSee(s, side, u) { return !s.fog || u.side === side || visibleHexes(s, side).has(K(u.c, u.r)); }
   // seen[side]: enemies that were in sight and have since vanished (shown as faded "last seen" ghosts).
   // spot[side]: where each currently visible enemy is, so we know its last position once it slips away.
@@ -2677,7 +2694,9 @@ const Engine = (() => {
     const sc = SCEN[s.scen];
     for (const side of ['A', 'B']) {
       const cap = sc.cities.find(ct => ct.cap && ct.owner === other(side));
-      if (cap && s.owner[K(cap.c, cap.r)] === side) { s.winner = { side, reason: `${sc.sides[side].name} captured ${cap.name}` }; break; }
+      // capHold: a captured capital only wins once it has been held through the enemy's next turn
+      const held = !sc.capHold || (endOfTurn && s.active === other(side));
+      if (cap && held && s.owner[K(cap.c, cap.r)] === side) { s.winner = { side, reason: `${sc.sides[side].name} captured ${cap.name}` }; break; }
       if (endOfTurn && !s.units.some(u => u.side === other(side))) { s.winner = { side, reason: `${sc.sides[other(side)].name} has no units left` }; break; }
     }
     if (s.winner) log(s, 'end', `Game over: ${s.winner.reason}`);
@@ -2890,7 +2909,7 @@ const Engine = (() => {
         if (tgt.dig === 'digging') { tgt.dig = null; log(s, 'loss', `${unitLabel(s, tgt)} digging interrupted`); }
         if (o.bombard) {
           const die = roll(s), res = BOMBARD[o.fin][die - 1];
-          us.forEach(u => (u.attacked = true));
+          us.forEach(spend);
           if (tgt.dig === 'dug') { tgt.dig = null; log(s, 'loss', `${unitLabel(s, tgt)}: entrenchment destroyed by shelling`); }
           s.bombarded.push(tk);
           log(s, 'combat', `${us.length > 1 ? us.length + ' batteries' : unitLabel(s, us[0])} bombard ${unitLabel(s, tgt)} at ${COLS[o.fin]} odds: rolled ${die}, ${res === 'B1' ? 'a hit' : 'a miss'}`);
@@ -2903,7 +2922,7 @@ const Engine = (() => {
         const stepsBefore = new Map([...us, tgt].map(u => [u.id, u.steps]));
         if (s.camp) [...us, tgt].forEach(u => { u.cmb = s.turn; });
         if (s.camp) us.forEach(u => { u.exert = true; });
-        us.forEach(u => { u.attacked = true; if (u.dig && !TYPES[u.type].range) u.dig = null; });
+        us.forEach(u => { spend(u); if (u.dig && !TYPES[u.type].range) u.dig = null; });
         s.attacked.push(tk);
         log(s, 'combat', `${us.length > 1 ? us.length + ' units' : unitLabel(s, us[0])} attack ${unitLabel(s, tgt)} at ${COLS[o.fin]} odds: rolled ${die}, ${RESULT_TEXT[res].toLowerCase()}`);
         const adjAtt = us.filter(u => dist([u.c, u.r], [tgt.c, tgt.r]) === 1);
@@ -2966,7 +2985,7 @@ const Engine = (() => {
           log(s, 'end', `Game over: ${s.winner.reason}`);
           return { ok: true };
         }
-        s.units.forEach(u => { u.moved = false; u.attacked = false; });
+        s.units.forEach(u => { u.moved = false; u.attacked = false; u.struck = 0; });
         s.prevTrails = s.trails; s.trails = []; s.attacked = []; s.bombarded = []; s.lastCombat = null;
         if (s.active === 'B') {
           if (s.turn >= sc.maxTurns) { endOfGame(s); return { ok: true }; }
@@ -4598,7 +4617,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.34.0', BUILD = '2026-11-28';
+  const VERSION = '0.35.0', BUILD = '2026-11-28';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -4680,6 +4699,8 @@ const TerrainArt = (() => {
     nato: () => `<rect width="30" height="20" fill="#1f3a68"/><circle cx="15" cy="10" r="5" fill="none" stroke="#fff" stroke-width=".8"/><path d="M15 3.5l1.3 5.2 5.2 1.3-5.2 1.3-1.3 5.2-1.3-5.2-5.2-1.3 5.2-1.3z" fill="#fff"/><path d="M15 2v3M15 15v3M7 10h3M20 10h3" stroke="#fff" stroke-width=".8"/>`,
     union: () => NATFLAG.US(),
     russia: () => NATFLAG.RU(),
+    // Southern Movement Alliance (fictional): red field, white disc, black M
+    sma: () => `<rect width="30" height="20" fill="#b3261e"/><circle cx="15" cy="10" r="6.6" fill="#fff"/><path d="M11.1 13.6V6.4H12.9L15 9.9L17.1 6.4H18.9V13.6H17.2V9.3L15 12.8L12.8 9.3V13.6Z" fill="#111"/>`,
     // NATO: navy field with a white compass rose
     nato: () => `<rect width="30" height="20" fill="#1f3a6e"/><circle cx="15" cy="10" r="4.6" fill="none" stroke="#fff" stroke-width=".8"/><path d="M15 2.2L16.3 8.7L15 10L13.7 8.7ZM15 17.8L16.3 11.3L15 10L13.7 11.3ZM7.2 10L13.7 11.3L15 10L13.7 8.7ZM22.8 10L16.3 11.3L15 10L16.3 8.7Z" fill="#fff"/>`,
     // Southern Coalition (fictional): slate field, a gold bar at the hoist and a ring of eleven stars
@@ -4773,6 +4794,7 @@ const TerrainArt = (() => {
       case 'hq': return box + `<text y="${(bh * 0.22).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="${(bh * 0.62).toFixed(1)}" fill="${ink}">HQ</text>` + `<path d="M${x0} ${-y0}v${(bh * 0.45).toFixed(1)}" ${st} stroke-width="1.4"/>`;
       case 'eng': return box + `<path d="M${(x0 + bw * 0.2).toFixed(1)} ${(bh * 0.22).toFixed(1)}V${(-bh * 0.18).toFixed(1)}H${(-x0 - bw * 0.2).toFixed(1)}V${(bh * 0.22).toFixed(1)}M0 ${(-bh * 0.18).toFixed(1)}V${(bh * 0.22).toFixed(1)}" ${st} stroke-width="1.3"/>`;
       case 'unk': return `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" ${st} stroke-width="1.3" stroke-dasharray="2 2"/><text y="${(bh * 0.3).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="${(bh * 0.85).toFixed(1)}" fill="${ink}">?</text>`;
+      case 'drn': { const w = bw * 0.32, hh = bh * 0.3; return box + `<path d="M0 ${-hh}L${w} ${hh * .55}L0 ${hh * .1}L${-w} ${hh * .55}Z" fill="${ink}" stroke="${ink}" stroke-width=".8" stroke-linejoin="round"/>`; }
       case 'hel': { const w = bw * 0.3, hh = bh * 0.28; return box + `<path d="M${-w} ${-hh}L${w} ${hh}L${w} ${-hh}L${-w} ${hh}Z" fill="${ink}" stroke="${ink}" stroke-width=".8" stroke-linejoin="round"/>`; }
     }
     return box;
@@ -5411,9 +5433,10 @@ const TerrainArt = (() => {
       return `<div style="border-left-color:${sdd.color}"><small>${esc(sdd.name)}</small><b>${E.vp(state, sd)}</b> <em>points · ${hide ? '?' : n} units</em></div>`;
     }).join('');
     const v = s.victory;
+    const capRule = s.capHold ? 'Taking the enemy capital (★) and holding it through the enemy’s next turn wins.' : 'Taking the enemy capital (★) wins at once.';
     $('objective').textContent = v.type === 'more'
-      ? `Most victory points after turn ${s.maxTurns} wins. Taking the enemy capital (★) wins at once.`
-      : `${s.sides[v.side].name} need ${v.vp} victory points by the end of turn ${s.maxTurns}. Taking the enemy capital (★) wins at once.`;
+      ? `Most victory points after turn ${s.maxTurns} wins. ${capRule}`
+      : `${s.sides[v.side].name} need ${v.vp} victory points by the end of turn ${s.maxTurns}. ${capRule}`;
     const special = [...new Set(s.units.map(u => u[1]))].filter(t => !['inf', 'mech', 'arm', 'art'].includes(t)).map(t => `${E.TYPES[t].name}: ${E.TYPES[t].note}`);
     const rules = [
       'Capitals hold: a unit defending a capital never retreats; it loses a step instead.',
@@ -5821,7 +5844,7 @@ const TerrainArt = (() => {
   }
   function capturePre(a) {
     const t = E.occMap(state).get(K(...a.target));
-    return { target: a.target.slice(), defender: t && t.id, attackers: a.attackers.map(id => { const u = E.byId(state, id); return { id, c: u.c, r: u.r, art: !!E.TYPES[u.type].range, hel: u.type === 'hel' }; }) };
+    return { target: a.target.slice(), defender: t && t.id, attackers: a.attackers.map(id => { const u = E.byId(state, id); return { id, c: u.c, r: u.r, art: !!E.TYPES[u.type].range, hel: u.type === 'hel' || u.type === 'drn' }; }) };
   }
   const OUTCOME = { unharmed: 'Unharmed', reduced: 'Lost a step', destroyed: 'Destroyed', retreated: 'Retreated', 'reduced and retreated': 'Lost a step, retreated' };
   function showBattleModal(lc, fromAI) {
@@ -6379,7 +6402,7 @@ const TerrainArt = (() => {
   }
   function victoryText(s2) {
     const v2 = s2.victory, cap = s2.cities.filter(c => c.cap);
-    const capTxt = cap.length ? ` Capturing the enemy capital (${cap.map(c => esc(c.name)).join(' / ')}) wins at once.` : '';
+    const capTxt = cap.length ? ` Capturing the enemy capital (${cap.map(c => esc(c.name)).join(' / ')}) ${s2.capHold ? 'and holding it through the enemy’s next turn wins' : 'wins at once'}.` : '';
     return (v2.type === 'target' ? `${esc(s2.sides[v2.side].name)} need ${v2.vp} victory points by turn ${s2.maxTurns}.` : `Most victory points after turn ${s2.maxTurns} wins.`) + capTxt;
   }
   // Border War: terrain and density pickers, plus a small preview of this game's map
