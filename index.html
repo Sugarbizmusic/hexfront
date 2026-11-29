@@ -897,8 +897,193 @@ const EXTRA_SCEN = {
       ['B', 'inf', 12, 10, 'Superga'], ['B', 'arm', 16, 11, 'Centauro'], ['B', 'inf', 18, 8, 'Spezia'],
     ],
   },
+  cw2k: {
+    id: 'cw2k', name: 'Civil War 2K: Battle of DC', setting: 'Near future', vertical: true,
+    blurb: 'It began at the Woodrow Wilson Bridge. On a wet March night a Virginia Guard convoy and a federal police column met at the checkpoint in the middle of the span, a shot was fired, and by dawn fourteen men were dead and the footage was everywhere. Eleven southern states recalled their Guard units, seized the bases on their soil and proclaimed the Southern Coalition. Now its army stands on the Virginia bank, in sight of the Capitol dome. The Coalition needs 23 victory points by turn 12, or wins at once by taking Washington.',
+    situation: 'The Coalition army stands on the Virginia bank of the Potomac, in sight of the Capitol, and Union troops hold the Pentagon and Alexandria as bridgeheads across the river',
+    maxTurns: 12, victory: { type: 'target', side: 'A', vp: 23 }, supplyRange: Infinity, theme: 'temperate',
+    sides: {
+      A: { name: 'Southern Coalition', short: 'Coalition', color: '#7b7d74', ink: '#f4f1e6', edge: 'S', flag: 'southern' },
+      B: { name: 'Union', short: 'Union', color: '#3b5a86', ink: '#f2efe4', edge: 'N', flag: 'union' },
+    },
+    terrainNames: { m: 'Blue Ridge', w: 'Chesapeake Bay', h: 'Piedmont hills' },
+    rows: [
+      'mmmh..h.........',
+      'mm.h........h.h.',
+      '..f..m.......h..',
+      '..h..m......f...',
+      '.f...m..........',
+      '.....h.h........',
+      '..f.mhh.f....w..',
+      '...h...f....ww..',
+      '...m.......wwf..',
+      'mhm........wwwf.',
+      '..m.f......ww...',
+      'm..........www..',
+      'mm.h.....f.wwwf.',
+      'mm.f......fwwws.',
+      'm.hff....f.www..',
+      'mh........fwww..',
+      '........f.wwwf..',
+      '.hf......f.wwwf.',
+      '.f.f....f.fwwws.',
+      'h.h....f.f.www..',
+      '..f......f.wws.w',
+      '.h.f.......ww.ww',
+      'h......f..sww.ww',
+      '....f.......wwww',
+    ],
+    rivers: [
+      [[0, 5], [2, 6], [4, 7], [6, 9], [6, 10], [7, 11], [7, 12], [6, 13], [8, 15], [10, 16]],
+      [[1, 11], [1, 10], [2, 8], [4, 7]],
+      [[7, 0], [8, 1], [10, 3], [12, 5], [12, 6]],
+      [[1, 14], [3, 14], [5, 15], [7, 16], [8, 17], [10, 19]],
+      [[1, 16], [4, 17], [6, 18], [8, 19], [10, 21]],
+      [[0, 18], [3, 19], [5, 20], [7, 21], [10, 23]],
+    ],
+    roads: [
+      [[5, 23], [5, 22], [5, 20], [5, 15], [6, 13], [7, 12], [7, 10], [10, 7], [12, 6], [13, 5], [15, 4]],
+      [[8, 0], [8, 1], [6, 1], [4, 3], [4, 5], [1, 8], [1, 10], [0, 12]],
+      [[4, 5], [5, 7], [10, 7]], [[5, 7], [7, 10]], [[7, 10], [6, 11], [5, 12], [1, 10]],
+      [[8, 1], [6, 4], [5, 7], [4, 9], [2, 13], [0, 16]],
+      [[8, 1], [9, 3], [10, 7]], [[11, 2], [9, 3], [6, 4], [4, 3]], [[11, 2], [13, 5]],
+      [[0, 16], [5, 20], [9, 22], [11, 23]],
+      [[7, 10], [9, 9], [10, 10]], [[7, 10], [8, 13], [8, 15], [7, 17], [5, 20]],
+      [[15, 4], [15, 8], [15, 14], [14, 19], [13, 22]],
+    ],
+    cities: [
+      { name: 'Harrisburg', c: 8, r: 1, vp: 2, supply: true, owner: 'B' },
+      { name: 'Lancaster', c: 11, r: 2, vp: 1, supply: true, owner: 'B' },
+      { name: 'York', c: 9, r: 3, vp: 1, owner: 'B' },
+      { name: 'Chambersburg', c: 4, r: 3, vp: 1, owner: 'B' },
+      { name: 'Gettysburg', c: 6, r: 4, vp: 1, owner: 'B' },
+      { name: 'Wilmington', c: 15, r: 4, vp: 1, supply: true, owner: 'B' },
+      { name: 'Hagerstown', c: 4, r: 5, vp: 1, owner: 'B' },
+      { name: 'Aberdeen', c: 12, r: 6, vp: 1, owner: 'B' },
+      { name: 'Frederick', c: 5, r: 7, vp: 2, owner: 'B' },
+      { name: 'Baltimore', c: 10, r: 7, vp: 3, supply: true, owner: 'B' },
+      { name: 'Dover', c: 15, r: 8, vp: 1, owner: 'B' },
+      { name: 'Fort Meade', c: 9, r: 9, vp: 1, owner: 'B' },
+      { name: 'Washington', c: 7, r: 10, vp: 5, cap: true, supply: true, owner: 'B' },
+      { name: 'Annapolis', c: 10, r: 10, vp: 2, owner: 'B' },
+      { name: 'Pentagon', c: 6, r: 11, vp: 2, owner: 'B' },
+      { name: 'La Plata', c: 8, r: 13, vp: 1, owner: 'B' },
+      { name: 'Salisbury', c: 15, r: 14, vp: 1, owner: 'B' },
+      { name: 'Winchester', c: 1, r: 8, vp: 1, owner: 'A' },
+      { name: 'Leesburg', c: 4, r: 9, vp: 1, owner: 'A' },
+      { name: 'Front Royal', c: 1, r: 10, vp: 1, owner: 'A' },
+      { name: 'Alexandria', c: 7, r: 12, vp: 1, owner: 'B' },
+      { name: 'Manassas', c: 5, r: 12, vp: 1, owner: 'A' },
+      { name: 'Quantico', c: 6, r: 13, vp: 1, owner: 'A' },
+      { name: 'Culpeper', c: 2, r: 13, vp: 1, owner: 'A' },
+      { name: 'Fredericksburg', c: 5, r: 15, vp: 2, owner: 'A' },
+      { name: 'Charlottesville', c: 0, r: 16, vp: 1, owner: 'A' },
+      { name: 'Richmond', c: 5, r: 20, vp: 4, cap: true, supply: true, owner: 'A' },
+      { name: 'Williamsburg', c: 9, r: 22, vp: 1, owner: 'A' },
+      { name: 'Petersburg', c: 5, r: 22, vp: 1, supply: true, owner: 'A' },
+      { name: 'Cape Charles', c: 13, r: 22, vp: 1, owner: 'A' },
+      { name: 'Norfolk', c: 11, r: 23, vp: 2, supply: true, owner: 'A' },
+    ],
+    units: [
+      ['A', 'arm', 5, 13, '1/3 ID'], ['A', 'arm', 4, 12, '2/3 ID'], ['A', 'arm', 5, 18, '1st Cav'], ['A', 'arm', 4, 19, '3/1 Cav'],
+      ['A', 'mech', 6, 14, '30th ABCT'], ['A', 'mech', 6, 16, '2nd MarDiv'], ['A', 'mech', 3, 14, '155th ABCT'],
+      ['A', 'inf', 5, 11, '116th IBCT'], ['A', 'inf', 3, 11, '48th IBCT'], ['A', 'inf', 7, 13, '53rd IBCT'],
+      ['A', 'abn', 5, 17, '1/82 Abn'], ['A', 'abn', 4, 18, '2/82 Abn'], ['A', 'aas', 3, 16, '1/101 AA'], ['A', 'aas', 2, 16, '2/101 AA'],
+      ['A', 'hel', 5, 14, '82nd CAB'], ['A', 'art', 4, 13, '18th FA Bde'], ['A', 'cav', 3, 9, '1-73 Cav'],
+      ['B', 'inf', 6, 11, 'Old Guard', 'dug'], ['B', 'mech', 7, 10, '56th SBCT', 'dug'], ['B', 'inf', 8, 10, 'JTF-NCR', 'dug'], ['B', 'inf', 7, 12, '200th MP Bde', 'dug'], ['B', 'arm', 8, 9, '1/1 AD'], ['B', 'arm', 10, 8, '2/1 AD'], ['B', 'art', 9, 11, '1st FA Bde'],
+      ['B', 'inf', 6, 9, '1-175 Inf', 'dug'], ['B', 'inf', 5, 8, '29th ID (MD)', 'dug'], ['B', 'inf', 8, 13, '2/28 IBCT', 'dug'],
+      ['B', 'cav', 4, 7, '104th Cav'], ['B', 'arm', 8, 3, '1/1 ID'], ['B', 'arm', 9, 4, '2/1 ID'],
+      ['B', 'inf', 10, 5, '1/10 Mtn'], ['B', 'inf', 11, 4, '2/10 Mtn'], ['B', 'inf', 12, 5, '42nd ID'], ['B', 'inf', 13, 5, '50th IBCT'],
+      ['B', 'hel', 9, 8, '28th CAB'], ['B', 'art', 8, 8, '28th DIVARTY'], ['B', 'inf', 15, 8, '261st Bde'],
+    ],
+  },
+  suwalki: {
+    id: 'suwalki', name: 'NATO vs Russia: The Suwałki Gap', setting: 'Near future',
+    blurb: 'The transit train from Moscow to Kaliningrad crosses Lithuania sealed, under a treaty nobody liked. One winter night at Kybartai a customs officer opened a car he had been told not to open, a guard drew his pistol, and in the scuffle that followed the officer and two guards were killed. Lithuania closed the line. Moscow called it a blockade of Russian citizens and gave Vilnius twelve hours to reopen it; when the deadline passed, Russian columns crossed from Belarus and from Kaliningrad at once. Their aim is the Suwałki Gap, the 65 km strip of Polish and Lithuanian farmland that joins the Baltic states to the rest of NATO. Russia needs 25 victory points by turn 12, or wins at once by taking Vilnius.',
+    situation: 'Russian columns are crossing from Belarus and Kaliningrad toward the Suwałki Gap; NATO holds a thin line of Lithuanian, Polish, German and US brigades',
+    maxTurns: 12, victory: { type: 'target', side: 'A', vp: 25 }, supplyRange: Infinity, theme: 'temperate',
+    sides: {
+      A: { name: 'Russia', short: 'Russian', color: '#8a4038', ink: '#f6ece0', edge: 'E', flag: 'russia' },
+      B: { name: 'NATO', short: 'NATO', color: '#2f5a7e', ink: '#f2efe4', edge: 'W', flag: 'nato' },
+    },
+    terrainNames: { w: 'Masurian lakes', s: 'Biebrza marshes', h: 'Baltic upland' },
+    rows: [
+      '....s................f..',
+      '..f........f........f...',
+      '.................h.h....',
+      'f...................h...',
+      '............f...f....hh.',
+      '.f....f......h....f..h..',
+      '....h.ff.f........ff....',
+      '.....h.hh......fff......',
+      '..w.....h.....ffff......',
+      '...w.......f..........ff',
+      '..w.....ffwf...s......ff',
+      '.ffww.....f...f......f.f',
+      '.w..ff.s.......f........',
+      '..w...sss.........f..f..',
+      '.....s...s......f..f....',
+      '........................',
+    ],
+    rivers: [
+      [[16, 13], [13, 12], [13, 9], [14, 6], [13, 2], [9, 1], [4, 1], [0, 0]],
+      [[23, 3], [20, 4], [16, 3], [13, 2]],
+      [[21, 7], [16, 8], [14, 7]],
+      [[9, 6], [11, 5], [9, 2], [7, 1]],
+      [[6, 12], [9, 13], [11, 14], [13, 15]],
+    ],
+    roads: [
+      [[0, 4], [4, 4], [6, 5], [11, 5], [13, 2], [17, 3], [20, 4], [23, 4]],
+      [[10, 15], [9, 11], [9, 9], [11, 5], [13, 2], [15, 1], [17, 0]],
+      [[10, 15], [12, 14], [13, 12], [17, 13], [20, 10], [23, 9]],
+      [[13, 12], [14, 9], [14, 6], [13, 2]], [[14, 9], [16, 8], [20, 7], [20, 4]], [[20, 4], [23, 6]], [[20, 10], [20, 7]],
+      [[9, 9], [12, 8], [14, 6]], [[0, 9], [4, 9], [6, 11], [9, 11]], [[6, 7], [6, 11]], [[6, 7], [9, 9]], [[4, 1], [4, 4]],
+      [[16, 15], [17, 13]], [[6, 11], [6, 15]],
+    ],
+    cities: [
+      { name: 'Sovetsk', c: 4, r: 1, vp: 1, supply: true, owner: 'A' },
+      { name: 'Chernyakhovsk', c: 4, r: 4, vp: 1, supply: true, owner: 'A' },
+      { name: 'Gusev', c: 6, r: 5, vp: 1, owner: 'A' },
+      { name: 'Grodno', c: 13, r: 12, vp: 3, owner: 'A' },
+      { name: 'Lida', c: 20, r: 10, vp: 2, owner: 'A' },
+      { name: 'Shchuchyn', c: 17, r: 13, vp: 1, owner: 'A' },
+      { name: 'Ashmyany', c: 23, r: 6, vp: 1, owner: 'A' },
+      { name: 'Vawkavysk', c: 16, r: 15, vp: 1, supply: true, owner: 'A' },
+      { name: 'Gołdap', c: 6, r: 7, vp: 1, owner: 'B' },
+      { name: 'Giżycko', c: 4, r: 9, vp: 1, owner: 'B' },
+      { name: 'Ełk', c: 6, r: 11, vp: 1, owner: 'B' },
+      { name: 'Suwałki', c: 9, r: 9, vp: 2, owner: 'B' },
+      { name: 'Augustów', c: 9, r: 11, vp: 1, owner: 'B' },
+      { name: 'Białystok', c: 10, r: 15, vp: 3, supply: true, owner: 'B' },
+      { name: 'Sokółka', c: 12, r: 14, vp: 1, owner: 'B' },
+      { name: 'Marijampolė', c: 11, r: 5, vp: 1, owner: 'B' },
+      { name: 'Kaunas', c: 13, r: 2, vp: 3, supply: true, owner: 'B' },
+      { name: 'Jonava', c: 15, r: 1, vp: 1, owner: 'B' },
+      { name: 'Ukmergė', c: 17, r: 0, vp: 1, owner: 'B' },
+      { name: 'Elektrėnai', c: 17, r: 3, vp: 1, owner: 'B' },
+      { name: 'Alytus', c: 14, r: 6, vp: 2, owner: 'B' },
+      { name: 'Lazdijai', c: 12, r: 8, vp: 1, owner: 'B' },
+      { name: 'Druskininkai', c: 14, r: 9, vp: 1, owner: 'B' },
+      { name: 'Varėna', c: 16, r: 8, vp: 1, owner: 'B' },
+      { name: 'Vilnius', c: 20, r: 4, vp: 5, cap: true, owner: 'B' },
+      { name: 'Šalčininkai', c: 20, r: 7, vp: 1, owner: 'B' },
+    ],
+    units: [
+      ['A', 'mech', 6, 5, '79th MR Bde'], ['A', 'mech', 4, 4, '7th MR Rgt'], ['A', 'arm', 5, 3, '11th Tank Rgt'], ['A', 'inf', 4, 1, '336th Naval Inf'],
+      ['A', 'mech', 7, 4, '18th Gds MRD'], ['A', 'art', 3, 4, '244th Art Bde'],
+      ['A', 'arm', 15, 12, '4th Gds TD'], ['A', 'arm', 18, 12, '47th Gds TD'], ['A', 'mech', 14, 13, '2nd Gds MRD'], ['A', 'mech', 13, 12, '6th Mech Bde'],
+      ['A', 'mech', 16, 13, '11th Mech Bde'], ['A', 'mech', 21, 9, '120th Mech Bde'], ['A', 'mech', 19, 10, '27th Gds MRB'],
+      ['A', 'abn', 22, 12, '76th Gds VDV'], ['A', 'aas', 22, 7, '103rd AA Bde'], ['A', 'hel', 19, 12, '15th Avn Bde'],
+      ['A', 'art', 17, 14, '112th Msl Bde'], ['A', 'art', 21, 8, '288th Art Bde'], ['A', 'cav', 18, 9, '45th Recon Bde'],
+      ['B', 'mech', 14, 3, 'Iron Wolf Bde'], ['B', 'inf', 19, 5, 'Aukštaitija Bde', 'dug'], ['B', 'inf', 12, 4, 'Žemaitija Bde', 'dug'], ['B', 'inf', 20, 4, 'Griffin Bde', 'dug'],
+      ['B', 'inf', 14, 7, 'Dainava Def', 'dug'], ['B', 'arm', 18, 3, '45th Pz Bde'], ['B', 'inf', 21, 5, 'Vilnius TDF', 'dug'], ['B', 'mech', 17, 2, 'PzGren Bde 41'], ['B', 'mech', 15, 5, 'eFP Battlegroup'],
+      ['B', 'mech', 4, 9, '15th Mech Bde', 'dug'], ['B', 'arm', 3, 7, '9th Armd Cav Bde'], ['B', 'mech', 2, 6, '20th Mech Bde'], ['B', 'inf', 10, 15, '1st Podlasie TDF', 'dug'],
+      ['B', 'arm', 8, 14, '1st Armd Bde'], ['B', 'mech', 11, 13, '19th Mech Bde', 'dug'], ['B', 'art', 5, 10, '16th Art Rgt'],
+      ['B', 'arm', 7, 10, '2/1 AD ABCT'], ['B', 'cav', 9, 8, '2nd Cav Regt', 'dug'], ['B', 'hel', 6, 12, '1st CAB'], ['B', 'art', 8, 11, '41st FA Bde'],
+    ],
+  },
 };
-const EXTRA_ORDER = ['torch', 'stalingrad', 'kursk', 'bulge', 'fulda'];
+const EXTRA_ORDER = ['torch', 'stalingrad', 'kursk', 'bulge', 'fulda', 'cw2k', 'suwalki'];
 
 
 // ===================== HEXFRONT: campaigns =====================
@@ -1062,8 +1247,9 @@ const CAMP_SCEN = {
       'Siberian Ski': 'Siberian Ski Battalions', '10th Army': '10th Army', '20th Army II': '20th Army (re-formed)', '112th Tank Div': '112th Tank Division', 'Siberian Gds': 'Siberian Guards Rifle Corps', 'Moscow MD': 'Moscow Military District',
     },
   },
+  baltic: {"id": "baltic", "name": "NATO vs Russia: The Baltic Front", "setting": "Near future", "campaign": {"start": "2031-08-04", "weather": [{"w": "summer"}, {"w": "mud", "from": "2031-10-13", "shift": true}, {"w": "frost", "from": "2031-11-17"}, {"w": "winter", "from": "2031-12-08", "shift": true}], "supply": {"A": {"range": 10, "mud": 6}, "B": {"range": 10, "mud": 6}}, "recon": {"A": {"summer": 2, "mud": 1, "frost": 2, "winter": 1}, "B": {"summer": 3, "mud": 1, "frost": 2, "winter": 1}}, "rp": {"A": [[1, 1]], "B": [[1, 1], [6, 1.5]]}, "xp": {"A": {"_": 1, "abn": 2}, "B": {"_": 1, "arm": 2}}, "forts": [], "rails": [[[11, 31], [10, 27], [11, 25], [13, 23], [14, 19], [13, 13], [15, 6], [15, 1]], [[17, 24], [13, 23], [6, 19]], [[13, 13], [18, 15], [20, 18], [26, 20], [29, 22]], [[13, 13], [17, 10], [19, 9], [20, 6], [17, 3], [15, 1]], [[15, 1], [19, 1], [24, 1], [25, 1], [29, 4], [33, 3]], [[25, 9], [25, 11], [26, 14], [29, 18], [29, 22]], [[13, 13], [20, 12], [22, 15], [26, 14], [30, 16], [33, 16]], [[23, 28], [21, 26], [17, 24]], [[23, 28], [17, 28], [13, 29], [11, 31]], [[23, 28], [29, 22], [33, 21]], [[23, 28], [23, 22], [26, 20]], [[23, 28], [33, 28]], [[1, 27], [4, 24], [7, 24], [11, 25]], [[4, 24], [8, 22], [11, 18], [12, 15], [13, 13]], [[0, 29], [4, 29], [9, 28], [10, 27]]], "reinf": [{"side": "B", "date": "2031-08-11", "units": [["abn", "173rd Abn", 2]], "at": "Riga", "then": ["Tallinn", "Kaunas"]}, {"side": "B", "date": "2031-08-18", "units": [["arm", "1/3 ID ABCT", 1], ["mech", "PzGren Bde 37", 1]], "row": 29}, {"side": "B", "date": "2031-08-25", "units": [["mech", "12th Armd Inf Bde", 1]], "at": "Tallinn", "then": ["Pärnu", "Riga"]}, {"side": "B", "date": "2031-09-01", "units": [["arm", "Pz Bde 12", 1], ["art", "Art Rgt 131", 1]], "row": 28}, {"side": "B", "date": "2031-09-08", "units": [["abn", "82nd Abn", 2]], "at": "Kaunas", "then": ["Šiauliai", "Klaipėda"]}, {"side": "B", "date": "2031-09-15", "units": [["arm", "1st Armd Bde 18", 1], ["mech", "21st Rifle Bde", 1]], "row": 30}, {"side": "B", "date": "2031-09-22", "units": [["arm", "7th Armd Bde", 1]], "row": 27}, {"side": "B", "date": "2031-09-29", "units": [["mech", "Norrland Bde", 1]], "at": "Riga", "then": ["Liepāja", "Ventspils"]}, {"side": "B", "date": "2031-10-06", "units": [["arm", "1st Cav ABCT", 1], ["hel", "12th CAB", 1]], "row": 29}, {"side": "B", "date": "2031-10-20", "units": [["arm", "11th Armd Cav Div", 1]], "row": 31}, {"side": "B", "date": "2031-10-27", "units": [["mech", "Jaeger Bde", 2]], "at": "Tallinn", "then": ["Pärnu", "Riga"]}, {"side": "B", "date": "2031-11-10", "units": [["arm", "2/3 ID ABCT", 1], ["mech", "3rd Mech Bde", 1]], "row": 29}, {"side": "A", "date": "2031-08-11", "units": [["mech", "150th MRD", 1]], "row": 12}, {"side": "A", "date": "2031-08-18", "units": [["arm", "90th Gds TD", 1]], "row": 24}, {"side": "A", "date": "2031-08-25", "units": [["mech", "42nd MRD", 0]], "row": 17}, {"side": "A", "date": "2031-09-08", "units": [["abn", "98th Gds VDV", 1]], "row": 8}, {"side": "A", "date": "2031-09-22", "units": [["mech", "72nd MRD", 0], ["inf", "1st Mobilised Corps", 0]], "row": 4}, {"side": "A", "date": "2031-10-06", "units": [["arm", "10th Tank Div", 1]], "row": 21}, {"side": "A", "date": "2031-10-20", "units": [["inf", "2nd Mobilised Corps", 0], ["inf", "3rd Mobilised Corps", 0]], "row": 14}, {"side": "A", "date": "2031-11-10", "units": [["mech", "3rd Army Corps", 0]], "row": 26}]}, "blurb": "The transit train from Moscow to Kaliningrad crosses Lithuania sealed, under a treaty nobody liked. One August night at Kybartai a customs officer opened a car he had been told not to open, a guard drew his pistol, and in the scuffle that followed the officer and two guards were killed. Lithuania closed the line. Moscow called it a blockade of Russian citizens and gave the Baltic states twelve hours to reopen it. When the deadline passed, Russian armies crossed every border at once: from Pskov into Estonia and Latvia, from Belarus into Lithuania, and out of Kaliningrad toward the Suwałki Gap. NATO's forward brigades must hold the ports and the Gap until reinforcements arrive by road from Poland and by sea. Victory is graded on cities held and enemy brigades destroyed after 20 weeks.", "situation": "Russian armies are crossing into Estonia, Latvia and Lithuania and breaking out of Kaliningrad; NATO reinforcements are on the roads from Poland and in the ports", "maxTurns": 20, "theme": "temperate", "victory": {"type": "grades", "side": "A", "material": 4, "grades": [{"min": 42, "side": "A", "name": "Russian major victory"}, {"min": 37, "side": "A", "name": "Russian minor victory"}, {"min": 28, "side": null, "name": "Draw: a frozen front"}, {"min": 23, "side": "B", "name": "NATO minor victory"}, {"min": -99, "side": "B", "name": "NATO major victory"}]}, "sides": {"A": {"name": "Russia", "short": "Russian", "color": "#8a4038", "ink": "#f6ece0", "edge": "E", "flag": "russia"}, "B": {"name": "NATO", "short": "NATO", "color": "#2f5a7e", "ink": "#f2efe4", "edge": "W", "flag": "nato"}}, "terrainNames": {"w": "Baltic Sea", "s": "peat bog"}, "rows": ["wwwwwwwwwwwwwwwwwwwwwwwwwwwwww....", "wwwwwwwwwwww..f..f................", "wwwwwwwwwwww..s....f......f.......", "wwwwwwwwwwww....f.f.fww...........", "wwwwwwwwwwww...f.....ww......f....", "wwwwwwwwwwwwww...f.f.ww...........", "wwwwwwwwwwwwww..s..h..w....f......", "wwwwwwwwwwwwww..f.f.f.ww..s.......", "wwwwwwwwwwwwww...s..hf.w.......f..", "wwwwwwwwwwwwww.f.....h............", "wwwwww....wwww..f.f.......s...f...", "wwwwww....wwww.....f.............h", "wwwwww.ff.wwww..f.h.f.f.....f..h..", "wwwww..........s...h...f..f...h...", "wwwww...f............f..........f.", "wwwww........f........h....s......", "wwwww.f.............fh.hf.........", "wwwww....f..f....f...........f....", "wwwwww....h....f.........s........", "wwwwww...h...f.............f......", "wwwwww....f....................f..", "wwwwwww..........f.....s..........", "www......f.........f......f.......", "ww.........f......h..f............", "ww...............h......f.....f...", "ww..............f...h.......s.....", "..........f...f.......f.s........f", "....f...w...h..f..f.........f.....", ".......w...h........f.............", "...f....w................f........", "......w....sf.....................", "............s....................."], "rivers": [[[33, 22], [29, 22], [26, 20], [23, 19], [20, 18], [18, 15], [15, 14], [13, 13]], [[22, 30], [17, 30], [14, 30], [13, 29], [13, 26], [13, 23], [9, 22], [6, 21]], [[23, 23], [19, 24], [17, 24], [15, 23], [13, 23]], [[21, 3], [23, 2], [24, 1], [24, 0]], [[27, 16], [26, 13], [25, 11], [25, 9], [23, 8]], [[17, 6], [19, 6], [21, 6]], [[30, 7], [29, 4], [27, 1], [27, 0]], [[10, 25], [7, 24], [4, 24], [2, 24]], [[20, 12], [17, 10], [14, 9]]], "roads": [[[11, 31], [10, 27], [11, 25], [13, 23], [14, 19], [13, 13], [15, 6], [15, 1]], [[17, 24], [13, 23], [6, 19]], [[17, 24], [17, 20], [20, 18], [22, 15], [25, 11]], [[13, 13], [18, 15], [20, 18], [26, 20], [29, 22]], [[13, 13], [17, 10], [19, 9], [20, 6], [17, 3], [15, 1]], [[15, 1], [19, 1], [24, 1], [25, 1], [29, 4], [33, 3]], [[25, 9], [21, 9], [19, 9]], [[25, 9], [29, 4]], [[25, 9], [28, 9], [33, 8]], [[25, 9], [25, 11], [26, 14], [29, 18], [29, 22]], [[13, 13], [20, 12], [22, 15], [26, 14], [30, 16], [33, 16]], [[23, 28], [21, 26], [17, 24]], [[23, 28], [17, 28], [13, 29], [11, 31]], [[23, 28], [29, 22], [33, 21]], [[23, 28], [23, 22], [26, 20]], [[23, 28], [33, 28]], [[1, 27], [4, 24], [7, 24], [11, 25]], [[4, 24], [8, 22], [11, 18], [12, 15], [13, 13]], [[0, 29], [4, 29], [9, 28], [10, 27]], [[5, 15], [11, 18]], [[7, 11], [13, 13]], [[20, 6], [23, 4], [25, 9]], [[18, 31], [23, 28]], [[17, 28], [18, 31]], [[11, 31], [0, 30]], [[29, 18], [30, 16]]], "cities": [{"name": "Tallinn", "c": 15, "r": 1, "vp": 4, "owner": "B", "supply": true}, {"name": "Narva", "c": 24, "r": 1, "vp": 1, "owner": "B"}, {"name": "Rakvere", "c": 19, "r": 1, "vp": 1, "owner": "B"}, {"name": "Tartu", "c": 20, "r": 6, "vp": 2, "owner": "B"}, {"name": "Pärnu", "c": 15, "r": 6, "vp": 1, "owner": "B", "supply": true}, {"name": "Paide", "c": 17, "r": 3, "vp": 1, "owner": "B"}, {"name": "Võru", "c": 21, "r": 9, "vp": 1, "owner": "B"}, {"name": "Valga", "c": 19, "r": 9, "vp": 1, "owner": "B"}, {"name": "Valmiera", "c": 17, "r": 10, "vp": 1, "owner": "B"}, {"name": "Riga", "c": 13, "r": 13, "vp": 4, "owner": "B", "supply": true}, {"name": "Ventspils", "c": 7, "r": 11, "vp": 1, "owner": "B", "supply": true}, {"name": "Liepāja", "c": 5, "r": 15, "vp": 1, "owner": "B", "supply": true}, {"name": "Jelgava", "c": 12, "r": 15, "vp": 1, "owner": "B"}, {"name": "Daugavpils", "c": 20, "r": 18, "vp": 2, "owner": "B"}, {"name": "Rēzekne", "c": 22, "r": 15, "vp": 1, "owner": "B"}, {"name": "Jēkabpils", "c": 18, "r": 15, "vp": 1, "owner": "B"}, {"name": "Gulbene", "c": 20, "r": 12, "vp": 1, "owner": "B"}, {"name": "Šiauliai", "c": 11, "r": 18, "vp": 2, "owner": "B"}, {"name": "Panevėžys", "c": 14, "r": 19, "vp": 1, "owner": "B"}, {"name": "Klaipėda", "c": 6, "r": 19, "vp": 2, "owner": "B", "supply": true}, {"name": "Kaunas", "c": 13, "r": 23, "vp": 3, "owner": "B"}, {"name": "Vilnius", "c": 17, "r": 24, "vp": 4, "owner": "B"}, {"name": "Utena", "c": 17, "r": 20, "vp": 1, "owner": "B"}, {"name": "Alytus", "c": 13, "r": 26, "vp": 1, "owner": "B"}, {"name": "Marijampolė", "c": 11, "r": 25, "vp": 1, "owner": "B"}, {"name": "Suwałki", "c": 10, "r": 27, "vp": 2, "owner": "B"}, {"name": "Ełk", "c": 9, "r": 28, "vp": 1, "owner": "B"}, {"name": "Białystok", "c": 11, "r": 31, "vp": 2, "owner": "B", "supply": true}, {"name": "Olsztyn", "c": 4, "r": 29, "vp": 1, "owner": "B", "supply": true}, {"name": "Elbląg", "c": 1, "r": 27, "vp": 1, "owner": "B", "supply": true}, {"name": "Kaliningrad", "c": 4, "r": 24, "vp": 3, "owner": "A", "supply": true}, {"name": "Chernyakhovsk", "c": 7, "r": 24, "vp": 1, "owner": "A"}, {"name": "Sovetsk", "c": 8, "r": 22, "vp": 1, "owner": "A"}, {"name": "Kingisepp", "c": 25, "r": 1, "vp": 1, "owner": "A"}, {"name": "Gdov", "c": 23, "r": 4, "vp": 1, "owner": "A"}, {"name": "Pskov", "c": 25, "r": 9, "vp": 2, "owner": "A", "supply": true}, {"name": "Ostrov", "c": 25, "r": 11, "vp": 1, "owner": "A"}, {"name": "Opochka", "c": 26, "r": 14, "vp": 1, "owner": "A"}, {"name": "Velikiye Luki", "c": 30, "r": 16, "vp": 2, "owner": "A", "supply": true}, {"name": "Luga", "c": 29, "r": 4, "vp": 1, "owner": "A"}, {"name": "Porkhov", "c": 28, "r": 9, "vp": 1, "owner": "A"}, {"name": "Nevel", "c": 29, "r": 18, "vp": 1, "owner": "A"}, {"name": "Polotsk", "c": 26, "r": 20, "vp": 1, "owner": "A"}, {"name": "Vitebsk", "c": 30, "r": 22, "vp": 2, "owner": "A", "supply": true}, {"name": "Hlybokaye", "c": 23, "r": 22, "vp": 1, "owner": "A"}, {"name": "Maladzyechna", "c": 21, "r": 26, "vp": 1, "owner": "A"}, {"name": "Lida", "c": 17, "r": 28, "vp": 1, "owner": "A"}, {"name": "Grodno", "c": 13, "r": 29, "vp": 2, "owner": "A"}, {"name": "Minsk", "c": 23, "r": 28, "vp": 3, "owner": "A", "supply": true}, {"name": "Baranavichy", "c": 18, "r": 31, "vp": 1, "owner": "A"}], "units": [["A", "mech", 26, 2, "69th MRD"], ["A", "mech", 27, 4, "138th Gds MRB"], ["A", "mech", 28, 6, "25th Gds MRB"], ["A", "arm", 26, 5, "10th Tank Rgt"], ["A", "abn", 26, 8, "76th Gds VDV"], ["A", "abn", 27, 9, "234th VDV Rgt"], ["A", "art", 29, 5, "9th Gds Art Bde"], ["A", "hq", 29, 6, "6th Army"], ["A", "inf", 24, 4, "Gdov Garrison"], ["A", "mech", 26, 12, "3rd MRD"], ["A", "mech", 27, 14, "144th Gds MRD"], ["A", "arm", 28, 13, "6th Tank Bde"], ["A", "art", 29, 15, "288th Art Bde"], ["A", "hq", 30, 15, "20th Army"], ["A", "hel", 28, 11, "15th Avn Bde"], ["A", "cav", 25, 13, "45th Recon Bde"], ["A", "arm", 20, 27, "4th Gds TD"], ["A", "arm", 21, 25, "47th Gds TD"], ["A", "mech", 19, 28, "2nd Gds MRD"], ["A", "hq", 23, 27, "1st GTA"], ["A", "mech", 14, 29, "6th Mech Bde"], ["A", "mech", 16, 29, "11th Mech Bde"], ["A", "mech", 22, 28, "120th Mech Bde"], ["A", "mech", 22, 23, "19th Mech Bde"], ["A", "aas", 27, 21, "103rd AA Bde"], ["A", "aas", 19, 31, "38th AA Bde"], ["A", "art", 20, 29, "112th Msl Bde"], ["A", "hel", 24, 26, "332nd Avn"], ["A", "eng", 21, 28, "1st GTA Engr"], ["A", "mech", 25, 19, "27th Gds MRB"], ["A", "hq", 18, 30, "Western OC"], ["A", "mech", 7, 23, "18th Gds MRD"], ["A", "mech", 7, 24, "79th MR Bde"], ["A", "mech", 5, 24, "7th MR Rgt"], ["A", "arm", 6, 23, "11th Tank Rgt"], ["A", "inf", 4, 23, "336th Naval Inf"], ["A", "art", 5, 25, "244th Art Bde"], ["A", "hq", 4, 24, "11th Corps"], ["B", "inf", 18, 2, "1st Inf Bde", "dug"], ["B", "inf", 20, 8, "2nd Inf Bde", "dug"], ["B", "mech", 17, 2, "eFP UK BG"], ["B", "inf", 23, 1, "Narva Defence League", "dug"], ["B", "inf", 20, 5, "Tartu Defence League", "dug"], ["B", "hq", 16, 2, "Estonian Div"], ["B", "mech", 14, 11, "Mech Inf Bde"], ["B", "mech", 15, 12, "eFP CA BG"], ["B", "inf", 22, 15, "Latgale Guard", "dug"], ["B", "inf", 23, 13, "2nd Inf Bde LV", "dug"], ["B", "inf", 20, 17, "Daugavpils Guard", "dug"], ["B", "hq", 16, 12, "MND North"], ["B", "mech", 14, 23, "Iron Wolf Bde"], ["B", "inf", 11, 19, "Žemaitija Bde"], ["B", "inf", 17, 22, "Aukštaitija Bde", "dug"], ["B", "inf", 17, 24, "Griffin Bde", "dug"], ["B", "arm", 16, 24, "45th Pz Bde"], ["B", "inf", 13, 26, "Dainava Def", "dug"], ["B", "hq", 13, 22, "Lithuanian Div"], ["B", "mech", 8, 26, "15th Mech Bde", "dug"], ["B", "arm", 3, 26, "9th Armd Cav Bde"], ["B", "mech", 6, 26, "20th Mech Bde"], ["B", "inf", 11, 31, "1st Podlasie TDF", "dug"], ["B", "arm", 10, 29, "1st Armd Bde"], ["B", "mech", 12, 30, "19th Lublin Bde", "dug"], ["B", "art", 7, 29, "16th Art Rgt"], ["B", "hq", 2, 28, "16th Mech Div"], ["B", "arm", 9, 30, "2/1 AD ABCT"], ["B", "cav", 10, 26, "2nd Cav Regt"], ["B", "hel", 5, 28, "1st CAB"], ["B", "art", 6, 29, "41st FA Bde"], ["B", "eng", 8, 30, "US Engr Bde"]], "names": {"69th MRD": "69th Motor Rifle Division", "138th Gds MRB": "138th Guards Motor Rifle Brigade", "25th Gds MRB": "25th Guards Motor Rifle Brigade", "76th Gds VDV": "76th Guards Air Assault Division", "234th VDV Rgt": "234th Guards Air Assault Regiment", "9th Gds Art Bde": "9th Guards Artillery Brigade", "6th Army": "6th Combined Arms Army HQ", "3rd MRD": "3rd Motor Rifle Division", "144th Gds MRD": "144th Guards Motor Rifle Division", "20th Army": "20th Combined Arms Army HQ", "4th Gds TD": "4th Guards Tank Division (Kantemirovskaya)", "47th Gds TD": "47th Guards Tank Division", "2nd Gds MRD": "2nd Guards Motor Rifle Division (Tamanskaya)", "1st GTA": "1st Guards Tank Army HQ", "6th Mech Bde": "6th Mechanised Brigade (Belarus)", "11th Mech Bde": "11th Mechanised Brigade (Belarus)", "120th Mech Bde": "120th Mechanised Brigade (Belarus)", "19th Mech Bde": "19th Mechanised Brigade (Belarus)", "103rd AA Bde": "103rd Air Assault Brigade (Belarus)", "38th AA Bde": "38th Air Assault Brigade (Belarus)", "Western OC": "Western Operational Command (Belarus)", "18th Gds MRD": "18th Guards Motor Rifle Division", "11th Corps": "11th Army Corps HQ", "336th Naval Inf": "336th Naval Infantry Brigade", "1st Inf Bde": "1st Infantry Brigade (Estonia)", "2nd Inf Bde": "2nd Infantry Brigade (Estonia)", "eFP UK BG": "Forward Land Forces battlegroup (UK-led)", "Estonian Div": "Estonian Division HQ", "Mech Inf Bde": "Mechanised Infantry Brigade (Latvia)", "eFP CA BG": "Multinational Brigade Latvia (Canada-led)", "Latgale Guard": "Latgale National Guard", "2nd Inf Bde LV": "2nd Infantry Brigade (Latvia)", "MND North": "Multinational Division North HQ", "Iron Wolf Bde": "Mechanised Infantry Brigade Iron Wolf", "Žemaitija Bde": "Motorised Infantry Brigade Žemaitija", "Aukštaitija Bde": "Infantry Brigade Aukštaitija", "Griffin Bde": "Motorised Infantry Brigade Griffin", "45th Pz Bde": "Panzerbrigade 45 (Lithuania)", "Lithuanian Div": "Lithuanian Division HQ", "15th Mech Bde": "15th Giżycko Mechanised Brigade", "9th Armd Cav Bde": "9th Armoured Cavalry Brigade", "20th Mech Bde": "20th Bartoszyce Mechanised Brigade", "1st Podlasie TDF": "1st Podlasie Territorial Defence Brigade", "1st Armd Bde": "1st Warsaw Armoured Brigade", "19th Lublin Bde": "19th Lublin Mechanised Brigade", "16th Mech Div": "16th Pomeranian Mechanised Division HQ", "2/1 AD ABCT": "2nd Armored Brigade Combat Team, 1st Armored Division", "2nd Cav Regt": "2nd Cavalry Regiment (Stryker)", "1st CAB": "1st Combat Aviation Brigade", "41st FA Bde": "41st Field Artillery Brigade", "173rd Abn": "173rd Airborne Brigade", "1/3 ID ABCT": "1st ABCT, 3rd Infantry Division", "PzGren Bde 37": "Panzergrenadierbrigade 37", "12th Armd Inf Bde": "12th Armoured Infantry Brigade", "Pz Bde 12": "Panzerbrigade 12", "Art Rgt 131": "Artillerieregiment 131", "82nd Abn": "82nd Airborne Division", "1st Armd Bde 18": "18th Mechanised Division, 1st Armoured Brigade", "21st Rifle Bde": "21st Podhale Rifles Brigade", "7th Armd Bde": "7e brigade blindée", "Norrland Bde": "Norrland Brigade", "1st Cav ABCT": "1st Cavalry Division ABCT", "12th CAB": "12th Combat Aviation Brigade", "11th Armd Cav Div": "11th Lubusz Armoured Cavalry Division", "Jaeger Bde": "Jaeger Brigade (Finland)", "2/3 ID ABCT": "2nd ABCT, 3rd Infantry Division", "3rd Mech Bde": "3rd Mechanised Brigade (Lithuania)", "150th MRD": "150th Motor Rifle Division", "90th Gds TD": "90th Guards Tank Division", "42nd MRD": "42nd Motor Rifle Division", "98th Gds VDV": "98th Guards Airborne Division", "72nd MRD": "72nd Motor Rifle Division", "10th Tank Div": "10th Tank Division", "3rd Army Corps": "3rd Army Corps (volunteer)"}},
 };
-const CAMP_ORDER = ['bw-12-n-n-1', 'bw-27-n-n-1', 'moscow', 'typhoon']; // Border War entries: a fresh map is made when chosen
+const CAMP_ORDER = ['bw-12-n-n-1', 'bw-27-n-n-1', 'moscow', 'typhoon', 'baltic']; // Border War entries: a fresh map is made when chosen
 
 
 // ===================== HEXFRONT: Border War random maps =====================
@@ -1239,6 +1425,7 @@ const BorderGen = (() => {
     function spot(sd, c, r) {
       for (let rad = 0; rad < 8; rad++) for (let t = 0; t < 30; t++) {
         let cc = c + R.int(-rad, rad), rr = r + R.int(-rad, rad);
+        if (dist([cc, rr], [c, r]) > rad) continue;
         if (sd === 'A' && cc > riverAt(rr) - 1) cc = riverAt(rr) - 1 - R.int(0, 1);
         if (sd === 'B' && cc < riverAt(rr) + 1) cc = riverAt(rr) + 1 + R.int(0, 1);
         if (okUnit(cc, rr)) { occ.add(K(cc, rr)); return [cc, rr]; }
@@ -1247,24 +1434,43 @@ const BorderGen = (() => {
     }
     const riverAt = r => river[Math.max(0, Math.min(H - 1, r))][0];
     const ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th', '12th', '14th', '15th', '16th', '17th', '18th', '19th', '20th'];
+    // Peacetime garrisons: the war comes as a surprise, so both armies start in barracks in and around their
+    // cities rather than on a front line. The capital holds the strongest garrison; the rest are spread by city size.
     const units = [];
+    const QUOTA = { 6: 7, 3: 4, 2: 3, 1: 1 };
     for (const sd of ['A', 'B']) {
-      const fwd = d => (sd === 'A' ? d : W - 1 - d), n = {};
-      const add = (type, c, r, pat, st) => {
-        n[pat] = (n[pat] || 0) + 1;
-        const at = spot(sd, c, r); if (!at) return;
-        units.push([sd, type, at[0], at[1], pat.replace('{n}', ORD[n[pat] - 1])].concat(st ? [st] : []));
-      };
+      const n = {}, pool = [];
+      const add = (type, lane, pat, st) => { n[pat] = (n[pat] || 0) + 1; pool.push({ type, lane, name: pat.replace('{n}', ORD[n[pat] - 1]), st }); };
       lanes.forEach((lr, li) => {
-        // four divisions on the line in each lane, two of them dug in somewhere
-        for (let k = 0; k < 4; k++) add('inf', sd === 'A' ? riverAt(lr) - 2 : riverAt(lr) + 2, lr - 3 + k * 2, '{n} Div', R.chance(.2) ? 'dug' : '');
-        add('arm', fwd(9), lr - 1, '{n} Armd'); if (li !== 1) add('arm', fwd(8), lr + 1, '{n} Armd'); else add('mech', fwd(8), lr + 1, '{n} Mot');
-        add('art', fwd(11), lr, '{n} Art'); add('hq', fwd(7), lr, ['North Army', 'Center Army', 'South Army'][li]);
+        for (let k = 0; k < 4; k++) add('inf', li, '{n} Div');
+        add('arm', li, '{n} Armd'); if (li !== 1) add('arm', li, '{n} Armd'); else add('mech', li, '{n} Mot');
+        add('art', li, '{n} Art'); add('hq', li, ['North Army', 'Center Army', 'South Army'][li]);
       });
-      add('mech', fwd(10), lanes[1] - 2, '{n} Mot'); add('eng', fwd(11), lanes[0] + 2, '{n} Engr'); add('eng', fwd(11), lanes[2] - 2, '{n} Engr');
-      add('rcn', fwd(10), lanes[1] + 2, '{n} Recon');
-      const cap = caps[sd]; occ.delete(K(cap.c, cap.r)); add('inf', cap.c, cap.r, 'Guards Div', 'dug');
-      for (const ct of cities.filter(c2 => c2.owner === sd && c2.vp === 3)) { occ.delete(K(ct.c, ct.r)); add('inf', ct.c, ct.r, '{n} Res Div'); }
+      add('mech', 1, '{n} Mot'); add('eng', 0, '{n} Engr'); add('eng', 2, '{n} Engr'); add('rcn', 1, '{n} Recon');
+      const own = cities.filter(ct => ct.owner === sd), quota = new Map(own.map(ct => [ct, QUOTA[ct.vp] || 1]));
+      const laneOf = ct => lanes.map((lr, i) => [Math.abs(ct.r - lr), i]).sort((a, b) => a[0] - b[0])[0][1];
+      const garrison = [];
+      const station = (u, ct) => { garrison.push([u, ct]); quota.set(ct, quota.get(ct) - 1); };
+      // the capital guard and a reserve division in each major city, in barracks at the city itself
+      station({ type: 'inf', name: 'Guards Div', st: 'dug' }, caps[sd]);
+      for (const ct of own.filter(c2 => c2.vp === 3)) { n['{n} Res Div'] = (n['{n} Res Div'] || 0) + 1; station({ type: 'inf', name: `${ORD[n['{n} Res Div'] - 1]} Res Div` }, ct); }
+      // then the rest: headquarters first, armour to the big cities, everything else where there is room, near its own lane
+      const order = { hq: 0, arm: 1, mech: 1, art: 2, inf: 3, eng: 4, rcn: 4 };
+      pool.sort((a, b) => order[a.type] - order[b.type] || R.f() - .5);
+      for (const u of pool) {
+        let best = null, bs = -Infinity;
+        for (const ct of own) {
+          const q = quota.get(ct), big = ct.vp >= 3 ? 1 : 0;
+          const sc0 = (q > 0 ? 20 + q * 2 : q * 6) - 3 * Math.abs(laneOf(ct) - u.lane) * (ct.cap ? .3 : 1)
+            + (u.type === 'arm' || u.type === 'mech' ? 8 * big : 0) + (u.type === 'hq' && !ct.cap ? 4 * big : 0) + R.f();
+          if (sc0 > bs) { bs = sc0; best = ct; }
+        }
+        station(u, best);
+      }
+      for (const [u, ct] of garrison) {
+        const at = spot(sd, ct.c, ct.r); if (!at) continue;
+        units.push([sd, u.type, at[0], at[1], u.name].concat(u.st ? [u.st] : []));
+      }
     }
 
     // 8. theatre, season and reinforcements
@@ -1285,7 +1491,7 @@ const BorderGen = (() => {
         reinf.push({ side: sd, date: dateOf(t), at, then: [caps[sd].name], units: us });
       }
     }
-    const T = 23, shift = o.turns === 12 ? 0 : -12, // measured over many random maps (Hard vs Hard): the first mover gains about 12 in the long war (forward depots feed the advance)
+    const T = 23, shift = o.turns === 12 ? 0 : -8, // measured over many random maps (Hard vs Hard), peacetime start: the first mover gains about 8 in the long war
       [maj, min] = o.turns === 12 ? [6, 3] : [8, 4];
     const grades = [{ min: T - shift + maj, side: 'A', name: 'Azure major victory' }, { min: T - shift + min, side: 'A', name: 'Azure minor victory' },
       { min: T - shift - min + 1, side: null, name: 'Draw: the border holds' }, { min: T - shift - maj + 1, side: 'B', name: 'Crimson minor victory' }, { min: -99, side: 'B', name: 'Crimson major victory' }];
@@ -1293,7 +1499,8 @@ const BorderGen = (() => {
     return {
       id, name: o.turns === 12 ? 'Border War: Summer Offensive' : 'Border War: The Long War', setting: `Random map · ${themeName} · ${densName}`, campaign: true,
       random: { turns: o.turns, theme: o.theme, dens: o.dens, seed: o.seed },
-      blurb: `The Azure League and the Crimson Pact go to war across the border river, on a map drawn fresh for this game: three avenues of advance, broken ridges, forests and marshes between them, and chokepoints on both sides. Equal armies and equal cities, placed differently. Taking the enemy capital wins at once; otherwise victory is graded on cities held and enemy steps destroyed after ${o.turns} weeks.`,
+      blurb: `For twenty years the border river was quiet. Then, on the night of the Lantern Fair, Princess Ilse of the Crimson Pact, promised to the Pact's old Marshal, crossed the water in an Azure ferryman's boat and asked the League for sanctuary. The Pact gave the League two days to send her back. The League's answer was a wedding, held in the capital cathedral with every bell ringing. At dawn the next morning the orders went out to armies still sitting in their peacetime barracks. A new map is drawn for every game, with three avenues of advance, a winding border river and chokepoints on both sides; the two sides have equal armies and equal cities. Taking the enemy capital wins at once; otherwise victory is graded on cities held and enemy steps destroyed after ${o.turns} weeks.`,
+      situation: 'War has come without warning: both armies are still in their peacetime garrisons, clustered around their cities, and the border is open',
       maxTurns: o.turns, theme: o.theme === 'd' ? 'desert' : o.theme === 'w' ? 'winter' : 'temperate',
       victory: { type: 'grades', side: 'A', symmetric: true, material: 4, grades },
       sides: {
@@ -1386,6 +1593,7 @@ const Engine = (() => {
     hq: { name: 'Headquarters', a: 0, d: 2, m: 6, sym: 'hq', steps: 1, note: 'Cannot attack. Units within 3 hexes attack 15% harder, rally, rest faster and can take replacements.' },
     eng: { name: 'Engineers', a: 2, d: 3, m: 4, sym: 'eng', note: 'Builds bridges, fortifications, minefields and corduroy roads; demolishes bridges; attacks with engineers ignore entrenchment.' },
     unk: { name: 'Unknown unit', a: 3, d: 4, m: 3, sym: 'unk', note: 'Spotted from the air, but cover hides what it is.' },
+    aas: { name: 'Air Assault', a: 3, d: 3, m: 4, sym: 'abn', airdrop: 6, note: 'Helicopter-borne infantry: once per game, lifts into any empty hex up to 6 away that is not next to the enemy.' },
     hel: { name: 'Attack Helicopter', a: 5, d: 1, m: 10, sym: 'hel', range: 2, ignoresZoc: true, note: 'Flies over zones of control and strikes from 2 hexes away, like artillery. Fragile if caught.' },
   };
   // Combat results table. Columns by odds; die 1-6 (low is good for the attacker).
@@ -1497,6 +1705,20 @@ const Engine = (() => {
       units: { '4th MRD': 'DDR', '7th PzD': 'DDR', 'PzGrenBde 5': 'BRD', 'PzBde 14': 'BRD', HSchKdo: 'BRD' }, main: { A: ['SU', 'Soviet'], B: ['US', 'American'] } },
     stalingrad: { nations: { RO: { name: 'Romanian', color: '#7a7c66' } }, units: { '1st Rom': 'RO', '2nd Rom': 'RO' }, main: { A: ['DE', 'German'], B: ['SU', 'Soviet'] } },
     kursk: { nations: {}, units: {}, main: { A: ['DE', 'German'], B: ['SU', 'Soviet'] } },
+    baltic: { nations: { BY: { name: 'Belarusian', color: '#7d4a3e' }, PL: { name: 'Polish', color: '#5b6a7d' }, US: { name: 'American', color: '#4c6a5a' }, BD: { name: 'German', color: '#5c6670' },
+        EE: { name: 'Estonian', color: '#3e6378' }, LV: { name: 'Latvian', color: '#6d4752' }, GB: { name: 'British', color: '#6f6a45' }, CA: { name: 'Canadian', color: '#7a4b45' },
+        FR: { name: 'French', color: '#4d5a78' }, SE: { name: 'Swedish', color: '#3f6688' }, FI: { name: 'Finnish', color: '#56718a' } },
+      units: { '6th Mech Bde': 'BY', '11th Mech Bde': 'BY', '120th Mech Bde': 'BY', '19th Mech Bde': 'BY', '103rd AA Bde': 'BY', '38th AA Bde': 'BY', 'Western OC': 'BY',
+        '1st Inf Bde': 'EE', '2nd Inf Bde': 'EE', 'Narva Defence League': 'EE', 'Tartu Defence League': 'EE', 'Estonian Div': 'EE', 'eFP UK BG': 'GB', '12th Armd Inf Bde': 'GB',
+        'Mech Inf Bde': 'LV', 'Latgale Guard': 'LV', '2nd Inf Bde LV': 'LV', 'Daugavpils Guard': 'LV', 'eFP CA BG': 'CA',
+        '45th Pz Bde': 'BD', 'PzGren Bde 37': 'BD', 'Pz Bde 12': 'BD', 'Art Rgt 131': 'BD',
+        '15th Mech Bde': 'PL', '9th Armd Cav Bde': 'PL', '20th Mech Bde': 'PL', '1st Podlasie TDF': 'PL', '1st Armd Bde': 'PL', '19th Lublin Bde': 'PL', '16th Art Rgt': 'PL', '16th Mech Div': 'PL',
+        '1st Armd Bde 18': 'PL', '21st Rifle Bde': 'PL', '11th Armd Cav Div': 'PL',
+        '2/1 AD ABCT': 'US', '2nd Cav Regt': 'US', '1st CAB': 'US', '41st FA Bde': 'US', 'US Engr Bde': 'US', '173rd Abn': 'US', '1/3 ID ABCT': 'US', '82nd Abn': 'US', '1st Cav ABCT': 'US', '12th CAB': 'US', '2/3 ID ABCT': 'US',
+        '7th Armd Bde': 'FR', 'Norrland Bde': 'SE', 'Jaeger Bde': 'FI' }, main: { A: ['RU', 'Russian'], B: ['LT', 'Lithuanian'] } },
+    suwalki: { nations: { BY: { name: 'Belarusian', color: '#7d4a3e' }, PL: { name: 'Polish', color: '#5b6a7d' }, US: { name: 'American', color: '#4c6a5a' }, BD: { name: 'German', color: '#5c6670' } },
+      units: { '6th Mech Bde': 'BY', '11th Mech Bde': 'BY', '120th Mech Bde': 'BY', '103rd AA Bde': 'BY', '15th Mech Bde': 'PL', '9th Armd Cav Bde': 'PL', '20th Mech Bde': 'PL', '1st Podlasie TDF': 'PL', '1st Armd Bde': 'PL', '19th Mech Bde': 'PL', '16th Art Rgt': 'PL',
+        '2/1 AD ABCT': 'US', '2nd Cav Regt': 'US', '1st CAB': 'US', '41st FA Bde': 'US', '45th Pz Bde': 'BD', 'PzGren Bde 41': 'BD' }, main: { A: ['RU', 'Russian'], B: ['LT', 'Lithuanian'] } },
     bulge: { nations: { GB: { name: 'British', color: '#77703f' } }, units: { '29th Armd Bde': 'GB' }, main: { A: ['DE', 'German'], B: ['US', 'American'] } },
     torch: { nations: { GB: { name: 'British', color: '#8a7b45' }, FR: { name: 'French', color: '#5f6b52' }, IT: { name: 'Italian', color: '#9d9a7f' } },
       units: { '78th Inf': 'GB', '6th Armd': 'GB', '1st Para': 'GB', 'Blade Force': 'GB', Constantine: 'FR', Superga: 'IT', Centauro: 'IT', Spezia: 'IT' }, main: { A: ['US', 'American'], B: ['DE', 'German'] } },
@@ -1974,12 +2196,22 @@ const Engine = (() => {
     return cost;
   }
 
+  // ---------- facing ----------
+  // Each side has a home edge (W, E, N or S). 'Forward' is toward the enemy; 'lateral' runs along the front.
+  function onEdge(m, edge, c, r) { return edge === 'W' ? c === 0 : edge === 'E' ? c === m.W - 1 : edge === 'N' ? r === 0 : r === m.H - 1; }
+  function edgeHexes(m, edge) { const o = []; if ('WE'.includes(edge)) { const c = edge === 'W' ? 0 : m.W - 1; for (let r = 0; r < m.H; r++) o.push([c, r]); } else { const r = edge === 'N' ? 0 : m.H - 1; for (let c = 0; c < m.W; c++) o.push([c, r]); } return o; }
+  // a spot on a side's home edge; 'along' is the row (W/E) or column (N/S), default the middle
+  function edgeSpot(m, edge, along) { return 'WE'.includes(edge) ? [edge === 'W' ? 0 : m.W - 1, along ?? Math.floor(m.H / 2)] : [along ?? Math.floor(m.W / 2), edge === 'N' ? 0 : m.H - 1]; }
+  function fwd(sc, side, c, r) { const e = sc.sides[side].edge; return e === 'W' ? c : e === 'E' ? -c : e === 'N' ? r : -r; }
+  const vertical = sc => 'NS'.includes(sc.sides.A.edge);
+  function lat(sc, c, r) { return vertical(sc) ? c : r; }
+
   // ---------- supply ----------
   // Is a rail hub linked by unbroken rail (no enemy unit or enemy ZOC without a friend) to the side's map edge or capital?
   function railConnected(s, side, key, occ, ez) {
     const m = getMap(s.scen), sc = SCEN[s.scen];
     occ = occ || occMap(s); ez = ez || zocOf(s, other(side));
-    const edgeCol = sc.sides[side].edge === 'W' ? 0 : m.W - 1;
+    const edge = sc.sides[side].edge;
     const cap = sc.cities.find(ct => ct.cap && ct.owner === side);
     // an enemy unit on the line cuts it; enemy ZOC cuts it only where no friendly unit stands on or next to the hex
     const friendNear = k => { const [c, r] = P(k); return nbrs(m, c, r).some(([a, b]) => { const o = occ.get(K(a, b)); return o && o.side === side; }); };
@@ -1988,7 +2220,7 @@ const Engine = (() => {
     const seen = new Set([key]), q = [key];
     for (let i = 0; i < q.length; i++) {
       const k = q[i], [c, r] = P(k);
-      if (c === edgeCol || (cap && k === K(cap.c, cap.r) && s.owner[k] === side)) return true;
+      if (onEdge(m, edge, c, r) || (cap && k === K(cap.c, cap.r) && s.owner[k] === side)) return true;
       for (const [nc, nr] of nbrs(m, c, r)) { const nk = K(nc, nr); if (!seen.has(nk) && m.railEdges.has(k + '|' + nk) && ok(nk)) { seen.add(nk); q.push(nk); } }
     }
     return false;
@@ -2010,8 +2242,7 @@ const Engine = (() => {
       return true;
     };
     const d = new Map(), q = [];
-    const edgeCol = sc.sides[side].edge === 'W' ? 0 : m.W - 1;
-    for (let r = 0; r < m.H; r++) { const k = K(edgeCol, r); if (ok(k)) { d.set(k, 0); q.push(k); } }
+    for (const [c, r] of edgeHexes(m, sc.sides[side].edge)) { const k = K(c, r); if (ok(k)) { d.set(k, 0); q.push(k); } }
     for (const ct of sc.cities) { const k = K(ct.c, ct.r); if (ct.supply && s.owner[k] === side && ok(k) && !d.has(k)) { d.set(k, 0); q.push(k); } }
     if (s.camp) for (const ct of sc.cities) {
       const k = K(ct.c, ct.r);
@@ -2210,12 +2441,12 @@ const Engine = (() => {
   function alive(s, u) { return s.units.includes(u); }
   function retreat(s, u) {
     const m = getMap(s.scen), occ = occMap(s), ez = zocOf(s, other(u.side));
-    const home = SCEN[s.scen].sides[u.side].edge;
+    const sc0 = SCEN[s.scen];
     let best = null, bestScore = -Infinity;
     for (const [c, r] of nbrs(m, u.c, u.r)) {
       const k = K(c, r);
       if (occ.get(k) || hexInfo(m, k).impass || ez.has(k)) continue;
-      const score = (home === 'W' ? -c : c) * 10 + (hexInfo(m, k).def);
+      const score = -fwd(sc0, u.side, c, r) * 10 + (hexInfo(m, k).def);
       if (score > bestScore) { bestScore = score; best = [c, r]; }
     }
     if (!best) return false;
@@ -2284,15 +2515,15 @@ const Engine = (() => {
       }
       let spot;
       if (ct) spot = [ct.c, ct.r];
-      else { const col = sc.sides[side].edge === 'W' ? 0 : m.W - 1; spot = [col, r.row ?? Math.floor(m.H / 2)]; }
+      else spot = edgeSpot(m, sc.sides[side].edge, r.row);
       const hexes = placeNear(s, side, spot[0], spot[1], r.units.length);
       r.units.forEach((x, i) => { if (hexes[i]) spawn(s, side, x[0], x[1], hexes[i], x[2], x[3]); });
       r.done = true;
       log(s, 'turn', `${sc.sides[side].name} reinforcements arrive${ct ? ` at ${ct.name}` : ''}: ${r.units.length} unit${r.units.length > 1 ? 's' : ''}`);
     }
     for (const h of s.camp.hqBack.filter(x => x.side === side && x.turn <= s.turn)) {
-      const home = sc.sides[side].edge, own = sc.cities.filter(ct => s.owner[K(ct.c, ct.r)] === side).sort((a, b) => (home === 'W' ? a.c - b.c : b.c - a.c));
-      const at = own[0] ? placeNear(s, side, own[0].c, own[0].r, 1)[0] : placeNear(s, side, home === 'W' ? 0 : m.W - 1, Math.floor(m.H / 2), 1)[0];
+      const own = sc.cities.filter(ct => s.owner[K(ct.c, ct.r)] === side).sort((a, b) => fwd(sc, side, a.c, a.r) - fwd(sc, side, b.c, b.r));
+      const at = own[0] ? placeNear(s, side, own[0].c, own[0].r, 1)[0] : placeNear(s, side, ...edgeSpot(m, sc.sides[side].edge), 1)[0];
       if (at) { const u = spawn(s, side, h.type, h.name, at); log(s, 'turn', `${unitLabel(s, u)} re-formed`); }
       s.camp.hqBack = s.camp.hqBack.filter(x => x !== h);
     }
@@ -2660,7 +2891,7 @@ const Engine = (() => {
         const vacated = !alive(s, tgt) || tgt.c !== from[0] || tgt.r !== from[1];
         {
           const lostOf = u => stepsBefore.get(u.id) - (alive(s, u) ? u.steps : 0);
-          event(s, { k: 'atk', side: s.active, at: from, res, attLost: us.reduce((t, u) => t + lostOf(u), 0), defLost: lostOf(tgt), vacated, city: cityName || null });
+          event(s, { k: 'atk', side: s.active, at: from, res, attLost: us.reduce((t, u) => t + lostOf(u), 0), defLost: lostOf(tgt), vacated, city: cityName || null, def: tgt.name || TYPES[tgt.type].name, destroyed: !alive(s, tgt), retreated: alive(s, tgt) && vacated, advanced: false });
         }
         s.lastCombat = { target: from, die, res, col: o.fin, base: o.col, mult: o.mult, parts: o.parts, defBase: o.defBase, att: o.att, def: o.def, vacated, side: s.active, city: cityName, units: report(), turn: s.turn, held: inCap && (res === 'DR' || res === 'D1') };
         if (vacated) {
@@ -2680,6 +2911,7 @@ const Engine = (() => {
         if (u.last && u.last.turn === s.turn && !u.last.retreat) u.last = { ...u.last, path: [...u.last.path, s.pending.hex.slice()] };
         else u.last = { turn: s.turn, path: [[u.c, u.r], s.pending.hex.slice()] };
         u.c = s.pending.hex[0]; u.r = s.pending.hex[1]; u.dig = null;
+        { const ev = (s.ev || []).slice().reverse().find(e => e.k === 'atk' && e.t === s.turn && e.at[0] === u.c && e.at[1] === u.r); if (ev) ev.advanced = true; }
         s.pending = null;
         log(s, 'move', `${unitLabel(s, u)} advances`);
         enter(s, u); checkWin(s);
@@ -2722,7 +2954,7 @@ const Engine = (() => {
     return out;
   }
 
-  return { K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, TYPES, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, legalMoves, visibleHexes, canSee, fogView };
+  return { onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, TYPES, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, legalMoves, visibleHexes, canSee, fogView };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -2891,8 +3123,11 @@ const AI = (() => {
     const enemyAt = new Map(s.units.filter(u => u.side === enemy).map(u => [K(u.c, u.r), u]));
     // test only: RAID=<side> makes that side hunt for cities behind the enemy line
     if (ENV.RAID === side) objW = Math.max(objW, 1.25) * 2.5;
-    const adv = camp && role === 'attacker' ? KN.advW : 0, toward = sc.sides[side].edge === 'W' ? 1 : -1;
-    return { m, sc, side, enemy, role, ownPot, adv, toward, camp, enemyAt, enemyEnter, threatList, myCap, matRatio, objW, defW, threat, threatN, pot, guard, cityThreat, supply, supplyPen, enemyPos, cityDist };
+    const adv = camp && role === 'attacker' ? KN.advW : 0, home = sc.sides[side].edge;
+    // depth: how far a hex lies from our own home edge, toward the enemy (0 on the edge)
+    const depth = (c, r) => home === 'W' ? c : home === 'E' ? m.W - 1 - c : home === 'N' ? r : m.H - 1 - r;
+    const along = (c, r) => E.lat(sc, c, r);
+    return { m, sc, side, enemy, role, ownPot, adv, depth, along, camp, enemyAt, enemyEnter, threatList, myCap, matRatio, objW, defW, threat, threatN, pot, guard, cityThreat, supply, supplyPen, enemyPos, cityDist };
   }
 
   function minEnemyDist(ctx, h) { let d = 99; for (const p of ctx.enemyPos) d = Math.min(d, E.dist(p, h)); return d; }
@@ -2931,8 +3166,7 @@ const AI = (() => {
     const zoc = h => { if (friendSet.has(h)) return true; const [c, r] = P(h); for (const [a, b] of E.nbrs(m, c, r)) if (friendSet.has(K(a, b))) return true; return false; };
     const ok = h => !E.hexInfo(m, h).impass && !friendSet.has(h) && (enemyAt.has(h) || !zoc(h));
     const d = new Map(), q = [];
-    const edgeCol = sc.sides[en].edge === 'W' ? 0 : m.W - 1;
-    for (let r = 0; r < m.H; r++) { const h = K(edgeCol, r); if (ok(h)) { d.set(h, 0); q.push(h); } }
+    for (const [ec, er] of E.edgeHexes(m, sc.sides[en].edge)) { const h = K(ec, er); if (ok(h)) { d.set(h, 0); q.push(h); } }
     for (const ct of sc.cities) { const h = K(ct.c, ct.r); if (ct.supply && s.owner[h] === en && ok(h) && !d.has(h)) { d.set(h, 0); q.push(h); } }
     for (let i = 0; i < q.length; i++) {
       const h = q[i], dh = d.get(h); if (dh >= range) continue;
@@ -2969,7 +3203,7 @@ const AI = (() => {
     if (PR.noise) sc += (rnd() - 0.5) * 2 * PR.noise;
     if (AI_FLAGS.cut && ctx.cutBase != null) { const f2 = new Set(friendSet); f2.add(k); sc += KN.cutW * (enemyOOS(ctx, s, f2) - ctx.cutBase); }
     if (!ctx.supply.has(k)) sc -= ctx.supplyPen;
-    if (ctx.adv && !t.range && t.a) sc += ctx.adv * ctx.objW * (ctx.toward > 0 ? c : ctx.m.W - 1 - c);
+    if (ctx.adv && !t.range && t.a) sc += ctx.adv * ctx.objW * ctx.depth(c, r);
     if (ctx.camp) {
       // a long move tires the unit; a tired unit would rather rest where it is
       const f = u.fat || 0, rr = ctx.reachNow && ctx.reachNow.get(k);
@@ -3161,7 +3395,7 @@ const AI = (() => {
     //    Leave one or two units in front of each such group, on good ground between it and what it could take.
     if (AI_FLAGS.rear && PR.rear && (!ENV.REAR_ONLY || ENV.REAR_ONLY === side)) rearScreen();
     function rearScreen() {
-      const fwd = (c) => ctx.toward > 0 ? c : m.W - 1 - c;
+      const fwd = u => ctx.depth(u.c, u.r), lat = u => ctx.along(u.c, u.r);
       const posOf = u => P(plan.get(u.id) || K(u.c, u.r));
       const combat = s.units.filter(u => u.side === side && !E.TYPES[u.type].range && E.TYPES[u.type].d >= 2);
       const assets = [];
@@ -3170,9 +3404,9 @@ const AI = (() => {
       // an enemy is in our rear if, nearby, at least two of our units stand further forward than it does
       const loose = [];
       for (const e of enemies) {
-        const ep = [e.c, e.r], mv = E.TYPES[e.type].m, ex = fwd(e.c);
+        const ep = [e.c, e.r], mv = E.TYPES[e.type].m, ex = fwd(e);
         if (!E.TYPES[e.type].a) continue;
-        const ahead = combat.filter(u => Math.abs(u.r - e.r) <= 7 && fwd(u.c) > ex + 1).length;
+        const ahead = combat.filter(u => Math.abs(lat(u) - lat(e)) <= 7 && fwd(u) > ex + 1).length;
         if (ahead < 2) continue;
         let risk = 0, worst = null;
         for (const a of assets) { const d = E.dist(ep, a.p); if (d <= mv * 1.5 + 1) { const r = a.w / (1 + d * 0.3); risk += r; if (!worst || r > worst.r) worst = { ...a, r }; } }
@@ -4120,6 +4354,27 @@ const TerrainArt = (() => {
   }
   const onion = (x, y, h, col) => `<rect x="${f(x - h * .1)}" y="${f(y - h * .62)}" width="${f(h * .2)}" height="${f(h * .62)}" fill="#e9dfca"/><rect x="${f(x)}" y="${f(y - h * .62)}" width="${f(h * .1)}" height="${f(h * .62)}" fill="#000" opacity=".1"/>` +
     `<path d="M${f(x)} ${f(y - h)}C${f(x + h * .05)} ${f(y - h * .88)} ${f(x + h * .2)} ${f(y - h * .82)} ${f(x + h * .16)} ${f(y - h * .68)}Q${f(x + h * .12)} ${f(y - h * .6)} ${f(x)} ${f(y - h * .6)}Q${f(x - h * .12)} ${f(y - h * .6)} ${f(x - h * .16)} ${f(y - h * .68)}C${f(x - h * .2)} ${f(y - h * .82)} ${f(x - h * .05)} ${f(y - h * .88)} ${f(x)} ${f(y - h)}Z" fill="${col}"/><path d="M${f(x)} ${f(y - h)}v${f(-h * .08)}" stroke="#c9a23a" stroke-width="1"/>`;
+  // US Capitol: white dome on a drum, with low wings either side; the Washington Monument behind
+  function capitol(x, y) {
+    let o = `<g transform="translate(${f(x)},${f(y)}) scale(1.2)"><ellipse cx="4" cy="1" rx="21" ry="2.6" fill="#2f2a1e" opacity=".3"/>`;
+    o += `<rect x="17" y="-30" width="3" height="30" fill="#ece6d8"/><path d="M17 -30L18.5 -33L20 -30Z" fill="#ece6d8"/><rect x="18.5" y="-30" width="1.5" height="30" fill="#000" opacity=".1"/>`;
+    o += `<rect x="-19" y="-6" width="38" height="6" fill="#f4f0e6"/><rect x="0" y="-6" width="19" height="6" fill="#000" opacity=".08"/>`;
+    for (let i = 0; i < 12; i++) o += `<rect x="${f(-17.5 + i * 3.1)}" y="-5" width="1" height="4" fill="#c9c0ae"/>`;
+    o += `<rect x="-7" y="-10" width="14" height="4" fill="#f4f0e6"/><path d="M-4 -10L0 -12.5L4 -10Z" fill="#e4ddcc"/>`;
+    o += `<rect x="-5" y="-15" width="10" height="5" fill="#f1ece0"/>`;
+    for (let i = 0; i < 5; i++) o += `<rect x="${f(-4.2 + i * 2)}" y="-14.4" width=".8" height="3.8" fill="#c9c0ae"/>`;
+    o += `<path d="M-5.5 -15Q-5.5 -24 0 -24.5Q5.5 -24 5.5 -15Z" fill="#f7f4ec"/><path d="M0 -24.5Q5.5 -24 5.5 -15H2Q2.5 -22 0 -24.5Z" fill="#000" opacity=".1"/>`;
+    o += `<rect x="-1" y="-27.5" width="2" height="3" fill="#f4f0e6"/><path d="M0 -27.5v-2" stroke="#6b5f4a" stroke-width=".9"/>`;
+    return o + '</g>';
+  }
+  // The Pentagon, seen from above at a slant: five rings round a courtyard
+  function pentagon(x, y) {
+    const pts = (rad, dy) => Array.from({ length: 5 }, (_, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; return `${f(x + rad * Math.cos(a))},${f(y + dy + rad * Math.sin(a) * .62)}`; }).join(' ');
+    return `<ellipse cx="${f(x + 2)}" cy="${f(y + 3)}" rx="22" ry="12" fill="#2f2a1e" opacity=".22"/>` +
+      `<polygon points="${pts(20, 2.5)}" fill="#8f8a80"/><polygon points="${pts(20, 0)}" fill="#d9d4c8"/>` +
+      `<polygon points="${pts(15, 0)}" fill="none" stroke="#a8a297" stroke-width="1"/><polygon points="${pts(10.5, 0)}" fill="none" stroke="#a8a297" stroke-width="1"/>` +
+      `<polygon points="${pts(6.5, 0)}" fill="#7f9a62"/><polygon points="${pts(6.5, 0)}" fill="none" stroke="#8f8a80" stroke-width=".8"/>`;
+  }
   function kremlin(x, y) {
     let o = `<g transform="translate(${f(x)},${f(y)}) scale(1.25)"><ellipse cx="5" cy="1" rx="20" ry="2.5" fill="#2f2a1e" opacity=".3"/><rect x="-18" y="-6" width="36" height="6" fill="#a5433a"/>`;
     for (let i = 0; i < 11; i++) o += `<rect x="${f(-18 + i * 3.4)}" y="-7.6" width="2" height="1.8" fill="#a5433a"/>`;
@@ -4160,10 +4415,10 @@ const TerrainArt = (() => {
   const mosque = (x, y) => gshadow(x + 1, y, 9, .28) + `<rect x="${f(x - 6)}" y="${f(y - 8)}" width="12" height="8" fill="#f3ead6"/><path d="M${f(x - 5)} ${f(y - 8)}Q${f(x)} ${f(y - 17)} ${f(x + 5)} ${f(y - 8)}Z" fill="#7fa3a8"/>` +
     `<rect x="${f(x + 7)}" y="${f(y - 22)}" width="3" height="22" fill="#efe4cc"/><path d="M${f(x + 6.5)} ${f(y - 22)}L${f(x + 8.5)} ${f(y - 26)}L${f(x + 10.5)} ${f(y - 22)}Z" fill="#7fa3a8"/>`;
   // which picture a city gets: by name for landmarks, otherwise by its value
-  const LANDMARK = { paris: 'eiffel', moscow: 'kremlin', 'tractor factory': 'factory', 'red october': 'factory', barrikady: 'factory', 'central station': 'station', 'mamayev kurgan': 'kurgan', 'grain elevator': 'elevator' };
+  const LANDMARK = { paris: 'eiffel', moscow: 'kremlin', 'tractor factory': 'factory', 'red october': 'factory', barrikady: 'factory', 'central station': 'station', 'mamayev kurgan': 'kurgan', 'grain elevator': 'elevator', washington: 'capitol', pentagon: 'pentagon' };
   function settlement(ct, seed, P) {
     const S = D, r = rng('town', seed), lm = LANDMARK[(ct.name || '').toLowerCase()];
-    const kind = lm === 'eiffel' || lm === 'kremlin' ? 'capital' : lm ? lm : ct.vp >= 3 || ct.cap ? 'city' : 'town';
+    const kind = lm === 'eiffel' || lm === 'kremlin' || lm === 'capitol' ? 'capital' : lm ? lm : ct.vp >= 3 || ct.cap ? 'city' : 'town';
     if (kind === 'kurgan') return null; // drawn as its hill
     const things = [];
     const fits = (x, y) => Math.abs(x) <= S * .78 - Math.abs(y) * .55;
@@ -4175,7 +4430,7 @@ const TerrainArt = (() => {
       }
       if (ct.vp >= 2) things.push([-S * .1, 0, 'church']);
       for (let i = 0; i < 3; i++) things.push([r.uniform(-S * .55, S * .6), r.uniform(-S * .6, S * .6), 'tree']);
-    } else if (kind === 'factory' || kind === 'station' || kind === 'elevator') {
+    } else if (kind === 'factory' || kind === 'station' || kind === 'elevator' || kind === 'pentagon') {
       things.push([S * .1, 0, kind]);
       for (let i = 0; i < 60 && things.length < 9; i++) {
         const x = r.uniform(-S * .66, S * .66), y = r.uniform(-S * .45, S * .68);
@@ -4205,6 +4460,8 @@ const TerrainArt = (() => {
       else if (k === 'church') o += church(x, y);
       else if (k === 'eiffel') o += eiffel(x, y, S * 1.25);
       else if (k === 'kremlin') o += kremlin(x, y);
+      else if (k === 'capitol') o += capitol(x, y);
+      else if (k === 'pentagon') o += pentagon(x, y - 4);
       else if (k === 'factory') o += factory(r, x - 6, y) + factory(r, x + 10, y + 14);
       else if (k === 'station') o += station(x, y);
       else if (k === 'elevator') o += elevator(x, y);
@@ -4241,7 +4498,7 @@ const TerrainArt = (() => {
       const g = (body, clip) => `<g transform="translate(${f(x)},${f(y)}) scale(${(flip && !ct ? -k : k).toFixed(4)},${k.toFixed(4)})"${clip ? ' clip-path="url(#ta-clip)"' : ''}>${body}</g>`;
       if (ct && lm !== 'kurgan') {
         // bigger places fill more of their hex
-        const s = settlement(ct, c + ',' + r, P), z = lm === 'eiffel' || lm === 'kremlin' || ct.vp >= 5 ? 1.32 : ct.vp >= 3 || ct.cap ? 1.2 : ct.vp >= 2 ? 1.1 : 1;
+        const s = settlement(ct, c + ',' + r, P), z = lm === 'eiffel' || lm === 'kremlin' || lm === 'capitol' || ct.vp >= 5 ? 1.32 : ct.vp >= 3 || ct.cap ? 1.2 : ct.vp >= 2 ? 1.1 : 1;
         if (s) rest += g(`<g transform="scale(${z})">${s}</g>`, true);
         continue;
       }
@@ -4303,7 +4560,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.30.0', BUILD = '2026-11-28';
+  const VERSION = '0.33.0', BUILD = '2026-11-28';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -4383,6 +4640,12 @@ const TerrainArt = (() => {
     axis: () => `<rect width="30" height="20" fill="#6f777c"/><path d="M11.5 2.5h7v4h4v7h-4v4h-7v-4h-4v-7h4z" fill="#f2f2ee"/><path d="M13 4h4v4h4v4h-4v4h-4v-4h-4v-4h4z" fill="#111"/>`,
     soviet: () => `<rect width="30" height="20" fill="#cc0000"/>${star(6.2, 3.6, 1.6, '#ffd700')}<path d="M4.3 8.6a2.6 2.6 0 1 0 3.6 -2.2" fill="none" stroke="#ffd700" stroke-width=".8"/><path d="M4.6 5.6l3.4 3.6" stroke="#ffd700" stroke-width=".9"/>`,
     nato: () => `<rect width="30" height="20" fill="#1f3a68"/><circle cx="15" cy="10" r="5" fill="none" stroke="#fff" stroke-width=".8"/><path d="M15 3.5l1.3 5.2 5.2 1.3-5.2 1.3-1.3 5.2-1.3-5.2-5.2-1.3 5.2-1.3z" fill="#fff"/><path d="M15 2v3M15 15v3M7 10h3M20 10h3" stroke="#fff" stroke-width=".8"/>`,
+    union: () => NATFLAG.US(),
+    russia: () => NATFLAG.RU(),
+    // NATO: navy field with a white compass rose
+    nato: () => `<rect width="30" height="20" fill="#1f3a6e"/><circle cx="15" cy="10" r="4.6" fill="none" stroke="#fff" stroke-width=".8"/><path d="M15 2.2L16.3 8.7L15 10L13.7 8.7ZM15 17.8L16.3 11.3L15 10L13.7 11.3ZM7.2 10L13.7 11.3L15 10L13.7 8.7ZM22.8 10L16.3 11.3L15 10L16.3 8.7Z" fill="#fff"/>`,
+    // Southern Coalition (fictional): slate field, a gold bar at the hoist and a ring of eleven stars
+    southern: () => `<rect width="30" height="20" fill="#5d6466"/><rect width="7" height="20" fill="#c9a23a"/><rect x="7" y="16" width="23" height="4" fill="#2e3335"/>${Array.from({ length: 11 }, (_, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 11; return `<circle cx="${(18.5 + 5.2 * Math.cos(a)).toFixed(2)}" cy="${(8 + 5.2 * Math.sin(a)).toFixed(2)}" r=".85" fill="#f2ecd8"/>`; }).join('')}${star(18.5, 8, 2.4, '#f2ecd8')}`,
     allies: () => `<rect width="30" height="20" fill="#5f6d34"/><circle cx="15" cy="10" r="6.6" fill="none" stroke="#f4f0dc" stroke-width="1.4"/>${star(15, 10.3, 5.4, '#f4f0dc')}`,
   };
   // Real national flags, simplified for small sizes (Germany uses the grey with the black cross).
@@ -4392,6 +4655,14 @@ const TerrainArt = (() => {
     GB: () => UJ(0, 0, 30, 20),
     CA: () => `<rect width="30" height="20" fill="#c8102e"/>${UJ(0, 0, 15, 10)}<path d="M21 6h4.4v4.2c0 2.2-1.6 3.4-2.2 3.8-.6-.4-2.2-1.6-2.2-3.8z" fill="#f2ecd8" stroke="#1a1e18" stroke-width=".4"/><path d="M21.6 8.4h3.2M23.2 6.8v5" stroke="#c8102e" stroke-width=".8"/>`,
     PL: () => `<rect width="30" height="10" fill="#fff"/><rect y="10" width="30" height="10" fill="#dc143c"/>`,
+    RU: () => `<rect y="0.00" width="30" height="6.72" fill="#fff"/><rect y="6.67" width="30" height="6.72" fill="#0039a6"/><rect y="13.33" width="30" height="6.72" fill="#d52b1e"/>`,
+    LT: () => `<rect y="0.00" width="30" height="6.72" fill="#fdb913"/><rect y="6.67" width="30" height="6.72" fill="#006a44"/><rect y="13.33" width="30" height="6.72" fill="#c1272d"/>`,
+    EE: () => `<rect y="0.00" width="30" height="6.72" fill="#0072ce"/><rect y="6.67" width="30" height="6.72" fill="#000"/><rect y="13.33" width="30" height="6.72" fill="#fff"/>`,
+    BD: () => `<rect y="0.00" width="30" height="6.72" fill="#000"/><rect y="6.67" width="30" height="6.72" fill="#dd0000"/><rect y="13.33" width="30" height="6.72" fill="#ffce00"/>`,
+    SE: () => `<rect width="30" height="20" fill="#006aa7"/><rect x="9" width="3.5" height="20" fill="#fecc00"/><rect y="8.25" width="30" height="3.5" fill="#fecc00"/>`,
+    FI: () => `<rect width="30" height="20" fill="#fff"/><rect x="8.5" width="4.5" height="20" fill="#003580"/><rect y="7.75" width="30" height="4.5" fill="#003580"/>`,
+    LV: () => `<rect width="30" height="20" fill="#9e3039"/><rect y="8" width="30" height="4" fill="#fff"/>`,
+    BY: () => `<rect width="30" height="13.3" fill="#c8313e"/><rect y="13.3" width="30" height="6.7" fill="#4aa657"/><rect width="4" height="20" fill="#fff"/>${[2, 6, 10, 14, 18].map(y => `<path d="M2 ${y - 1.6}L3.4 ${y}L2 ${y + 1.6}L.6 ${y}Z" fill="#c8313e"/>`).join('')}`,
     IT: () => `<rect width="10" height="20" fill="#009246"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#ce2b37"/><path d="M12.6 6.5h4.8v4.6c0 2.2-1.7 3.2-2.4 3.6-.7-.4-2.4-1.4-2.4-3.6z" fill="#ce2b37" stroke="#1f4fa0" stroke-width=".6"/><path d="M15 7.6v6M13.4 10.3h3.2" stroke="#fff" stroke-width="1"/>`,
     ZA: () => `<rect width="30" height="6.67" fill="#ec7a1c"/><rect y="6.67" width="30" height="6.67" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#1c3f94"/>`,
     FR: () => `<rect width="10" height="20" fill="#0055a4"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#ef4135"/><path d="M15 4.5v11M12.8 7.5h4.4M12 10h6" stroke="#ef4135" stroke-width="1.2"/>`,
@@ -4410,7 +4681,8 @@ const TerrainArt = (() => {
     const count = {};
     for (const u of sc2.units) if (u[0] === side) { const n = E.nation(scenId, { side, name: u[4] || '' }); if (n) count[n.flag] = (count[n.flag] || 0) + 1; }
     const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
-    const body = top && NATFLAG[top[0]] ? NATFLAG[top[0]]() : FLAGS[sd.flag] ? FLAGS[sd.flag]() : `<rect width="30" height="20" fill="${sd.color}"/>`;
+    // an alliance keeps its own flag; otherwise a mixed army shows its most numerous nation
+    const body = sd.flag === 'nato' ? FLAGS.nato() : top && NATFLAG[top[0]] ? NATFLAG[top[0]]() : FLAGS[sd.flag] ? FLAGS[sd.flag]() : `<rect width="30" height="20" fill="${sd.color}"/>`;
     return `<svg class="${cls}" viewBox="-1 -1 32 22" aria-hidden="true">${body}<rect width="30" height="20" fill="none" stroke="rgba(0,0,0,.55)" stroke-width="1"/></svg>`;
   }
   function flagSVG(side, big) {
@@ -4580,7 +4852,9 @@ const TerrainArt = (() => {
     o += ids;
     const A = sc().sides.A, B = sc().sides.B;
     const edgeLbl = (side, x) => `<text transform="translate(${x},${mapH / 2}) rotate(-90)" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="11" letter-spacing="2" fill="${th.label}" opacity=".7">${esc(side.name.toUpperCase())} SUPPLY EDGE</text>`;
-    o += edgeLbl(A.edge === 'W' ? A : B, -9) + edgeLbl(A.edge === 'W' ? B : A, mapW + 15);
+    const edgeLblH = (side, y) => `<text x="${mapW / 2}" y="${y}" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="11" letter-spacing="2" fill="${th.label}" opacity=".7">${esc(side.name.toUpperCase())} SUPPLY EDGE</text>`;
+    if ('NS'.includes(A.edge)) o += edgeLblH(A.edge === 'N' ? A : B, -7) + edgeLblH(A.edge === 'N' ? B : A, mapH + 15);
+    else o += edgeLbl(A.edge === 'W' ? A : B, -9) + edgeLbl(A.edge === 'W' ? B : A, mapW + 15);
     gStatic.innerHTML = o;
     staticFor = state.scen + '|' + themeKey() + '|' + useTex + '|' + !!artURL;
   }
@@ -5583,23 +5857,110 @@ const TerrainArt = (() => {
     const evs = (s.ev || []).filter(e => e.t === lastT && e.side === them);
     const atk = evs.filter(e => e.k === 'atk'), caps = evs.filter(e => e.k === 'cap');
     const lostCities = caps.map(e => e.name);
-    if (s.turn === 1 && side === 'A') out.push(['Situation', `${esc(S.blurb.split('. ')[0])}.`]);
+    if (s.turn === 1 && side === 'A') out.push(['Situation', `${esc(S.situation || S.blurb.split('. ')[0])}.`]);
     else if (!atk.length && !caps.length) out.push(['Enemy activity', `A quiet week: ${esc(en.name)} made no attacks on our lines.`]);
     else {
+      // one line per sector, describing the battle that went worst for us there
+      const hexName = e => e.city || `hex ${hexId(...e.at)}`;
+      const outcome = e => {
+        if (e.destroyed && e.advanced) return [8, `${esc(e.def)} was lost and the enemy advanced into ${esc(hexName(e))}`];
+        if (e.destroyed) return [7, `${esc(e.def)} was lost, but the enemy held its position`];
+        const took = e.advanced ? `, and the enemy moved into ${esc(hexName(e))}` : '';
+        if (e.retreated && e.defLost) return [6, `we pulled back with losses${took}`];
+        if (e.retreated) return [5, `we had to pull back${took}`];
+        if (e.defLost && e.attLost) return [3, `they were repulsed, but with losses on our side too`];
+        if (e.defLost) return [4, `we held, with losses`];
+        if (e.attLost) return [1, `they were repulsed`];
+        return [2, `we held`];
+      };
       const by = {};
       for (const e of atk) { const k = sectorName(m, e.at[0], e.at[1], axis); (by[k] = by[k] || []).push(e); }
       const lines = Object.entries(by).map(([sec, es]) => {
-        const lost = es.reduce((t, e) => t + e.defLost, 0), cost = es.reduce((t, e) => t + e.attLost, 0), gave = es.filter(e => e.vacated).length;
-        let how;
-        if (gave) how = cost > lost ? 'they broke through, but paid heavily for it' : cost ? 'they broke through, with some losses of their own' : 'they broke through';
-        else if (!lost && !cost) how = 'it came to a standstill';
-        else if (lost && cost >= lost) how = 'it was a bloody stalemate';
-        else if (lost) how = 'it was repulsed, but our defenders took losses';
-        else how = cost > 1 ? 'it was repulsed with heavy enemy losses' : 'it was repulsed';
-        return [sec, es.length, how];
-      }).map(([sec, n, how], i) => i === 0 ? `The enemy attacked ${n > 2 ? 'in strength ' : ''}in the ${sec} sector, and ${how}.` : i === 1 ? `In the ${sec} sector a ${n > 2 ? 'heavy ' : ''}attack came too, and ${how}.` : `There was fighting in the ${sec} sector as well: ${how}.`);
+        const worst = es.map(outcome).sort((a, b) => b[0] - a[0])[0][1];
+        return [sec, es.length, worst];
+      }).map(([sec, n, how], i) => {
+        const what = n > 2 ? 'attacked in strength' : n > 1 ? 'made several attacks' : 'attacked';
+        return i === 0 ? `The enemy ${what} in the ${sec} sector: ${how}.` : `In the ${sec} sector the enemy ${what} as well: ${how}.`;
+      });
+      // breakthrough: an enemy unit now stands behind our line, with our units further forward on either side
+      const fwd = (u, sd) => E.fwd(S, sd, u.c, u.r), lat = u => E.lat(S, u.c, u.r);
+      const ours = s.units.filter(u => u.side === side && E.TYPES[u.type].d >= 2);
+      const seenEn = v.units.filter(u => u.side === them && u.type !== 'unk');
+      const behind = seenEn.filter(e => e.last && e.last.turn === lastT && !ours.some(u => E.dist([u.c, u.r], [e.c, e.r]) <= 1) && ours.filter(u => Math.abs(lat(u) - lat(e)) <= 4 && fwd(u, side) > fwd(e, side) + 1).length >= 2);
+      if (behind.length) {
+        const ct = S.cities.filter(c => s.owner[E.K(c.c, c.r)] === side).sort((a, b) => E.dist([a.c, a.r], [behind[0].c, behind[0].r]) - E.dist([b.c, b.r], [behind[0].c, behind[0].r]))[0];
+        lines.push(`<b>The enemy has broken through our line${ct ? ` near ${esc(ct.name)}` : ''}</b>: ${behind.length === 1 ? 'a unit is' : `${behind.length} units are`} behind our front.`);
+      }
+      const said = lines.join(' ');
+      lostCities.splice(0, lostCities.length, ...lostCities.filter(c => !said.includes(c)));
       if (lostCities.length) lines.push(`${atk.length ? 'We' : 'There were no major attacks, but we'} lost ${andList(lostCities.map(esc))}.`);
       out.push(['Enemy activity', lines.join(' ')]);
+    }
+    // ---- field reports: what can be read from the map (enemy only where we can see) ----
+    const fwdOf = (u, sd) => E.fwd(S, sd, u.c, u.r);       // toward the enemy, for side sd
+    const where = (c, r) => {
+      const ct = S.cities.filter(x => E.dist([x.c, x.r], [c, r]) <= 4).sort((a, b) => E.dist([a.c, a.r], [c, r]) - E.dist([b.c, b.r], [c, r]))[0];
+      return `${ct ? `near ${esc(ct.name)}` : `in hex ${hexId(c, r)}`}, in the ${sectorName(m, c, r, axis)} sector`;
+    };
+    const natName = u => { const n = E.nation(s.scen, u); return n && n.allied && n.name ? `${n.adj || n.name} ` : ''; };
+    const fullOf = u => esc(u.full || u.name || E.TYPES[u.type].name);
+    const clusters = (us, d) => { const g = []; for (const u of us) { const h = g.find(x => x.some(w => E.dist([w.c, w.r], [u.c, u.r]) <= d)); if (h) h.push(u); else g.push([u]); } return g; };
+    const seenE = v.units.filter(u => u.side === them && u.type !== 'unk');
+    const myLine = s.units.filter(u => u.side === side && E.TYPES[u.type].d >= 2);
+    const field = [];
+    // paratroopers
+    for (const u of seenE.filter(u => u.last && u.last.turn === lastT && u.last.drop)) field.push(`Enemy paratroopers (${natName(u)}${fullOf(u)}) have landed ${where(u.c, u.r)}.`);
+    // pulling back: two or more seen enemy units moved two hexes or more away from our line in one sector
+    {
+      const back = {};
+      for (const u of seenE) {
+        if (!u.last || u.last.turn !== lastT || u.last.retreat || !u.last.path || u.last.path.length < 2) continue;
+        const a = u.last.path[0], z = u.last.path[u.last.path.length - 1];
+        if (fwdOf({ c: z[0], r: z[1] }, them) - fwdOf({ c: a[0], r: a[1] }, them) <= -2) { const k = sectorName(m, u.c, u.r, axis); back[k] = (back[k] || 0) + 1; }
+      }
+      const secs = Object.entries(back).filter(([, n]) => n >= 2).map(([k]) => k);
+      if (secs.length >= 3) field.push('The enemy is pulling back along the whole front.'); else if (secs.length) field.push(`The enemy is pulling back in the ${andList(secs)} sector${secs.length > 1 ? 's' : ''}.`);
+    }
+    // digging in
+    {
+      const dig = seenE.filter(u => u.dig === 'digging'), by = {};
+      for (const u of dig) { const k = sectorName(m, u.c, u.r, axis); (by[k] = by[k] || []).push(u); }
+      const secs = Object.keys(by);
+      if (dig.length === 1) field.push(`The enemy is digging in ${where(dig[0].c, dig[0].r)}.`);
+      else if (secs.length) field.push(`The enemy is digging in across the ${andList(secs)} sector${secs.length > 1 ? 's' : ''} (${dig.length} units seen).`);
+    }
+    // armour massing
+    for (const g of clusters(seenE.filter(u => E.TYPES[u.type].m >= 5 && E.TYPES[u.type].a >= 4), 2)) if (g.length >= 3) field.push(`<b>Enemy armour is massing</b> ${where(g[0].c, g[0].r)}: ${g.length} mobile units seen together.`);
+    // flank turned: an enemy unit behind our line beyond its last unit at either end
+    if (myLine.length) {
+      const la = u => E.lat(S, u.c, u.r), span = axis === 'rows' ? m.H : m.W;
+      const ls = myLine.map(la), lo = Math.min(...ls), hi = Math.max(...ls);
+      const names = axis === 'rows' ? ['northern', 'southern'] : ['western', 'eastern'];
+      for (const [end, name, low] of [[lo, names[0], true], [hi, names[1], false]]) {
+        const tip = myLine.filter(u => Math.abs(la(u) - end) <= 1).sort((a, b) => fwdOf(b, side) - fwdOf(a, side))[0];
+        const round = tip && seenE.filter(e => (low ? la(e) < end : la(e) > end) && fwdOf(e, side) < fwdOf(tip, side) - 1 && E.dist([e.c, e.r], [tip.c, tip.r]) <= 6);
+        if (round && round.length && (end > 1 || !low) && (end < span - 2 || low)) field.push(`<b>Our ${name} flank has been turned</b>: enemy troops are behind the end of our line ${where(round[0].c, round[0].r)}.`);
+      }
+    }
+    // enemy pockets we have cut off
+    {
+      // only pockets that are really surrounded: further than 2 hexes from any of their supply
+      const net = E.supplyNet(s, them), keys = [...net.keys()].map(P);
+      const cut = seenE.filter(u => !net.has(E.K(u.c, u.r)) && !s.units.find(x => x.id === u.id)?.self && !keys.some(k => E.dist(k, [u.c, u.r]) <= E.OOS.near));
+      // pockets reported by place, so two pockets near the same town read as one
+      const byPlace = new Map();
+      for (const g of clusters(cut, 3)) { const w = where(g[0].c, g[0].r); byPlace.set(w, (byPlace.get(w) || []).concat(g)); }
+      const gs = [...byPlace.entries()].sort((a, b) => b[1].length - a[1].length);
+      gs.slice(0, 3).forEach(([w, g]) => field.push(g.length === 1 ? `<b>The enemy ${natName(g[0])}${fullOf(g[0])} is surrounded</b> ${w}.` : `<b>${g.length} enemy units are surrounded</b> ${w}.`));
+      if (gs.length > 3) field.push(gs.length === 4 ? 'There is one smaller enemy pocket as well.' : `There are ${gs.length - 3} smaller enemy pockets as well.`);
+    }
+    // reinforcements (from the log, which both sides see)
+    const arrivals = s.log.filter(l => l.kind === 'turn' && /reinforcements arrive/.test(l.text) && l.turn >= lastT);
+    const arr = l => { const mt = /arrive(?: at ([^:]+))?: (\d+) unit/.exec(l.text); return mt ? { at: mt[1], n: +mt[2] } : null; };
+    for (const l of arrivals) if (l.text.startsWith(en.name)) { const a = arr(l); if (a) field.push(`Enemy reinforcements are reported: ${a.n === 1 ? 'one new unit' : `${a.n} new units`} ${a.at ? `arriving at ${esc(a.at)}` : 'arriving at the map edge'}.`); }
+    if (field.length) {
+      const i = out.findIndex(x => x[0] === 'Enemy activity');
+      if (i >= 0) out[i][1] += ' ' + field.join(' '); else out.push(['Enemy activity', field.join(' ')]);
     }
     const ours = (s.ev || []).filter(e => e.side === side && e.k === 'cap' && e.t === (side === 'A' ? s.turn - 1 : s.turn - 1));
     // 2. weather now and next week
@@ -5648,17 +6009,28 @@ const TerrainArt = (() => {
       const parts = [];
       if (theirCities.length) parts.push(`Our troops are ${theirCities[0].d <= 1 ? 'at the gates of' : 'approaching'} ${theirCities.slice(0, 2).map(x => esc(x.c.name)).join(' and ')}`);
       if (ourCities.length) parts.push(`${parts.length ? 'but ' : ''}the enemy is ${ourCities[0].d <= 1 ? 'pressing on' : 'advancing toward'} ${ourCities.slice(0, 2).map(x => esc(x.c.name)).join(' and ')}`);
-      if (ours.length) parts.push(`${parts.length ? '. ' : ''}We took ${ours.map(e => esc(e.name)).join(', ')} last turn`);
-      if (parts.length) out.push(['The front', parts.join(', ').replace(', but', ' but').replace(', . ', '. ') + '.']);
+      if (ours.length) parts.push(`${parts.length ? '. ' : ''}We took ${andList(ours.map(e => esc(e.name)))} last turn`);
+      if (parts.length) { let t = parts.join(', ').replace(', but', ' but').replace(', . ', '. ').replace(/^but /, ''); t = t[0].toUpperCase() + t.slice(1); out.push(['The front', t + '.']); }
     }
     // 5. supply and fatigue
     {
       const cut = s.units.filter(u => u.side === side && u.oos), t = [];
       if (cut.length) {
         const pressed = cut.filter(u => (u.oosT || 0) >= E.OOS.attrition - 1 && s.units.some(e => e.side === them && E.dist([e.c, e.r], [u.c, u.r]) === 1));
-        t.push(`${cut.length} ${cut.length === 1 ? 'unit is' : 'units are'} out of supply (${cut.slice(0, 4).map(u => esc(unitName(u))).join(', ')}${cut.length > 4 ? '…' : ''}): half attack and movement, no digging in. Cut off units only lose strength while the enemy is next to them.`);
+        const net = E.supplyNet(s, side);
+        const nearSup = u => [...net.keys()].some(k => E.dist(P(k), [u.c, u.r]) <= E.OOS.near);
+        const ogs = clusters(cut, 3).sort((a, b) => b.length - a.length);
+        if (ogs.length > 3) t.push(`${cut.length} of our units are out of supply in ${ogs.length} places; the largest:`);
+        for (const g of ogs.slice(0, 3)) {
+          const deep = g.filter(u => !nearSup(u));
+          const lead = g.slice().sort((a, b) => E.TYPES[b.type].a - E.TYPES[a.type].a)[0];
+          if (deep.length) t.push(g.length === 1 ? `<b>Our ${natName(lead)}${fullOf(lead)} is surrounded</b> ${where(lead.c, lead.r)}.` : `<b>${g.length} of our units are surrounded</b> ${where(lead.c, lead.r)}, among them the ${fullOf(lead)}.`);
+          else t.push(g.length === 1 ? `The ${fullOf(lead)} is cut off from supply ${where(lead.c, lead.r)}, but close to our lines.` : `${g.length} units are cut off from supply ${where(lead.c, lead.r)}, but close to our lines.`);
+        }
+        t.push('Cut-off units fight and move at half strength and cannot dig in; they only lose strength while the enemy is next to them.');
         if (pressed.length) t.push(`<b>${pressed.map(u => esc(unitName(u))).join(', ')} ${pressed.length === 1 ? 'is' : 'are'} surrounded and under pressure, and will lose strength each turn.</b>`);
       }
+      for (const l of arrivals) if (l.text.startsWith(me.name)) { const a = arr(l); if (a) t.push(`Reinforcements have arrived: ${a.n === 1 ? 'one unit' : `${a.n} units`} ${a.at ? `at ${esc(a.at)}` : 'at the map edge'}.`); }
       if (s.camp) {
         const ex = s.units.filter(u => u.side === side && (u.fat || 0) >= 3), tired = s.units.filter(u => u.side === side && (u.fat || 0) === 2);
         if (ex.length) t.push(`<b>Exhausted, needing rest:</b> ${ex.slice(0, 5).map(u => esc(unitName(u))).join(', ')}${ex.length > 5 ? ` and ${ex.length - 5} more` : ''}. A unit that stays put, in supply and away from the enemy, recovers fastest.`);
@@ -6056,7 +6428,7 @@ const TerrainArt = (() => {
     if (!r.width || !r.height || !mapW) return;
     const x0 = -22, y0 = -22, bw = mapW + 44, bh = mapH + 44, aspect = r.width / r.height;
     // campaign maps may zoom out to the whole map (with bands at the sides); scenarios always fill the view
-    const maxW = state && state.camp ? Math.max(bw, bh * aspect) : Math.min(bw, bh * aspect), minW = Math.min(maxW, 220);
+    const maxW = state && (state.camp || E.vertical(sc())) ? Math.max(bw, bh * aspect) : Math.min(bw, bh * aspect), minW = Math.min(maxW, 220);
     const cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2;
     vb.w = Math.min(maxW, Math.max(minW, vb.w)); vb.h = vb.w / aspect;
     vb.x = vb.w >= bw ? x0 + (bw - vb.w) / 2 : Math.min(Math.max(cx - vb.w / 2, x0), x0 + bw - vb.w);
