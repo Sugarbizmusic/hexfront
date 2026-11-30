@@ -7519,7 +7519,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.42.1', BUILD = '2026-11-30';
+  const VERSION = '0.42.2', BUILD = '2026-11-30';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -9763,7 +9763,7 @@ const TerrainArt = (() => {
       <div class="vs">${mini('A')}${esc(sc2.sides.A.name)} <span style="color:var(--muted)">vs</span> ${mini('B')}${esc(sc2.sides.B.name)}</div>
       ${pickTheater ? theaterLadder(E.THEATERS[pickTheater], E.THEATERS[pickTheater].start) + `<p>${esc(E.THEATERS[pickTheater].blurb)}</p>` : ''}<p>${esc(sc2.blurb)}</p>
       <p class="facts">${sc2.theaterMap ? pickTurns : sc2.maxTurns} turns${sc2.campaign ? ` (one a week, ${esc(E.dateOf({ scen: pickScen }, 1))} to ${esc(E.dateOf({ scen: pickScen }, sc2.maxTurns))}) · about ${Math.round(sc2.maxTurns * 7 / 60 * 2) / 2}–${Math.round(sc2.maxTurns * 10 / 60 * 2) / 2} hours · fog of war recommended` : ''}${special.length ? ` · Special units: ${esc(special.join(', '))}` : ''}${typeof sc2.supplyRange === 'number' && sc2.supplyRange !== Infinity ? ` · Supply range ${sc2.supplyRange}${sc2.supplySide ? ` (${esc(sc2.sides[sc2.supplySide].name)} only)` : ''}` : ''}</p></div>
-      ${sc2.theaterMap ? `<div class="who" style="margin:8px 0"><span class="nm">Length</span><div class="seg" role="group" aria-label="Length">${[12, 20, 27].map(n => `<button type="button" data-turns="${n}" aria-pressed="${pickTurns === n}">${n} turns</button>`).join('')}</div></div>` : ''}
+      ${sc2.theaterMap ? `<div class="who" style="margin:8px 0"><span class="nm">Length</span><div class="seg" role="group" aria-label="Length">${[12, 20, 27].map(n => `<button type="button" data-turns="${n}" aria-pressed="${pickTurns === n}">${n}</button>`).join('')}<button type="button" data-tstep="-1" aria-label="One fewer turn">−</button><button type="button" tabindex="-1" style="min-width:84px;color:var(--ink);cursor:default">${pickTurns} turns</button><button type="button" data-tstep="1" aria-label="One more turn">+</button></div></div>` : ''}
       <div class="setup"><h3>Who commands each side?</h3><div class="sides2">${['A', 'B'].map(sd => `<div class="sidecard" style="border-top-color:${sc2.sides[sd].color}">
       <div class="nm">${sideFlagSVG(pickScen, sd, 'mflag big')}<span>${esc(sc2.sides[sd].name)}<small>${sd === 'A' ? 'moves first' : 'moves second'}</small></span></div>
       <div class="seg" role="group" aria-label="${esc(sc2.sides[sd].name)}"><button type="button" data-who="${sd}:human" aria-pressed="${pickWho[sd] === 'human'}">Human</button><button type="button" data-who="${sd}:ai" aria-pressed="${pickWho[sd] === 'ai'}">Computer</button></div></div>`).join('')}</div>
@@ -10001,6 +10001,7 @@ const TerrainArt = (() => {
     if (b.dataset.who) { const [sd, who] = b.dataset.who.split(':'); pickWho[sd] = who; }
     if (b.dataset.fog) pickFog = b.dataset.fog === '1';
     if (b.dataset.turns) pickTurns = Number(b.dataset.turns);
+    if (b.dataset.tstep) pickTurns = Math.max(4, Math.min(40, pickTurns + Number(b.dataset.tstep)));
     renderSetup();
   });
   $('newRow').addEventListener('click', e => {
