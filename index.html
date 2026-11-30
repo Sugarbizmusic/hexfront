@@ -128,6 +128,9 @@ main { grid-area: map; min-height: 0; position: relative; }
 /* ---------- unit popup ---------- */
 .pop { position: absolute; z-index: 4; width: 270px; max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 14px 40px rgba(0,0,0,.55); padding: 10px 12px 12px; display: none; }
 .pop.show { display: block; }
+.dbtn { display: block; width: 100%; text-align: left; margin: 6px 0 0; padding: 10px 12px; min-height: 44px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); font: 600 15px var(--ui); }
+.dbtn.dim { opacity: .55; }
+#mapwrap svg { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .pop-h, .unitcard .pop-h { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; margin-bottom: 8px; }
 .pop-h b { display: block; font: 700 18px/1.05 var(--ui); }
 .pop-h small { display: block; font: 500 13px/1.2 var(--ui); color: var(--muted); letter-spacing: .03em; }
@@ -7562,7 +7565,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.45.0', BUILD = '2026-11-30';
+  const VERSION = '0.45.1', BUILD = '2026-11-30';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -8353,6 +8356,7 @@ const TerrainArt = (() => {
     if (!pop) { el.classList.remove('show'); return; }
     const v = V(), u = E.byId(v, pop.unit);
     if (!u) { pop = null; el.classList.remove('show'); return; }
+    if (pop.kind === 'dlg') { el.innerHTML = dlgHTML(u); el.classList.add('show'); placePop(); return; }
     const sd = sideOf(u.side), { f, t, rows, base, dv } = unitFacts(u);
     let html = `<div class="pop-h">${miniCounter(u, 44, f)}<div><b>${esc(fname(u))}</b><small>${esc(sd.name)} · ${esc(t.name)}${u.name ? ` · counter “${esc(u.name)}”` : ''}</small></div><button type="button" class="pop-x" data-pop="close" aria-label="Close">×</button></div>`;
     if (pop.kind === 'info') {
@@ -8371,6 +8375,7 @@ const TerrainArt = (() => {
     const [x, y] = center(u.c, u.r), p = svg.createSVGPoint(); p.x = x; p.y = y;
     const q = p.matrixTransform(svg.getScreenCTM()), wr = $('mapwrap').getBoundingClientRect();
     const sx = q.x - wr.left, sy = q.y - wr.top, w = el.offsetWidth, h = el.offsetHeight;
+    if (pop.kind === 'dlg') { el.style.left = Math.max(8, Math.min(wr.width - w - 8, sx - w / 2)) + 'px'; el.style.top = Math.max(8, Math.min(wr.height - h - 8, sy - h / 2)) + 'px'; return; }
     const half = 20 * svg.getScreenCTM().a + 8; // half a counter on screen, plus a gap
     let left, top;
     if (wr.width - sx - half >= w + 8 || sx - half >= w + 8) {
@@ -8384,6 +8389,45 @@ const TerrainArt = (() => {
       top = Math.max(8, Math.min(wr.height - h - 8, top));
     }
     el.style.left = left + 'px'; el.style.top = top + 'px';
+  }
+
+  // ---------- hold a unit: the orders dialog (centred on it); Info too on phones ----------
+  function openDlg(unitId) {
+    const u = E.byId(V(), unitId); if (!u) return;
+    pop = { kind: 'dlg', unit: unitId, view: 'main' }; popAt = Date.now(); renderDyn(); renderPop();
+  }
+  function dlgHTML(u) {
+    const sd = sideOf(u.side), { f, t, rows, base, dv } = unitFacts(u), list = orderList(u), v = pop.view;
+    const mine = u.side === state.active && !isAI(u.side) && !aiBusy && !state.winner;
+    const head = `<div class="pop-h">${miniCounter(u, 44, f)}<div><b>${esc(fname(u))}</b><small>${esc(sd.name)} · ${esc(t.name)}${u.name ? ` · counter “${esc(u.name)}”` : ''}</small></div><button type="button" class="pop-x" data-pop="close" aria-label="Close">×</button></div>`;
+    const back = v === 'main' ? '' : '<button type="button" class="pop-x" data-dv="main" style="font:600 14px var(--ui);padding:2px 0 8px">‹ Back</button>';
+    if (v === 'info') return head + back + statsHTML(f, base, dv) + `<ul>${rows.map(([a, b]) => `<li><span>${esc(a)}</span><span>${b && b.html ? b.html : esc(b)}</span></li>`).join('')}</ul>` + (t.note ? `<p class="note">${esc(t.note)}</p>` : '');
+    if (v.startsWith('order:')) {
+      const cur = list.find(o => o.id === v.slice(6));
+      if (!cur) return head + back;
+      const btn = cur.pick
+        ? `<button type="button" class="primary" data-opick='${JSON.stringify(cur.pick).replace(/'/g, '&#39;')}' ${cur.why ? 'disabled' : ''}>${esc(cur.label)}</button>`
+        : `<button type="button" class="primary" data-camp='${JSON.stringify(cur.a).replace(/'/g, '&#39;')}' ${cur.why ? 'disabled' : ''}>${esc(cur.label)}</button>`;
+      return head + back + `<div class="order"><b class="otitle">${esc(cur.title)}</b><p>${cur.text}</p>${btn}${cur.why ? `<p style="color:var(--signal)">${esc(cur.why)}</p>` : ''}</div>`;
+    }
+    let h = head;
+    if (PHONE.matches) h += '<button type="button" class="dbtn" data-dv="info">Info</button>';
+    const canMove = mine && state.phase === 'move' && !state.pending && !u.moved && !u.fixed;
+    if (canMove) h += '<button type="button" class="dbtn" data-dv="act:move">Move</button><button type="button" class="dbtn" data-dv="act:route">Plan a route</button>';
+    if (mine) h += list.map(o => `<button type="button" class="dbtn${o.why ? ' dim' : ''}" data-dv="order:${o.id}">${esc(o.title)}</button>`).join('');
+    else h += `<p class="note">${u.side === state.active && isAI(u.side) ? 'The computer commands this unit.' : 'Orders can only be given to your own units on your turn.'}</p>`;
+    return h;
+  }
+  function dlgNav(d) {
+    if (!pop || pop.kind !== 'dlg') return;
+    const id = pop.unit;
+    if (d === 'act:move' || d === 'act:route') {
+      closePop(); sel = id; const u = E.byId(state, id); info = K(u.c, u.r);
+      if (d === 'act:route') { route = { unit: id, path: [[u.c, u.r]] }; toast2(tapWord('Click hexes one at a time to plan the route. Click the last one again to move.')); }
+      else toast2(tapWord('Click a lit hex to move there.'));
+      render(); return;
+    }
+    pop.view = d; popAt = Date.now(); renderPop();
   }
   const campClick = e => {
     const pl = e.target.closest('[data-opill]');
@@ -8402,7 +8446,8 @@ const TerrainArt = (() => {
     if (!r.error) toast2('Digging in. Entrenched at the start of your next turn if not attacked.');
   });
   $('pop').addEventListener('click', e => {
-    if (Date.now() - popAt < 400) return; // ignore the tap that opened it
+    if (Date.now() - popAt < 400 && !(pop && pop.kind === 'dlg')) return; // ignore the tap that opened it
+    const dv = e.target.closest('[data-dv]'); if (dv) { dlgNav(dv.dataset.dv); return; }
     if (campClick(e)) return;
     const b = e.target.closest('[data-pop]'); if (!b) return;
     if (b.dataset.pop === 'close') closePop();
@@ -8439,7 +8484,7 @@ const TerrainArt = (() => {
     el.innerHTML = `<div class="unitcard"><div class="pop-h">${miniCounter(u, 44, f)}<div><b>${esc(fname(u))}</b><small>${esc(sd.name)} · ${esc(t.name)}</small></div><span></span></div>
       ${statsHTML(f, base, dv)}<ul>${rows.map(([a, b]) => `<li><span>${esc(a)}</span><span>${b && b.html ? b.html : esc(b)}</span></li>`).join('')}</ul>
       ${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}
-      ${showOrders || mode === 'orders' ? `<h3 style="margin:16px 0 0">Orders</h3>${orderBlock(u)}` : ''}
+      ${showOrders ? `<p class="note">${tapWord('Hold')} the unit to give it orders.</p>` : ''}
       <h3 style="margin:16px 0 6px">Hex</h3>${terrainLine(k)}</div>`;
   }
   const SHORT = { DE: 'Defender destroyed', D1: 'Defender loses a step and retreats', DR: 'Defender retreats', EX: 'Exchange: both sides lose a step', A1: 'Strongest attacker loses a step', AE: 'Every adjacent attacker loses a step', B1: 'Hit: defender loses a step', '-': 'Miss' };
@@ -8630,6 +8675,7 @@ const TerrainArt = (() => {
     tb('undo').disabled = !undo.length || aiBusy;
     const rb = $('routeBtn'); rb.hidden = !(sel != null && state.phase === 'move' && !aiBusy && !isAI(state.active)); rb.setAttribute('aria-pressed', !!route);
     const busy = aiBusy || isAI(state.active) || !!state.winner;
+    tb('info').hidden = true; tb('orders').hidden = true;
     tb('layout').hidden = !(state.turn <= 1 && !state.winner && !aiBusy && !isAI(state.active)); tb('layout').setAttribute('aria-pressed', mode === 'layout');
     if (mode === 'layout' && tb('layout').hidden) { mode = null; }
     tb('maponly').setAttribute('aria-pressed', mapOnly); tb('orders').disabled = busy || state.phase !== 'move' || !!state.pending;
@@ -8858,7 +8904,7 @@ const TerrainArt = (() => {
   }
 
   // ---------- layout editor: move pieces around before turn 1, save the start positions as a file ----------
-  let layDrag = null, lay = null, layPanelEl = null;
+  let layDrag = null, lay = null, layPanelEl = null, lpT = 0;
   function layStart() {
     lay = { orig: Object.fromEntries(state.units.map(u => [u.id, [u.c, u.r]])) };
     mode = 'layout'; closePop(); sel = null; route = null;
@@ -10108,13 +10154,19 @@ const TerrainArt = (() => {
       if (u) { layDrag = { id: u.id, c, r, x: e.clientX, y: e.clientY, moved: false }; return; }
     }
     down = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y, moved: false };
+    if (pop && pop.kind === 'dlg') closePop();
+    clearTimeout(lpT);
+    if (!fxBusy && !pickOrder && !route && !state.mission && !state.acm && !mapOnly && mode !== 'layout' && !aiBusy && e.isPrimary) {
+      const p = svgPt(e), [c, r] = pixelToHex(p.x, p.y), lu = E.occMap(V()).get(K(c, r));
+      if (lu) lpT = setTimeout(() => { if (down && !down.moved) { down = null; svg.classList.remove('panning'); openDlg(lu.id); } }, 480);
+    }
   });
   const endPointer = e => {
     pts.delete(e.pointerId);
     if (pinch && pts.size < 2) { pinch = null; down = null; svg.classList.remove('panning'); return true; }
     return false;
   };
-  svg.addEventListener('pointercancel', e => { endPointer(e); layDrag = null; down = null; svg.classList.remove('panning'); });
+  svg.addEventListener('pointercancel', e => { clearTimeout(lpT); endPointer(e); layDrag = null; down = null; svg.classList.remove('panning'); });
   svg.addEventListener('pointermove', e => {
     if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (layDrag) { if (!layDrag.moved && Math.hypot(e.clientX - layDrag.x, e.clientY - layDrag.y) > 8) { layDrag.moved = true; svg.style.cursor = 'grabbing'; } return; }
@@ -10126,7 +10178,7 @@ const TerrainArt = (() => {
     }
     if (down) {
       const dx = e.clientX - down.x, dy = e.clientY - down.y;
-      if (!down.moved && Math.hypot(dx, dy) > (e.pointerType === 'touch' ? 12 : 6)) { down.moved = true; svg.classList.add('panning'); }
+      if (!down.moved && Math.hypot(dx, dy) > (e.pointerType === 'touch' ? 12 : 6)) { down.moved = true; clearTimeout(lpT); svg.classList.add('panning'); }
       if (down.moved) { const m = svg.getScreenCTM(); vb.x = down.vx - dx / m.a; vb.y = down.vy - dy / m.d; setVB(); }
       return;
     }
@@ -10137,6 +10189,7 @@ const TerrainArt = (() => {
     hoverEl.setAttribute('transform', `translate(${x},${y})`); hoverEl.setAttribute('visibility', 'visible');
   });
   svg.addEventListener('pointerup', e => {
+    clearTimeout(lpT);
     if (endPointer(e) || pts.size) return;
     if (layDrag) {
       const ld = layDrag; layDrag = null; svg.style.cursor = '';
@@ -10157,6 +10210,7 @@ const TerrainArt = (() => {
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
   let lastTouchEnd = 0;
   document.addEventListener('touchend', e => { const now = Date.now(); if (now - lastTouchEnd < 320) e.preventDefault(); lastTouchEnd = now; }, { passive: false });
+  svg.addEventListener('contextmenu', e => e.preventDefault());
   svg.addEventListener('pointerleave', () => { if (hoverEl) hoverEl.setAttribute('visibility', 'hidden'); });
 
   // ---------- wiring ----------
