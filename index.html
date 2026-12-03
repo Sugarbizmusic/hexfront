@@ -472,7 +472,7 @@ button.wide { width: 100%; padding: 13px 12px; border-radius: 8px; }
 .setupp .sumin { padding: 2px 10px; background: transparent; }
 .setupp.min .sul, .setupp.min .sun { display: none; }
 .setupp .sul { display: grid; gap: 4px; }
-.setupp .sul button { display: grid; grid-template-columns: 14px 1fr; gap: 10px; align-items: start; text-align: left; text-transform: none; padding: 8px; background: var(--panel-2); border: 1px solid transparent; }
+.setupp .sul button { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; text-align: left; text-transform: none; padding: 8px; background: var(--panel-2); border: 1px solid transparent; }
 .setupp .sul button[aria-pressed="true"] { border-color: #2f8a4a; background: rgba(47,138,74,.18); }
 .setupp .sw { display: block; width: 14px; height: 14px; border-radius: 3px; margin-top: 2px; border: 1px solid rgba(0,0,0,.5); }
 .setupp b { display: block; font: 600 14.5px/1.15 var(--ui); }
@@ -480,6 +480,7 @@ button.wide { width: 100%; padding: 13px 12px; border-radius: 8px; }
 .setupp .sun { margin: 0; font-size: 12.5px; color: var(--muted); }
 .setupp .sub { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (max-width: 700px) { .setupp { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 55%; } }
+.insig { display: block; }
 /* View menu (ZOC, Supply, Moves) */
 .viewmenu { position: fixed; z-index: 30; width: 250px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 14px 40px rgba(0,0,0,.55); padding: 8px; display: grid; gap: 4px; }
 .viewmenu[hidden] { display: none; }
@@ -7550,7 +7551,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.52.0', BUILD = '2026-12-03';
+  const VERSION = '0.52.1', BUILD = '2026-12-03';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -7806,12 +7807,39 @@ const TerrainArt = (() => {
     if (opts.oos) { const n = opts.oosT >= 2 ? String(opts.oosT) : ''; g += `<g transform="translate(${-h + 1},${-h + 1})"><circle r="${n ? 7.5 : 6.5}" fill="#c4412d" stroke="#1a1e18" stroke-width="1.2"/><text y="3.4" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="${n ? 8.5 : 10}" fill="#fff">S${n}</text></g>`; }
     if (marks) g += `<g class="cmark">${campMarks(u, h, ink)}</g>`;
     if (u.type === 'drn' && !opts.ghost && opts.pips) g += dronePips(u, h);
-    if (u.div && !opts.ghost && state && sc().divisions && sc().divisions[u.div]) { const dv = sc().divisions[u.div]; g += `<g class="cmark"><path d="M${h - 13} ${-h}H${h - 3}Q${h} ${-h} ${h} ${-h + 3}V${-h + 8}H${h - 13}Z" fill="${dv.color}" stroke="#1a1e18" stroke-width=".7"/><text x="${h - 6.5}" y="${-h + 6.2}" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="5.6" fill="#1a1e18">${esc(u.div.replace(/ID|AD|CD/, m => m[0]))}</text></g>`; }
+    if (u.div && !opts.ghost && state && sc().divisions && sc().divisions[u.div]) g += `<g class="cmark" transform="translate(${h - 1.5},${-h + 2.5})"><g class="lod-near">${insignia(u.div, 13)}</g><g class="lod-far">${insignia(u.div, 15, true)}</g></g>`;
     if (u.dig) g += `<g transform="translate(${-h + 1},${h - 1})">${digBadge(u.dig === 'dug', 7.2)}</g>`;
     // XP / Fatigue / Morale views recolour a ring just outside the counter
     if (opts.vring) g += opts.vring(z);
     return g + '</g>';
   }
+  // Division insignia (v0.52.1), drawn as small vector icons after the real shoulder patches, simplified to read at counter size.
+  // Each is drawn in a box about 24 x 26 centred on 0,0. INSIG_SOLID is the plain shape and colour used at medium zoom.
+  const SHIELD = 'M-10 -12H10V1C10 7.5 5 11 0 13.5C-5 11 -10 7.5 -10 1Z';
+  const INSIG = {
+    // 1st Infantry Division, the Big Red One: a red 1 on an olive drab shield
+    '1ID': `<path d="${SHIELD}" fill="#56653a" stroke="#1a1e18" stroke-width="1.4"/><path d="M-2.2 -6.8L2.6 -8.6V7.8H-1.6V-3.4L-3.8 -2.6Z" fill="#c8202a"/>`,
+    // 1st Armored Division, Old Ironsides: the yellow, blue and red triangle with a black 1
+    '1AD': `<path d="M0 -12.5L12.2 10.5H-12.2Z" fill="#2c4fa3"/><path d="M0 -12.5L6.1 -1H-6.1Z" fill="#f2c230"/><path d="M0 -1H6.1L12.2 10.5H0Z" fill="#c8202a"/><path d="M0 -12.5L12.2 10.5H-12.2Z" fill="none" stroke="#1a1e18" stroke-width="1.4"/><path d="M-1.3 0.6L1.6 -0.5V8.4H-1.3Z" fill="#111"/>`,
+    // 4th Infantry Division, Ivy: four green ivy leaves on a khaki diamond
+    '4ID': `<path d="M0 -13L13 0L0 13L-13 0Z" fill="#cdbb83" stroke="#1a1e18" stroke-width="1.4"/><g fill="#2f7a35">${[0, 90, 180, 270].map(a => `<path transform="rotate(${a})" d="M0 -1.6C-3 -3.2 -3 -7.4 0 -9.6C3 -7.4 3 -3.2 0 -1.6Z"/>`).join('')}</g><circle r="1.4" fill="#2f7a35"/>`,
+    // 30th Infantry Division, Old Hickory: the red-ringed blue oval with the O H monogram
+    '30ID': `<ellipse rx="9.2" ry="12.2" fill="#1f45a0" stroke="#c8202a" stroke-width="2.6"/><ellipse rx="9.2" ry="12.2" fill="none" stroke="#1a1e18" stroke-width=".8"/><ellipse rx="4.4" ry="6.4" fill="none" stroke="#f3efe2" stroke-width="1.7"/><path d="M-2.2 -3.4V3.4M2.2 -3.4V3.4M-2.2 0H2.2" stroke="#f3efe2" stroke-width="1.4"/>`,
+    // 1st Cavalry Division, the First Team: the big yellow shield, black bend and horse's head
+    '1CD': `<path d="M-11 -12.5H11V0C11 7 5.5 11 0 13.8C-5.5 11 -11 7 -11 0Z" fill="#f2c230" stroke="#1a1e18" stroke-width="1.4"/><path d="M-11 -7L8 12.5L10.4 8.6L-7.6 -12.5Z" fill="#111"/><path d="M3.6 -9.5L6.8 -10.6L8.6 -7.2L9.4 -3.6L7.4 -2.6L6.4 -4.8L4.4 -4.4L2.6 -6.2Z" fill="#111"/>`,
+    // 3rd Infantry Division, Rock of the Marne: three white diagonal stripes on a blue square
+    '3ID': `<rect x="-11" y="-11" width="22" height="22" fill="#1f45a0" stroke="#1a1e18" stroke-width="1.4"/><path d="M-11 -6.2L-6.2 -11H-2.4L-11 -2.4ZM-11 2.4L2.4 -11H6.2L-11 6.2ZM-6.2 11L11 -6.2V-2.4L-2.4 11ZM2.4 11L11 2.4V6.2L6.2 11Z" fill="#f3efe2"/>`,
+  };
+  const INSIG_SOLID = { '1ID': ['shield', '#56653a'], '1AD': ['tri', '#f2c230'], '4ID': ['diamond', '#2f7a35'], '30ID': ['oval', '#1f45a0'], '1CD': ['shield', '#f2c230'], '3ID': ['square', '#1f45a0'] };
+  const solidShape = (k, col) => ({ tri: `<path d="M0 -12.5L12.2 10.5H-12.2Z"`, diamond: `<path d="M0 -13L13 0L0 13L-13 0Z"`, oval: `<ellipse rx="9.6" ry="12.4"`, square: `<rect x="-11" y="-11" width="22" height="22"` }[k] || `<path d="${SHIELD}"`) + ` fill="${col}" stroke="#1a1e18" stroke-width="1.6"/>`;
+  // an invented division (no patch on file): a shield in its colour with its number
+  const insigFallback = (id, col) => `<path d="${SHIELD}" fill="${col || '#888'}" stroke="#1a1e18" stroke-width="1.4"/><text y="4" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="10" fill="#1a1e18">${esc(String(id).replace(/\D+/g, '') || '?')}</text>`;
+  function insignia(id, size, solid) {
+    const dv = (sc().divisions || {})[id] || {}, k = size / 26;
+    const body = solid ? solidShape(...(INSIG_SOLID[id] || ['shield', dv.color || '#888'])) : INSIG[id] || insigFallback(id, dv.color);
+    return `<g transform="scale(${k.toFixed(3)})">${body}</g>`;
+  }
+  const insigSVG = (id, px) => `<svg class="insig" viewBox="-14 -14 28 28" width="${px}" height="${px}" aria-hidden="true">${insignia(id, 26)}</svg>`;
   // Entrenchment badge: a shield in a circle, green once dug in, amber while digging in.
   function digBadge(dug, r = 7.2) {
     const k = r / 7.2;
@@ -8506,7 +8534,7 @@ const TerrainArt = (() => {
     const flag = nat ? natFlagSVG(nat.flag, 'cflag') : flagSVG(u.side).replace('class="flag"', 'class="cflag"');
     const dvd = u.div && sc().divisions ? sc().divisions[u.div] : null;
     const sub = `${nat ? nat.name : sd.name} • ${t.name}${dvd ? ` • ${dvd.name.replace(/ \(.*\)$/, '')}` : ''}`;
-    return `<div class="uc-h"><div class="uc-tile">${miniCounter(u, 46, f)}${flag}</div><div class="uc-nm"><b>${esc(fname(u))}</b><small>${esc(sub)}</small></div>${where === 'pop' ? '<button type="button" class="pop-x uc-x" data-pop="close" aria-label="Close">×</button>' : ''}</div>
+    return `<div class="uc-h"><div class="uc-tile">${miniCounter(u, 46, f)}${flag}${dvd ? `<span title="${esc(dvd.name)}">${insigSVG(u.div, 30)}</span>` : ''}</div><div class="uc-nm"><b>${esc(fname(u))}</b><small>${esc(sub)}</small></div>${where === 'pop' ? '<button type="button" class="pop-x uc-x" data-pop="close" aria-label="Close">×</button>' : ''}</div>
       <div class="strow">${st('Attack', f.a, base.a)}${st('Defense', dv ? dv.d : f.d, base.d)}${st('Move', f.m, base.m)}
         <div class="si big" title="${esc(tname)}${hi.river ? ' + river' : ''}"><svg viewBox="-12 -12 24 24" aria-hidden="true"><polygon points="${hexPts(0, 0, 10.5)}" fill="${tcol}" stroke="#1a1e18" stroke-width="1"/>${hi.river ? '<path d="M-7 4q4-5 7-1t7-3" stroke="#4a82a9" stroke-width="1.8" fill="none"/>' : ''}</svg><small>${esc(tname)}</small></div>
         <div class="si big" title="${dig[0]}"><svg viewBox="-12 -12 24 24" aria-hidden="true">${dig[1]}</svg><small>${dig[0]}</small></div></div>
@@ -8958,7 +8986,7 @@ const TerrainArt = (() => {
     const item = (key, label, sub, sw) => `<button type="button" data-su="${key}" aria-pressed="${!!setupPick && `${setupPick.what}:${setupPick.id}` === key}">${sw}<span><b>${esc(label)}</b><small>${esc(sub)}</small></span></button>`;
     const sw = col => `<i class="sw" style="background:${col}"></i>`;
     setupEl.innerHTML = `<div class="suh"><b>Set-up · ${esc(sideOf(side).name)}</b><button type="button" class="sumin" data-su="min" aria-label="Show or hide the set-up panel">▾</button></div>
-      <div class="sul">${divs.map(d => item(`div:${d.id}`, d.name.replace(/ \(.*\)$/, ''), `${d.kind === 'arm' ? 'Armored' : d.kind === 'mech' ? 'Mechanized' : 'Infantry'} division: click, then a hex 3+ behind the front`, sw(d.color))).join('')}
+      <div class="sul">${divs.map(d => item(`div:${d.id}`, d.name.replace(/ \(.*\)$/, ''), `${d.kind === 'arm' ? 'Armored' : d.kind === 'mech' ? 'Mechanized' : 'Infantry'} division: click, then a hex 3+ behind the front`, insigSVG(d.id, 22))).join('')}
       ${engs.map(u => item(`unit:${u.id}`, fname(u), 'Engineers: 2+ hexes behind the front', sw('#8d9389'))).join('')}
       ${pars.map(u => item(`unit:${u.id}`, fname(u), 'Partisans: your area, or enemy land away from towns (1 in 3 spotted on turn 1)', sw('#5d625b'))).join('')}</div>
       <p class="sun">Everything else is placed for you. Hold (or click) a unit for pre-battle orders: Entrench, Blow bridge, engineer work.</p>
