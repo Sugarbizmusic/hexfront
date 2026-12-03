@@ -187,9 +187,12 @@ aside h3, .pane h3 { margin: 0 0 10px; font: 600 13px/1 var(--ui); text-transfor
 .crtrow .E { color: var(--signal); }
 .crtrow div.hit { outline: 2px solid var(--signal); background: #3a3a22; }
 .atklist { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 2px; font: 500 15px/1.2 var(--ui); }
-.atklist li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 4px; background: var(--panel-2); cursor: pointer; }
+.atklist li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 4px; background: var(--panel-2); cursor: pointer; }
+.atklist li svg { flex: none; }
+.atklist li .t { flex: 1; min-width: 0; }
+.atklist li.total { cursor: pointer; }
 .atklist li.off { opacity: .45; text-decoration: line-through; }
-.atklist li.total { background: transparent; cursor: default; border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; }
+.atklist li.total { background: transparent; border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .row button { flex: 1; }
 .result { background: var(--panel-2); border-radius: 4px; padding: 8px 10px; margin-bottom: 10px; font: 500 15px/1.3 var(--ui); }
@@ -5155,6 +5158,7 @@ const Engine = (() => {
       let col = 0; for (let i = 0; i < THR.length; i++) if (ratio >= THR[i]) col = i;
       const die = roll(s), res = BOMBARD[col][die - 1];
       out.strike = { ...out.strike, unit: tgt.id, die, res, col, att: AF.bombA, def: dv.d };
+      if (s.camp || s.fatigue) tgt.exert = true;   // v0.54.3: a bombing run tires its target, hit or miss
       if (tgt.dig) { tgt.dig = null; log(s, 'loss', `${unitLabel(s, tgt)}: entrenchment destroyed by bombing`); }
       log(s, 'combat', `${q.name} bombs ${unitLabel(s, tgt)} at ${COLS[col]} odds: rolled ${die}, ${res === 'B1' ? 'a hit' : 'a miss'}`);
       if (res === 'B1') loseStep(s, tgt);
@@ -6106,6 +6110,7 @@ const Engine = (() => {
         const die = roll(s), res = CRT[o.fin][die - 1];
         const stepsBefore = new Map([...us, tgt].map(u => [u.id, u.steps]));
         if (s.camp) [...us, tgt].forEach(u => { u.cmb = s.turn; });
+        if ((s.camp || s.fatigue) && (o.bombard || us.some(u => TYPES[u.type].range))) tgt.exert = true;   // v0.54.3: shelling and drone strikes tire the target, hit or miss
         // an attack drone unit tires only when it flies two or more strikes in a turn
         if (s.camp || s.fatigue) us.forEach(u => { if (u.type !== 'drn' || (u.struck || 0) >= 1) u.exert = true; });
         us.forEach(u => { spend(s, u); if (u.dig && !TYPES[u.type].range) u.dig = null; });
@@ -8008,7 +8013,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.54.2', BUILD = '2026-12-03';
+  const VERSION = '0.54.3', BUILD = '2026-12-03';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -9222,11 +9227,11 @@ const TerrainArt = (() => {
     const elig = E.eligibleAttackers(state, target), ids = [...atk].filter(id => elig.includes(id));
     const o = E.oddsFor(state, target, ids), tgt = E.occMap(state).get(target);
     if (!tgt) { target = null; atk.clear(); return renderCombat(); }
-    const list = elig.map(id => { const u = E.byId(state, id), av = E.attackValue(state, u), rng = E.dist([u.c, u.r], [tgt.c, tgt.r]) > 1; return `<li data-atk="${id}" class="${atk.has(id) ? '' : 'off'}"><span>${esc(fname(u))}${rng ? ' (firing from range)' : ''}${E.highGround(state, u) ? ' · high ground +1' : ''}${u.oos ? ' · out of supply, halved' : ''}${E.attackMods(state, u).map(x => ` · ${x.what} ${x.mul > 1 ? '+' : '−'}${Math.round(Math.abs(x.mul - 1) * 100)}%`).join('')}</span><b>${fmtN(av)}</b></li>`; }).join('');
+    const list = elig.map(id => { const u = E.byId(state, id), av = E.attackValue(state, u), rng = E.dist([u.c, u.r], [tgt.c, tgt.r]) > 1; return `<li data-atk="${id}" class="${atk.has(id) ? '' : 'off'}">${miniCounter(u, 40)}<span class="t">${esc(fname(u))}${rng ? ' (firing from range)' : ''}${E.highGround(state, u) ? ' · high ground +1' : ''}${u.oos ? ' · out of supply, halved' : ''}${E.attackMods(state, u).map(x => ` · ${x.what} ${x.mul > 1 ? '+' : '−'}${Math.round(Math.abs(x.mul - 1) * 100)}%`).join('')}</span><b>${fmtN(av)}</b></li>`; }).join('');
     const fin = o.fin >= 0 ? E.COLS[o.fin] : '—';
     const defTxt = o.parts.length ? `defense ${o.defBase} ${o.parts.map(p => `+${p.pct}% ${p.what}`).join(', ')} = ${fmtN(o.def)}` : `defense ${o.def}`;
     const arts = elig.filter(id => E.TYPES[E.byId(state, id).type].range);
-    el.innerHTML = `<ul class="atklist">${list}<li class="total"><span>Against ${esc(fname(tgt))} (${esc(defTxt)})</span><b>${fmtN(o.att)} : ${fmtN(o.def)}</b></li></ul>
+    el.innerHTML = `<ul class="atklist">${list}<li class="total" data-foe="${tgt.id}">${miniCounter(tgt, 40)}<span class="t">Against ${esc(fname(tgt))} (${esc(defTxt)})</span><b>${fmtN(o.att)} : ${fmtN(o.def)}</b></li></ul>
       <div class="odds"><b>${fin}</b>${o.bombard ? '<span class="mode">Bombardment</span>' : ''}<span>odds${(tgt.oosT || 0) >= E.OOS.defHalf ? ' · defender cut off, defense halved' : ''}${o.assault ? ' · engineers: entrenchment and fortifications ignored' : ''}</span></div>
       ${o.fin >= 0 ? `<p class="empty" style="margin:0 0 6px">If you roll:</p>${crtCells(o.bombard ? E.BOMBARD : E.CRT, o.fin)}` : ''}
       ${o.dug && o.bombard ? '<p class="empty" style="color:var(--ok);margin-bottom:8px">Shelling will destroy its entrenchment, hit or miss.</p>' : ''}
@@ -9835,7 +9840,10 @@ const TerrainArt = (() => {
         if (!rr.error) { fxBusy = true; const u = E.byId(state, po.unit); (async () => { try { render(); await flyAlong([rr.from, rr.to], sideOf(u.side).color, true); } finally { fxBusy = false; render(); } })(); }
       }
       else if (po.hexes.includes(k)) { const rr = act({ t: 'work', unit: po.unit, task: po.task, hex: [c, r] }); if (!rr.error) toast2(`Orders given: ${po.verb} hex ${hexId(c, r)}. Undo if that was a slip.`); }
-      else { toast('Cancelled: that hex was not one of the lit ones.'); render(); }
+      else {
+        const pu = E.byId(state, po.unit), far = po.task === 'rebase' && pu && E.airfieldHexes(state, pu.side).some(h => h[0] === c && h[1] === r) ? E.dist([pu.c, pu.r], [c, r]) : 0;
+        toast(far > E.REBASE_R ? `Too far: that airfield is ${far} hexes away and a helicopter can rebase at most ${E.REBASE_R} hexes. Rebase in stages.` : 'Cancelled: that hex was not one of the lit ones.'); render();
+      }
       return;
     }
     if (mode === 'afcap' || mode === 'afbomb') { if (afMine()) confirmSortie(mode, c, r); else { mode = null; render(); } return; }
@@ -10552,7 +10560,12 @@ const TerrainArt = (() => {
     const c = carryCtx, sd = c.humans[c.at];
     if (!sd) { const entries = {}; for (const x of ['A', 'B']) entries[x] = (c.entries[x] || []).map(it => ({ units: E.carrySnapshot(state, it.units) })); nextBattle(entries, c.met); return; }
     const lim = E.carryLimit(state, sd, c.met[sd]), list = E.carryList(state, sd), n = c.ids[sd].size;
-    const rows = list.map(it => `<button type="button" data-cv="ctog" data-id="${esc(it.id)}" style="display:block;width:100%;margin:4px 0;padding:8px 12px;text-align:left;${c.ids[sd].has(it.id) ? 'background:#3b3a22;border-color:#e0a526' : ''}"><b style="display:block">${it.kind === 'div' ? '★ ' : ''}${esc(it.label)}</b><small>${it.kind === 'div' ? 'whole division, 4 units, one pick' : esc((E.TYPES[(E.byId(state, it.units[0]) || {}).type] || {}).name || '')}</small></button>`).join('');
+    const C = E.CAMP, xpOf = u => `${C.xpName[u.lvl ?? 1] || ''}${u.lvl < C.xpMax ? ` ${u.xp || 0}/${C.xpNeed[u.lvl ?? 1]}` : ''}`;
+    const rows = list.map(it => {
+      const us = it.units.map(id => E.byId(state, id)).filter(Boolean);
+      const tiles = us.map(u => `<span style="display:inline-flex;flex-direction:column;align-items:center;gap:1px;font:600 11px/1.1 var(--ui);color:var(--muted,#a9a89a);text-transform:none">${miniCounter(u, 52)}<span>${esc(xpOf(u))}</span></span>`).join('');
+      return `<button type="button" data-cv="ctog" data-id="${esc(it.id)}" style="display:flex;align-items:center;gap:12px;width:100%;margin:4px 0;padding:8px 12px;text-align:left;${c.ids[sd].has(it.id) ? 'background:#3b3a22;border-color:#e0a526' : ''}"><span style="display:flex;gap:6px;flex:none">${tiles}</span><span style="flex:1;min-width:0"><b style="display:block">${it.kind === 'div' ? '★ ' : ''}${esc(it.label)}</b><small>${it.kind === 'div' ? 'whole division, 4 units, one pick' : esc((E.TYPES[(us[0] || {}).type] || {}).name || '')}</small></span></button>`;
+    }).join('');
     cover(`<div class="kicker">${esc(sideOf(sd).name)} · veterans</div><h2>Choose units to carry over</h2><p>Pick up to ${lim}${c.met[sd] ? ' (your secret objective earned one extra)' : ''}. They join the next battle at full strength, a rank higher, in place of base units of the same kind. A division counts as one pick while all four of its units survive. Picked: ${n} of ${lim}.</p>
       <div class="srows" style="max-height:44vh;overflow:auto;text-align:left">${rows || '<p class="empty">No units survived to carry over.</p>'}</div>
       <div class="row"><button type="button" class="primary" data-cv="cdone">Continue</button></div>`, true);
@@ -11345,6 +11358,8 @@ const TerrainArt = (() => {
     if (!isAI('A')) { if (hasAI()) { smartFit(); toast2(`Your turn: ${sideOf('A').name}`); } else showHandoff('Turn 1 · New game'); }
   });
   $('combat').addEventListener('click', e => {
+    const foe = e.target.closest('[data-foe]');
+    if (foe && target) { const t2 = E.byId(state, Number(foe.dataset.foe)); if (t2) centerOn(t2.c, t2.r); return; }
     const li = e.target.closest('[data-atk]');
     if (li && target) { const id = Number(li.dataset.atk); atk.has(id) ? atk.delete(id) : atk.add(id); render(); return; }
     const b = e.target.closest('button'); if (!b) return;
@@ -11461,7 +11476,7 @@ const TerrainArt = (() => {
   }
   window.claude?.hot?.snapshot?.(() => ({ state }));
   window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-  window.Hexfront = { get state() { return state; }, act, setState, openBrief, fx: { airMission, heli }, openTray, center, get S() { return S; } };
+  window.Hexfront = { get state() { return state; }, act, setState, openBrief, fx: { airMission, heli }, startCarry, showWinner, openTray, center, get S() { return S; } };
 })();
 
 </script>
