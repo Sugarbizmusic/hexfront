@@ -465,6 +465,21 @@ button.wide { width: 100%; padding: 13px 12px; border-radius: 8px; }
 .sidepanel .ix { position: absolute; right: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); font-size: 20px; padding: 0; line-height: 1; }
 .sidepanel .ihead h3 { font-size: 22px; }
 .sidepanel .ibtns { grid-auto-flow: row; }
+.setupp { position: absolute; left: 12px; top: 12px; z-index: 14; width: 300px; max-height: calc(100% - 24px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 14px 40px rgba(0,0,0,.5); padding: 12px; display: grid; gap: 8px; }
+.setupp[hidden] { display: none; }
+.setupp .suh { display: flex; justify-content: space-between; align-items: center; }
+.setupp .suh b { font: 700 13px/1 var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--signal); }
+.setupp .sumin { padding: 2px 10px; background: transparent; }
+.setupp.min .sul, .setupp.min .sun { display: none; }
+.setupp .sul { display: grid; gap: 4px; }
+.setupp .sul button { display: grid; grid-template-columns: 14px 1fr; gap: 10px; align-items: start; text-align: left; text-transform: none; padding: 8px; background: var(--panel-2); border: 1px solid transparent; }
+.setupp .sul button[aria-pressed="true"] { border-color: #2f8a4a; background: rgba(47,138,74,.18); }
+.setupp .sw { display: block; width: 14px; height: 14px; border-radius: 3px; margin-top: 2px; border: 1px solid rgba(0,0,0,.5); }
+.setupp b { display: block; font: 600 14.5px/1.15 var(--ui); }
+.setupp small { display: block; margin-top: 2px; font: 500 12px/1.25 var(--ui); color: var(--muted); }
+.setupp .sun { margin: 0; font-size: 12.5px; color: var(--muted); }
+.setupp .sub { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 700px) { .setupp { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 55%; } }
 /* View menu (ZOC, Supply, Moves) */
 .viewmenu { position: fixed; z-index: 30; width: 250px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 14px 40px rgba(0,0,0,.55); padding: 8px; display: grid; gap: 4px; }
 .viewmenu[hidden] { display: none; }
@@ -4538,9 +4553,10 @@ const Engine = (() => {
     s.density = opts.density === 'light' ? 'light' : 'dense';
     if (s.density === 'light') thinOut(s, sc);
     if (sc.autoPlace) { autoPlace(s, sc, 'A'); autoPlace(s, sc, 'B'); if (s.kind === 'theater') scatterPartisans(s, sc, getMap(s.scen)); refreshSupply(s); }
+    if (sc.autoPlace && s.kind === 'theater' && opts.setup !== false) s.phase = 'setup';
     refreshSupply(s);
     updateSeen(s);
-    log(s, 'turn', `Turn 1: ${sc.sides.A.name} to move`);
+    log(s, 'turn', s.phase === 'setup' ? `${sc.sides.A.name} set-up` : `Turn 1: ${sc.sides.A.name} to move`);
     return s;
   }
 
@@ -4785,7 +4801,7 @@ const Engine = (() => {
   const masked = u => ({ id: u.id, side: u.side, type: 'unk', c: u.c, r: u.r, name: '', full: '', nat: '', steps: 2, moved: false, attacked: false, oos: false, oosT: 0, dig: null, fat: 0, mor: 0, lvl: 1, xp: 0, partial: true });
   function sightBonus(m, u) { return ['hel'].includes(TYPES[u.type].sym) ? 0 : ((TERRAIN[m.terr[K(u.c, u.r)]] || {}).sight || 0); }
   // partisans (hides) can only be seen by an enemy unit right next to them
-  function lurks(s, side, u) { return TYPES[u.type].hides && !getMap(s.scen).cities[K(u.c, u.r)] && !s.units.some(o => o.side === side && dist([o.c, o.r], [u.c, u.r]) <= 1); }
+  function lurks(s, side, u) { return TYPES[u.type].hides && !(u.exposed && s.turn <= 1) && !getMap(s.scen).cities[K(u.c, u.r)] && !s.units.some(o => o.side === side && dist([o.c, o.r], [u.c, u.r]) <= 1); }
   function canSee(s, side, u) { return !s.fog || u.side === side || (visibleHexes(s, side).has(K(u.c, u.r)) && !lurks(s, side, u)); }
   // seen[side]: enemies that were in sight and have since vanished (shown as faded "last seen" ghosts).
   // spot[side]: where each currently visible enemy is, so we know its last position once it slips away.
@@ -5110,13 +5126,14 @@ const Engine = (() => {
     }
   }
   // Orders that take time finish at the start of the side's turn: engineers' bridges, forts and mines, partisans seizing a city.
-  function finishWorks(s, side) {
-    const W = s.camp || s.works;
-    for (const u of s.units) {
-      if (u.side !== side || !u.work) continue;
+  function finishWorks(s, side) { for (const u of s.units) if (u.side === side && u.work) finishWork(s, u); }
+  // one unit's work order advances a turn: done, or (forts, seizing a city) one turn closer
+  function finishWork(s, u) {
+    const W = s.camp || s.works, side = u.side;
+    {
       const wk = u.work, k = K(...wk.hex);
-      if (wk.from !== K(u.c, u.r)) { u.work = null; continue; }
-      if ((wk.task === 'fortify' || wk.task === 'seize') && --wk.left > 0) continue;
+      if (wk.from !== K(u.c, u.r)) { u.work = null; return; }
+      if ((wk.task === 'fortify' || wk.task === 'seize') && --wk.left > 0) return;
       if (wk.task === 'helobase') { s.air = s.air || []; s.air.push({ id: Math.max(0, ...s.air.map(x => x.id || 0)) + 1, c: u.c, r: u.r, k: 'H', side, name: 'Helo base' }); log(s, 'move', `${unitLabel(s, u)} completes a forward helo base`); }
       if (wk.task === 'bridge') { W.bridges[k] = 1; delete W.blown[k]; log(s, 'move', `${unitLabel(s, u)} bridges the river in hex ${String(wk.hex[0] + 1).padStart(2, '0')}${String(wk.hex[1] + 1).padStart(2, '0')}`); }
       if (wk.task === 'fortify') { W.forts[k] = 1; log(s, 'move', `${unitLabel(s, u)} completes fortifications`); }
@@ -5188,6 +5205,28 @@ const Engine = (() => {
     if (!s.camp && !s.works) return [];
     const m = getMap(s.scen), B = CAMP.intelBlock, sc = SCEN[s.scen], out = [];
     const mine = s.units.filter(u => u.side === side), pt = sc.campaign && sc.campaign.partisans, iseed = s.camp ? s.camp.iseed : (s.iseed ??= (s.rng * 7919 + 17) >>> 0);
+    if (sc.zone) {
+      // theater maps (v0.52, user's note): an overview, not a count: the enemy's area cut into a 3x3 grid, one badge per part,
+      // banded against the enemy's average strength per part, and blurred (±1) where none of our units is near
+      const foe = other(side), cells = [];
+      let c0 = 1e9, c1 = -1, r0 = 1e9, r1 = -1;
+      for (let r = 0; r < m.H; r++) for (let c = 0; c < m.W; c++) if (zoneOf(sc, c, r) === foe) { c0 = Math.min(c0, c); c1 = Math.max(c1, c); r0 = Math.min(r0, r); r1 = Math.max(r1, r); }
+      if (c1 < 0) return [];
+      const str = u => (TYPES[u.type].a + TYPES[u.type].d) * u.steps / 2, foes = s.units.filter(u => u.side === foe && !u.fixed);
+      const avg = foes.reduce((t, u) => t + str(u), 0) / 9 || 1;
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+        const cc0 = Math.floor(c0 + (c1 - c0 + 1) * i / 3), cc1 = Math.floor(c0 + (c1 - c0 + 1) * (i + 1) / 3) - 1, rr0 = Math.floor(r0 + (r1 - r0 + 1) * j / 3), rr1 = Math.floor(r0 + (r1 - r0 + 1) * (j + 1) / 3) - 1;
+        let n = 0, sx = 0, sy = 0;
+        for (let r = rr0; r <= rr1; r++) for (let c = cc0; c <= cc1; c++) if (zoneOf(sc, c, r) === foe) { n++; sx += c; sy += r; }
+        if (n < 4) continue;   // hardly any enemy land in this part of the box
+        const st = foes.filter(u => u.c >= cc0 && u.c <= cc1 && u.r >= rr0 && u.r <= rr1).reduce((t, u) => t + str(u), 0);
+        let band = st === 0 ? 0 : st < avg * 0.6 ? 1 : st < avg * 1.4 ? 2 : 3;
+        const mx = Math.round(sx / n), my = Math.round(sy / n);
+        if (!mine.some(u => dist([u.c, u.r], [mx, my]) <= 6)) { let h = (iseed ^ (s.turn * 2654435761) ^ (cc0 * 97 + rr0 * 131)) >>> 0; h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0; band = Math.max(0, Math.min(3, band + (h % 3) - 1)); }
+        cells.push({ c: cc0, r: rr0, w: cc1 - cc0 + 1, h: rr1 - rr0 + 1, band, at: [mx, my], zone: foe });
+      }
+      return cells;
+    }
     const exactAll = pt && pt.side === side && s.turn >= pt.from;
     for (let r0 = 0; r0 < m.H; r0 += B) for (let c0 = 0; c0 < m.W; c0 += B) {
       let str = 0;
@@ -5280,9 +5319,77 @@ const Engine = (() => {
   // ---------- actions ----------
   // Every change goes through apply(). Returns {ok} or {error}. Errors never mutate.
   function apply(s, a) {
+    // in the set-up phase only set-up actions and pre-battle orders (entrench, engineer and partisan work, hold fire) are allowed
+    if (s.phase === 'setup' && !['setup_place', 'setup_auto', 'setupDone', 'entrench', 'work', 'hold'].includes(a.t)) return { error: 'Finish the set-up first.' };
     const r = applyCore(s, a);
+    if (!r.error && s.phase === 'setup' && a.t === 'work') {
+      // the set-up counts as one turn of work: one-turn jobs are done when the battle starts; forts still need another turn
+      const u = byId(s, a.unit); if (u && u.work) finishWork(s, u);
+      if (u) { u.moved = false; u.mvd = false; }
+    }
     if (!r.error) updateSeen(s);
     return r;
+  }
+  // ---------- set-up phase (v0.52, theater maps) ----------
+  // Each human side places its divisions (one click: the 4 units fill the best defensive hexes round it, 3+ hexes behind the front),
+  // its engineers (2+ hexes back) and its partisans (anywhere in its own area, or in enemy land away from cities, where they may be
+  // spotted on turn 1), and may give pre-battle orders. Everything else is already placed. A side, then B, then the battle.
+  const SETUP_ROLES = ['div', 'eng', 'par'];
+  function setupTargets(s, side, what, id) {
+    const sc = SCEN[s.scen], m = getMap(s.scen), dep = frontInfo(s, sc, side), out = [];
+    const mineIds = what === 'div' ? new Set(s.units.filter(u => u.side === side && u.div === id).map(u => u.id)) : new Set([id]);
+    const occ = new Map(); for (const u of s.units) if (!mineIds.has(u.id)) occ.set(K(u.c, u.r), u);
+    const foeNext = k => nbrs(m, ...P(k)).some(n => { const o = occ.get(K(...n)); return o && o.side !== side; });
+    const neutral = k => s.units.some(o => o.fixed && dist([o.c, o.r], P(k)) <= 1);
+    const u = what === 'unit' ? byId(s, id) : null;
+    for (let r = 0; r < m.H; r++) for (let c = 0; c < m.W; c++) {
+      const k = K(c, r); if (occ.has(k) || hexInfo(m, k).impass || zoneOf(sc, c, r) === '.' || neutral(k)) continue;
+      if (what === 'div') { if ((dep.get(k) ?? -1) >= 3) out.push(k); continue; }
+      if (!u) continue;
+      if (u.type === 'par') {
+        if (foeNext(k)) continue;
+        if (dep.has(k)) out.push(k);
+        else if (zoneOf(sc, c, r) !== side && !m.cities[k] && !nbrs(m, c, r).some(n => m.cities[K(...n)])) out.push(k);   // behind enemy lines, away from towns
+        continue;
+      }
+      if ((dep.get(k) ?? -1) >= 2) out.push(k);   // engineers: never on or next to the front line
+    }
+    return out;
+  }
+  function setupAction(s, a) {
+    if (s.phase !== 'setup') return { error: 'The set-up is over.' };
+    const sc = SCEN[s.scen], side = s.active;
+    if (a.t === 'setup_auto') {
+      for (const u of s.units) if (u.side === side && (u.role === 'div' || u.role === 'eng')) { u.c = -9; u.r = -9; }
+      autoPlace(s, sc, side, ['div', 'eng']);
+      log(s, 'move', `${sc.sides[side].name}: divisions and engineers placed automatically`);
+      return { ok: true };
+    }
+    if (a.t === 'setup_place') {
+      const what = a.what === 'div' ? 'div' : 'unit', id = what === 'div' ? a.div : a.unit;
+      if (!a.hex || !setupTargets(s, side, what, id).includes(K(...a.hex))) return { error: what === 'div' ? 'A division must start in your area, at least 3 hexes behind the front.' : 'That unit cannot start there.' };
+      if (what === 'div') {
+        const us = s.units.filter(u => u.side === side && u.div === id); if (!us.length) return { error: 'No such division.' };
+        for (const u of us) { u.c = -9; u.r = -9; }
+        const dep = frontInfo(s, sc, side), occ = new Set(s.units.map(u => K(u.c, u.r))), m = getMap(s.scen);
+        const ldir = vertical(sc) ? 0 : 1;
+        placeDivision(s, sc, side, us, { lo: -1e9, hi: 1e9 }, dep, occ, { latOf: k => P(k)[ldir], defOf: k => { const h2 = hexInfo(m, k); return (h2.city ? DEF.city : h2.t.def || 0) + (h2.river ? DEF.river : 0); } }, K(...a.hex));
+        log(s, 'move', `${(sc.divisions && sc.divisions[id] || { name: id }).name} deploys round hex ${hexName(a.hex)}`);
+      } else {
+        const u = byId(s, id); if (!u || u.side !== side) return { error: 'That is not your unit.' };
+        u.c = a.hex[0]; u.r = a.hex[1]; u.work = null;
+        u.behind = u.type === 'par' && zoneOf(sc, ...a.hex) !== side ? true : undefined;
+      }
+      refreshSupply(s);
+      return { ok: true };
+    }
+    // setupDone: partisans left behind enemy lines may be spotted (1 in 3) and stay visible through turn 1
+    for (const u of s.units) if (u.side === side && u.type === 'par' && u.behind) { if (rnd(s) < 1 / 3) { u.exposed = true; log(s, 'move', `${unitLabel(s, u)} spotted by the enemy as the battle opens`); } delete u.behind; }
+    for (const u of s.units) if (u.side === side) { u.moved = false; u.attacked = false; }
+    if (side === 'A') { s.active = 'B'; log(s, 'turn', `${sc.sides.B.name} set-up`); }
+    else { s.active = 'A'; s.phase = 'move'; log(s, 'turn', `Turn 1: ${sc.sides.A.name} to move`); }
+    refreshSupply(s);
+    return { ok: true };
   }
   function applyCore(s, a) {
     const sc = SCEN[s.scen];
@@ -5339,6 +5446,14 @@ const Engine = (() => {
         return { ok: true, bumped: !!bumped || !!ambusher, to, ambush: amb };
       }
       case 'entrench': {
+        if (s.phase === 'setup') {   // a pre-battle order: dug in when the battle starts
+          const u = byId(s, a.unit);
+          if (!u || u.side !== s.active) return { error: 'That is not your unit.' };
+          if (u.dig === 'dug') return { error: 'That unit is already entrenched.' };
+          if (u.type === 'hel' || u.fixed) return { error: 'That unit cannot dig in.' };
+          u.dig = 'dug'; log(s, 'move', `${unitLabel(s, u)} digs in before the battle`);
+          return { ok: true };
+        }
         if (s.phase !== 'move') return { error: 'Orders are given in the movement phase.' };
         if (s.pending) return { error: 'Finish the advance after combat first.' };
         const u = byId(s, a.unit);
@@ -5393,7 +5508,7 @@ const Engine = (() => {
       case 'work': {
         const W = s.camp || s.works;
         if (!W) return { error: 'Engineer work is for campaigns and theater maps.' };
-        if (s.phase !== 'move' || s.pending) return { error: 'Orders are given in the movement phase.' };
+        if ((s.phase !== 'move' && s.phase !== 'setup') || s.pending) return { error: 'Orders are given in the movement phase.' };
         const u = byId(s, a.unit), m = getMap(s.scen);
         if (!u || u.side !== s.active) return { error: 'That is not your unit.' };
         if (u.moved) return { error: 'That unit has already moved or been given orders this turn.' };
@@ -5661,6 +5776,7 @@ const Engine = (() => {
         return { ok: true };
       }
       case 'af_cap': case 'af_bomb': return afAction(s, a);
+      case 'setup_place': case 'setup_auto': case 'setupDone': return setupAction(s, a);
       case 'rebase': {
         const u = byId(s, a.unit);
         if (!u || u.side !== s.active || u.type !== 'hel') return { error: 'Pick one of your helicopters.' };
@@ -5719,7 +5835,7 @@ const Engine = (() => {
     return out;
   }
 
-  return { autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, TYPES, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, heloRange, heloBased, HELO_R, AF, afReady, afSorties, afBase, knownCap, capHit, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
+  return { setupTargets, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, TYPES, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, heloRange, heloBased, HELO_R, AF, afReady, afSorties, afBase, knownCap, capHit, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -6498,6 +6614,7 @@ const AI = (() => {
   }
 
   function takeTurn(real) {
+    if (real.phase === 'setup') return [{ t: 'setupDone' }];   // the computer keeps the automatic set-up
     if (depth === 0) {
       PR = PROFILES[(real.level && real.level[real.active]) || ENV.LEVEL || 'hard'] || PROFILES.hard;
       seed = (real.turn * 7919 + (real.active === 'B' ? 104729 : 0) + 17) | 0;
@@ -7433,7 +7550,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.51.0', BUILD = '2026-12-03';
+  const VERSION = '0.52.0', BUILD = '2026-12-03';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -8000,9 +8117,10 @@ const TerrainArt = (() => {
       for (const b of E.intel(state, who)) {
         if (!b.band) continue;
         let seen = 0, n = 0;
-        for (let r = b.r; r < b.r + b.h; r++) for (let c = b.c; c < b.c + b.w; c++) { n++; if (vis && vis.has(K(c, r))) seen++; }
+        for (let r = b.r; r < b.r + b.h; r++) for (let c = b.c; c < b.c + b.w; c++) { if (b.zone && E.zoneOf(sc(), c, r) !== b.zone) continue; n++; if (vis && vis.has(K(c, r))) seen++; }
         if (seen > n / 2) continue; // you can see most of it: the units themselves are on the map
-        const [x0, y0] = center(b.c, b.r), [x1, y1] = center(b.c + b.w - 1, b.r + b.h - 1), x = (x0 + x1) / 2, y = (y0 + y1) / 2;
+        const [x0, y0] = center(b.c, b.r), [x1, y1] = center(b.c + b.w - 1, b.r + b.h - 1);
+        const [x, y] = b.at ? center(...b.at) : [(x0 + x1) / 2, (y0 + y1) / 2];
         let bars = '';
         for (let i = 0; i < 3; i++) bars += `<rect x="${-40 + i * 9}" y="${5 - (i + 1) * 5}" width="6" height="${(i + 1) * 5}" rx="1" fill="${i < b.band ? '#e0563c' : 'rgba(255,255,255,.25)'}"/>`;
         o += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(S / 25).toFixed(2)})"><rect x="-48" y="-12" width="96" height="22" rx="5" fill="rgba(26,22,18,.9)" stroke="#e0563c" stroke-width="1.5"/>${bars}<text x="-9" y="4" font-family="${FONT}" font-weight="700" font-size="12" fill="#f2e6d0">${name[b.band]}</text></g>`;
@@ -8043,6 +8161,14 @@ const TerrainArt = (() => {
         const wet = E.supplyNet(v, who || state.active, { wx: 'mud' });
         for (const k of net.keys()) if (!wet.has(k)) { const [x, y] = center(...P(k)); o += `<circle cx="${x}" cy="${(y + S * 0.52).toFixed(1)}" r="4.6" fill="#d88a2a" stroke="#fff3dc" stroke-width="1.2"/>`; }
       }
+    }
+    if (state.phase === 'setup' && !isAI(state.active) && sc().zone) {
+      // set-up view: your area tinted, the front line marked, the hexes you can pick lit
+      const dep = E.frontInfo(state, sc(), state.active);
+      let area = '', front = '';
+      for (const [k, d] of dep) { const [x, y] = center(...P(k)); if (d === 0) front += `<polygon points="${hexPts(x, y, S - 2)}"/>`; else area += `<polygon points="${hexPts(x, y, S - 1)}"/>`; }
+      o += `<g pointer-events="none" fill="${hexA(sideOf(state.active).color, 0.10)}">${area}</g><g pointer-events="none" fill="rgba(212,48,28,.16)" stroke="rgba(212,48,28,.75)" stroke-width="1.6">${front}</g>`;
+      if (setupPick) for (const k of setupPick.hexes) { const [x, y] = center(...P(k)); o += `<polygon points="${hexPts(x, y, S - 3)}" fill="rgba(90,200,120,.26)" stroke="#2f8a4a" stroke-width="2" pointer-events="none"/>`; }
     }
     if (pickOrder) for (const k of pickOrder.hexes) { const [x, y] = center(...P(k)); o += `<polygon points="${hexPts(x, y, S - 3)}" fill="rgba(90,200,120,.28)" stroke="#2f8a4a" stroke-width="3"/><text x="${x}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="12" fill="#1d4a2a" stroke="#fff" stroke-width="3" paint-order="stroke">${hexId(...P(k))}</text>`; }
     const su = sel != null ? E.byId(v, sel) : null;
@@ -8241,7 +8367,7 @@ const TerrainArt = (() => {
     }
     // attack drones: Hold fire keeps them out of attacks (any phase) until cancelled
     if (u.type === 'drn' && mine) out.push({ id: 'hold', title: u.hold ? 'Weapons free' : 'Hold fire', text: u.hold ? 'Let the strike drones join your attacks again.' : 'Keep the strike drones out of attacks until you cancel it, so they are not committed by accident.', a: { t: 'hold', unit: u.id }, label: u.hold ? 'Weapons free' : 'Hold fire', why: '' });
-    if (!W || !mine || state.phase !== 'move' || u.type === 'unk') return out;
+    if (!W || !mine || (state.phase !== 'move' && state.phase !== 'setup') || u.type === 'unk') return out;
     const m = E.getMap(state.scen), add = (id, title, text, a, label) => out.push({ id, title, text, a, label, why: tryAct(a) });
     // a hex-picking order: valid neighbouring hexes light up on the map
     const pick = (id, title, text, task, hexes, label, verb) => {
@@ -8662,8 +8788,8 @@ const TerrainArt = (() => {
   function renderStatus() {
     const s = sc(), side = sideOf(state.active);
     $('scenName').innerHTML = `${esc(s.setting)}<b>${esc(s.name)}</b>`;
-    const phaseTxt = state.winner ? 'Game over' : state.phase === 'move' ? 'Movement' : 'Combat';
-    const pill = state.winner ? '' : `<span class="phasepill ${state.phase}">${state.phase === 'move' ? 'Movement' : 'Combat'}</span>`;
+    const phaseTxt = state.winner ? 'Game over' : state.phase === 'setup' ? 'Set-up' : state.phase === 'move' ? 'Movement' : 'Combat';
+    const pill = state.winner ? '' : `<span class="phasepill ${state.phase === 'setup' ? 'move' : state.phase}">${state.phase === 'setup' ? 'Set-up' : state.phase === 'move' ? 'Movement' : 'Combat'}</span>`;
     $('status').innerHTML = `${flagSVG(state.winner ? state.winner.side : state.active)}<div><b>${esc(state.winner ? (state.winner.side ? sideOf(state.winner.side).name + ' win' : 'Draw') : side.name)}${isAI(state.active) && !state.winner ? '<span class="cpu">CPU</span>' : ''}</b><small><span class="tlong">Turn ${state.turn} of ${E.turnsOf(state)}</span><span class="tshort">Turn ${state.turn}/${E.turnsOf(state)}</span> ${pill || '· Game over'}</small>${state.camp || state.wxl ? `<small class="wxline">${esc(state.camp ? E.dateOf(state).replace(/ \d{4}$/, '') + ' · ' : 'Weather: ')}${esc(WXS[E.weather(state)])}${E.weather(state, state.turn + 1) !== E.weather(state) && state.turn < E.turnsOf(state) ? ` <em>→ ${esc(WXS[E.weather(state, state.turn + 1)])}</em>` : ''}</small>` : ''}</div>`;
     document.querySelectorAll('#phases span').forEach(sp => sp.classList.toggle('on', sp.dataset.p === state.phase && !state.winner));
     const mb = $('mainBtn');
@@ -8671,7 +8797,7 @@ const TerrainArt = (() => {
     if (state.winner) mb.textContent = 'New game';
     else if (aiBusy || isAI(state.active)) { mb.textContent = 'Computer playing'; mb.disabled = true; }
     else if (state.pending) { mb.textContent = 'Advance or stay'; mb.disabled = true; }
-    else mb.textContent = state.phase === 'move' ? 'Go to combat' : 'End turn';
+    else mb.textContent = state.phase === 'setup' ? (state.active === 'A' && !isAI('B') ? 'Set-up done' : 'Start battle') : state.phase === 'move' ? 'Go to combat' : 'End turn';
     const tb = q => document.querySelector(`[data-tool="${q}"]`);
     tb('air').hidden = !state.af; tb('air').disabled = !afMine(); tb('air').setAttribute('aria-pressed', afOpen || mode === 'afcap' || mode === 'afbomb');
     if (state.af && afMine() && E.afSorties(state, state.active)) tb('air').dataset.badge = E.afSorties(state, state.active); else delete tb('air').dataset.badge;
@@ -8695,6 +8821,7 @@ const TerrainArt = (() => {
     svg.classList.toggle('aim', (mode === 'aim' && reconWhy() === '') || ((mode === 'afcap' || mode === 'afbomb') && afMine()) || !!(pickOrder && pickOrder.task === 'rebase'));
     let hint;
     if (pickOrder) hint = `Click a lit hex to ${pickOrder.verb} it. Click anywhere else to cancel.`;
+    else if (state.phase === 'setup' && !isAI(state.active)) hint = setupPick ? (setupPick.what === 'div' ? 'Click a lit hex: the division deploys round it on the best defensive ground (at least 3 hexes behind the front).' : 'Click a lit hex to place the unit there.') : `Set-up: your area is shaded and the front line is red. Place your divisions, engineers and partisans from the Set-up panel, give pre-battle orders (hold a unit), then press ${state.active === 'A' && !isAI('B') ? 'Set-up done' : 'Start battle'}.`;
     else if (mapOnly) hint = 'Map only: units are hidden; tinted hexes show where they stand. Tap Map only again to bring them back.';
     else if (state.winner) hint = `Game over. ${state.winner.reason}.`;
     else if (aiBusy || isAI(state.active)) hint = `${side.name} (computer) is ${state.phase === 'move' ? 'moving' : 'attacking'}…`;
@@ -8721,7 +8848,7 @@ const TerrainArt = (() => {
     else if (!(staticFor || '').startsWith(state.scen + '|' + themeKey() + '|' + useTex + '|')) renderStatic();
     renderDyn(); renderStatus(); renderObjectives(); renderDetail(); renderCombat(); renderForces();
     if (pop) renderPop();
-    layPanel(); if (afOpen) renderAf();
+    layPanel(); setupPanel(); if (afOpen) renderAf();
   }
 
   // ---------- trays (phones) ----------
@@ -8804,6 +8931,39 @@ const TerrainArt = (() => {
     for (const [id, x] of nu) { const u = E.byId(state, id); u.c = x.c; u.r = x.r; }
     persist(); render(); return null;
   }
+  // ---------- set-up panel (v0.52) ----------
+  let setupPick = null, setupEl = null;   // setupPick: { what: 'div' | 'unit', id, hexes: [k…] }
+  function setupPanel() {
+    const on = state.phase === 'setup' && !isAI(state.active) && !aiBusy && !state.winner;
+    if (!on) { if (setupEl) setupEl.hidden = true; setupPick = null; return; }
+    if (!setupEl) {
+      setupEl = document.createElement('div'); setupEl.id = 'setupp'; setupEl.className = 'setupp';
+      $('mapwrap').appendChild(setupEl);
+      setupEl.addEventListener('click', e => {
+        const b = e.target.closest('[data-su]'); if (!b) return;
+        const [what, id] = b.dataset.su.split(':');
+        if (what === 'auto') { setupPick = null; act({ t: 'setup_auto' }); toast2('Divisions and engineers placed on the best ground. Undo to put them back.'); return; }
+        if (what === 'done') { mainButton(); return; }
+        if (what === 'min') { setupEl.classList.toggle('min'); return; }
+        const sid = what === 'div' ? id : Number(id);
+        if (setupPick && setupPick.id === sid) { setupPick = null; render(); return; }
+        setupPick = { what, id: sid, hexes: E.setupTargets(state, state.active, what, sid) };
+        if (PHONE.matches) setupEl.classList.add('min');
+        render();
+      });
+    }
+    setupEl.hidden = false;
+    const side = state.active, divs = Object.values(sc().divisions || {}).filter(d => d.side === side && state.units.some(u => u.div === d.id));
+    const engs = state.units.filter(u => u.side === side && u.type === 'eng'), pars = state.units.filter(u => u.side === side && u.type === 'par');
+    const item = (key, label, sub, sw) => `<button type="button" data-su="${key}" aria-pressed="${!!setupPick && `${setupPick.what}:${setupPick.id}` === key}">${sw}<span><b>${esc(label)}</b><small>${esc(sub)}</small></span></button>`;
+    const sw = col => `<i class="sw" style="background:${col}"></i>`;
+    setupEl.innerHTML = `<div class="suh"><b>Set-up · ${esc(sideOf(side).name)}</b><button type="button" class="sumin" data-su="min" aria-label="Show or hide the set-up panel">▾</button></div>
+      <div class="sul">${divs.map(d => item(`div:${d.id}`, d.name.replace(/ \(.*\)$/, ''), `${d.kind === 'arm' ? 'Armored' : d.kind === 'mech' ? 'Mechanized' : 'Infantry'} division: click, then a hex 3+ behind the front`, sw(d.color))).join('')}
+      ${engs.map(u => item(`unit:${u.id}`, fname(u), 'Engineers: 2+ hexes behind the front', sw('#8d9389'))).join('')}
+      ${pars.map(u => item(`unit:${u.id}`, fname(u), 'Partisans: your area, or enemy land away from towns (1 in 3 spotted on turn 1)', sw('#5d625b'))).join('')}</div>
+      <p class="sun">Everything else is placed for you. Hold (or click) a unit for pre-battle orders: Entrench, Blow bridge, engineer work.</p>
+      <div class="sub"><button type="button" data-su="auto">Auto-place</button><button type="button" class="primary" data-su="done">${state.active === 'A' && !isAI('B') ? 'Set-up done' : 'Start battle'}</button></div>`;
+  }
   function layPanel() {
     if (!layPanelEl) {
       layPanelEl = document.createElement('div'); layPanelEl.id = 'layp';
@@ -8842,22 +9002,28 @@ const TerrainArt = (() => {
       return r;
     }
     if (a.t === 'move' && r.bumped) undo = [];
-    else if (['move', 'entrench', 'work', 'replace', 'rebuild', 'ferry'].includes(a.t)) undo.push(before); else if (a.t !== 'recon') undo = [];
+    else if (['move', 'entrench', 'work', 'replace', 'rebuild', 'ferry', 'setup_place', 'setup_auto'].includes(a.t)) undo.push(before); else if (a.t !== 'recon') undo = [];
     if (a.t === 'move' && r.bumped) toast2('Your unit ran into unseen enemy troops and halted. That move cannot be undone.');
-    if (a.t === 'attack' || a.t === 'phase' || a.t === 'endTurn') { target = null; atk.clear(); sel = null; }
+    if (a.t === 'attack' || a.t === 'phase' || a.t === 'endTurn' || a.t === 'setupDone') { target = null; atk.clear(); sel = null; }
     if (a.t === 'move') { info = K(...(r.to || a.to)); sel = null; route = null; }
-    if (a.t === 'endTurn') { closePop(); mode = null; if (tray === 'battle') closeTray(); }
+    if (a.t === 'endTurn' || a.t === 'setupDone') { closePop(); mode = null; if (tray === 'battle') closeTray(); }
     persist(); render();
     if (r.bumped) toast('Contact! The unit ran into an unseen enemy and halted.');
     if (a.t === 'attack' && tray !== 'battle') { openTray('battle'); render(); }
     if (a.t === 'advance' && PHONE.matches && tray === 'battle') closeTray();
     if (state.winner) showWinner();
-    else if (a.t === 'endTurn') { if (isAI(state.active)) runAI(); else if (state.mode === 'email') { persist(); showWaiting(true); } else if (hasAI()) { smartFit(); setTimeout(() => openBrief(), 400); const kv = state.camp && sc().campaign.kiev; toast2(kv && kv.side === state.active && !state.camp.kievDone && state.turn >= kv.from && state.turn <= kv.to ? `Your turn. The Kiev decision is open until turn ${kv.to}: see Orders on Panzer Group 2's HQ.` : `Your turn: ${sideOf(state.active).name}`); } else showHandoff(); }
+    else if (a.t === 'endTurn' || a.t === 'setupDone') { if (isAI(state.active)) runAI(); else if (state.mode === 'email') { persist(); showWaiting(true); } else if (hasAI()) { smartFit(); setTimeout(() => openBrief(), 400); const kv = state.camp && sc().campaign.kiev; toast2(kv && kv.side === state.active && !state.camp.kievDone && state.turn >= kv.from && state.turn <= kv.to ? `Your turn. The Kiev decision is open until turn ${kv.to}: see Orders on Panzer Group 2's HQ.` : `Your turn: ${sideOf(state.active).name}`); } else showHandoff(); }
     return r;
   }
   function onHex(c, r) {
     if (fxBusy) return;
     if (mode === 'layout') { layHex(c, r); return; }
+    if (state.phase === 'setup' && setupPick && !isAI(state.active)) {
+      const sp = setupPick, k = K(c, r); setupPick = null;
+      if (sp.hexes.includes(k)) act(sp.what === 'div' ? { t: 'setup_place', what: 'div', div: sp.id, hex: [c, r] } : { t: 'setup_place', what: 'unit', unit: sp.id, hex: [c, r] });
+      else { toast('Cancelled: pick one of the lit hexes.'); render(); }
+      return;
+    }
     if (pickOrder) {
       const po = pickOrder, k = K(c, r); pickOrder = null;
       if (po.hexes.includes(k) && po.task === 'rebase') {
@@ -8929,6 +9095,7 @@ const TerrainArt = (() => {
     if (mode === 'layout') layDone();
     if (state.winner) { openNew(); return; }
     if (aiBusy || isAI(state.active)) return;
+    if (state.phase === 'setup') { setupPick = null; act({ t: 'setupDone' }); return; }
     if (state.phase === 'move') {
       const unmoved = state.units.filter(u => u.side === state.active && !u.moved).length;
       act({ t: 'phase' });
