@@ -3781,11 +3781,21 @@ const Engine = (() => {
     fbm: { name: 'Fighter-Bomber Squadron', a: 4, d: 2, m: 0, sym: 'fbm', air: true, note: 'Strike aircraft with a bonus against anti-aircraft guns. Needs a fighter escort.' },
     bmb: { name: 'Bomber Squadron', a: 5, d: 2, m: 0, sym: 'bmb', air: true, note: 'Heavy bombers: strong against troops, ignore entrenchment and fortifications, and can bomb enemy cities to cut their victory points.' },
     rdu: { name: 'Recon Drone Unit', a: 0, d: 1, m: 4, sym: 'rdu', note: 'Recon drone control unit. Moves like artillery. Scouting flights launch from any friendly unit (3 hexes, more when this unit is close) and see the target hex plus one hex around it. If it is destroyed all scouting stops until engineers rebuild it.' },
-    aaa: { name: 'Anti-Aircraft Guns', a: 2, d: 2, m: 4, sym: 'aaa', note: 'Covers 2 hexes all round. Helicopters flying through its cover are fired on (a hit costs a step); an enemy bomber flying through it is shot down. Vulnerable to drones.' },
+    aaa: { name: 'Anti-Aircraft Guns', a: 2, d: 2, m: 4, sym: 'aaa', note: 'Covers 2 hexes all round. Helicopters flying through its cover are fired on (a hit costs a step). A plane bombing a hex it covers loses a step, and a patrol circle over it loses a step and breaks up. Vulnerable to drones.' },
     sam: { name: 'SAM Battery', a: 2, d: 2, m: 4, sym: 'sam', note: 'Surface-to-air missiles against aircraft: any plane flying within 2 hexes is engaged once per mission (hits on 1-3).' },
+    // v0.55 specialists
+    ran: { name: 'Rangers', a: 4, d: 3, m: 3, sym: 'ran', spec: true, note: 'Light infantry that fight best along rivers and in forest and mountains. Moves like infantry.' },
+    mtn: { name: 'Mountain Troops', a: 3, d: 4, m: 3, sym: 'inf', spec: true, note: 'Infantry strength, with a bonus in mountains and hills.' },
+    tdr: { name: 'Tank Destroyers', a: 4, d: 5, m: 5, sym: 'tdr', spec: true, note: 'Hard-hitting against armor, tough on defense, and strong in cities.' },
+    ati: { name: 'Anti-Tank Infantry', a: 3, d: 4, m: 3, sym: 'ati', spec: true, note: 'Moves like infantry; a big bonus attacking armor and defending against it.' },
+    rad: { name: 'Radar Unit', a: 0, d: 1, m: 4, sym: 'rad', spec: true, note: 'Shows the enemy fighter CAP circle anywhere on the map, even behind your lines, and what kind of aircraft it covers it with. Moves like the recon drone unit.' },
+    mp: { name: 'Military Police', a: 2, d: 3, m: 4, sym: 'mp', spec: true, note: 'Rear-area security: strong against partisans and sees them from farther away than ordinary troops.' },
+    fhq: { name: 'Field Hospital', a: 0, d: 1, m: 2, sym: 'fhq', spec: true, steps: 1, note: 'Slow-moving. Friendly units within 2 hexes that are not next to the enemy tire less, rest faster and get replacements.' },
+    sup: { name: 'Supply Command', a: 0, d: 1, m: 5, sym: 'sup', spec: true, steps: 1, note: 'Works like an HQ unit but only extends supply range.' },
+    alc: { name: 'Airlift Command', a: 0, d: 1, m: 2, sym: 'alc', spec: true, steps: 1, note: 'Must stand next to a friendly airbase. Lifts friendly ground units from one airfield or forward airfield to another. They cannot attack on the turn they land.' },
     // Civil War 2K special formations (one kind per side on each theater map)
     grd: { name: 'Guards', a: 3, d: 6, m: 4, sym: 'grd', holds: true, note: 'Picked defensive troops: they never retreat; a retreat result costs a step instead.' },
-    sof: { name: 'Special Forces', a: 4, d: 3, m: 6, sym: 'sof', ignoresZoc: true, airdrop: 8, note: 'Green Berets, SEALs and Rangers: ignore zones of control, and can be flown in once per game up to 8 hexes.' },
+    sof: { name: 'Special Forces', a: 5, d: 4, m: 6, sym: 'sof', ignoresZoc: true, airdrop: 8, note: 'Green Berets, SEALs and Rangers: ignore zones of control, and can be flown in once per game up to 8 hexes.' },
     mar: { name: 'Marines', a: 5, d: 4, m: 5, sym: 'mar', breach: true, note: 'Assault troops: attacks they join from next door ignore entrenchment.' },
     rdr: { name: 'Raiders', a: 5, d: 2, m: 8, sym: 'rdr', note: 'Fast light armour for deep raids: hits hard, breaks easily.' },
     msl: { name: 'Missile Battery', a: 6, d: 1, m: 4, sym: 'msl', range: 3, note: 'Long-range rockets: join attacks or bombard from 3 hexes away.' },
@@ -3793,6 +3803,71 @@ const Engine = (() => {
     adu: { name: 'Anti-Drone Unit', a: 2, d: 1, m: 4, sym: 'adu', note: 'Covers 2 hexes all round: any enemy drone, scouting or striking, that comes into its cover is shot down, and that drone unit has one fewer flight a turn from then on (engineers can restore it). Vulnerable to helicopters.' },
     hel: { name: 'Attack Helicopter', a: 5, d: 1, m: 5, sym: 'hel', range: 8, note: 'Lives on airfields: every city worth 2+ VP, and forward helo bases built by engineers. In the movement phase it can rebase to any empty airfield of yours up to 16 hexes away (Orders > Rebase); in the combat phase it strikes any target up to 8 hexes away. Enemy anti-aircraft guns whose cover it flies through fire at it (a hit costs a step; at its last step it is driven off instead). Strong against armour and anti-drone units.' },
   };
+  // ---------- v0.55 terrain / unit edges ----------
+  // Unit tags and a small table of attack and defense edges. Attack edges key on the terrain of the TARGET hex (or on the target's tag);
+  // defense edges key on the defender's own hex. Each edge shows up as a line in the odds breakdown.
+  const TAGS = {
+    inf: ['foot'], grf: ['foot'], ski: ['foot'], par: ['foot'], aas: ['foot'], abn: ['foot'], grd: ['foot'], ran: ['foot'], mtn: ['foot'], ati: ['foot'], mp: ['foot'], mar: ['foot'], sof: ['foot'], eng: ['foot'],
+    arm: ['armor'], hvy: ['armor'], dak: ['armor'], gtk: ['armor'], epz: ['armor'], gar: ['armor'], rdr: ['armor'], tdr: ['armor'], mech: ['armor', 'mech'], cav: ['armor', 'cav'], hcv: ['cav'],
+    art: ['gun'], mart: ['gun'], msl: ['gun'],
+    hq: ['soft'], sup: ['soft'], fhq: ['soft'], alc: ['soft'], rdu: ['soft'], drn: ['soft'], rad: ['soft'], aaa: ['soft'], adu: ['soft'],
+  };
+  const tagsOf = u => TAGS[u.type || u] || [];
+  const has = (u, tag) => tagsOf(u).includes(tag);
+  // terrain keys: '.', f, h, m, s (marsh), j, 'city', 'river'
+  const EDGE_ATT = [
+    { who: u => has(u, 'armor') && !has(u, 'mech'), on: ['.'], pct: 15, what: 'armor in the open' },
+    { who: u => has(u, 'armor') && !has(u, 'mech'), on: ['f', 'j', 's', 'city'], pct: -15, what: 'armor in close country' },
+    { who: u => has(u, 'armor') && !has(u, 'mech'), on: ['m'], pct: -25, what: 'armor vs mountains' },
+    { who: u => has(u, 'mech'), on: ['.'], pct: 10, what: 'mechanized in the open' },
+    { who: u => has(u, 'mech'), on: ['m'], pct: -15, what: 'mechanized vs mountains' },
+    { who: u => u.type === 'mar', on: ['city', 's'], pct: 20, what: 'marines in cities and swamp' },
+    { who: u => u.type === 'mar', on: ['j'], pct: 10, what: 'marines in jungle' },
+    { who: u => u.type === 'ran', on: ['river'], pct: 20, what: 'rangers across rivers' },
+    { who: u => u.type === 'ran', on: ['m', 'f'], pct: 15, what: 'rangers in rough country' },
+    { who: u => u.type === 'mtn', on: ['m', 'h'], pct: 25, what: 'mountain troops' },
+    { who: u => u.type === 'ski', on: ['f'], pct: 10, what: 'ski troops in forest' },
+    { who: u => u.type === 'inf' || u.type === 'grf', on: ['f', 'h'], pct: 10, what: 'infantry in forest and hills' },
+    { who: u => u.type === 'eng', on: ['river'], pct: 15, what: 'engineers across rivers' },
+    { who: u => has(u, 'cav') || u.type === 'rdr', vs: ['gun', 'soft'], pct: 20, what: 'cavalry vs guns and rear echelons' },
+    { who: u => u.type === 'ati' || u.type === 'tdr', vs: ['armor'], pct: 40, what: 'anti-tank' },
+    { who: u => u.type === 'mp', vs: 'par', pct: 50, what: 'military police vs partisans' },
+    { who: u => u.type === 'sof', on: ['city', 'f', 'm'], pct: 10, what: 'special forces' },
+  ];
+  const EDGE_DEF = [
+    { who: u => u.type === 'inf' || u.type === 'grf', on: ['f', 'h'], pct: 10, what: 'infantry' },
+    { who: u => u.type === 'ran', on: ['f', 'm', 'river'], pct: 25, what: 'rangers' },
+    { who: u => u.type === 'mtn', on: ['m', 'h'], pct: 25, what: 'mountain troops' },
+    { who: u => u.type === 'mar', on: ['city', 's'], pct: 20, what: 'marines' },
+    { who: u => u.type === 'tdr', on: ['city'], pct: 25, what: 'tank destroyers in a city' },
+    { who: u => u.type === 'par', on: ['f', 'm', 'city'], pct: 20, what: 'partisans' },
+    { who: u => u.type === 'ski', on: ['f'], pct: 10, what: 'ski troops' },
+    { who: u => u.type === 'sof', on: ['f', 'm'], pct: 10, what: 'special forces' },
+  ];
+  function hexKeys(m, k) {
+    const hi = hexInfo(m, k), out = [hi.ch];
+    if (hi.city) out.push('city');
+    if (hi.river) out.push('river');
+    return out;
+  }
+  // edges for attacker u against target tgt: [{what, pct}]
+  function attackEdges(s, u, tgt) {
+    if (!tgt || !tgt.type) return [];
+    const m = getMap(s.scen), keys = hexKeys(m, K(tgt.c, tgt.r)), tg = tagsOf(tgt), out = [];
+    for (const e of EDGE_ATT) {
+      if (!e.who(u)) continue;
+      if (e.vs) { if (Array.isArray(e.vs) ? e.vs.some(t => tg.includes(t)) : tgt.type === e.vs) out.push({ what: e.what, pct: e.pct }); }
+      else if (e.on.some(t => keys.includes(t))) out.push({ what: e.what, pct: e.pct });
+    }
+    return out;
+  }
+  // edges for a defender on its own hex, against attackers atks (anti-tank defense)
+  function defenseEdges(s, u, atks) {
+    const m = getMap(s.scen), keys = hexKeys(m, K(u.c, u.r)), out = [];
+    for (const e of EDGE_DEF) if (e.who(u) && e.on.some(t => keys.includes(t))) out.push({ what: e.what, pct: e.pct });
+    if ((u.type === 'ati' || u.type === 'tdr') && atks && atks.some(a => has(a, 'armor'))) out.push({ what: 'anti-tank vs armor', pct: 30 });
+    return out;
+  }
   // Combat results table. Columns by odds; die 1-6 (low is good for the attacker).
   const COLS = ['1:3', '1:2', '1:1', '2:1', '3:1', '4:1', '5:1', '6:1'];
   const THR = [1 / 3, 1 / 2, 1, 2, 3, 4, 5, 6];
@@ -4274,6 +4349,14 @@ const Engine = (() => {
     for (const p of s.camp.wx) if (turn >= p.from) w = p.w;
     return w;
   }
+  // v0.55: a Field Hospital covers friendly units within FH_R hexes that are not in contact with the enemy
+  const FH_R = 2;
+  function inFH(s, u) {
+    if (u.type === 'fhq') return false;
+    if (!s.units.some(h => h.side === u.side && h.type === 'fhq' && dist([h.c, h.r], [u.c, u.r]) <= FH_R)) return false;
+    const m = getMap(s.scen), occ = occMap(s);
+    return !nbrs(m, u.c, u.r).some(([c, r]) => { const o = occ.get(K(c, r)); return o && o.side !== u.side; });
+  }
   function inHQRange(s, u) {
     if (!(s.camp || s.fatigue)) return false;
     return s.units.some(h => h.side === u.side && h.type === 'hq' && h !== u && dist([h.c, h.r], [u.c, u.r]) <= CAMP.hqRange);
@@ -4324,6 +4407,12 @@ const Engine = (() => {
       s.air = (s.air || []).filter(f => f.k === 'H');
       if (s.works) { s.droneLost = s.droneLost || { A: 0, B: 0 }; }
       afInit(s, sc);
+    }
+    if (s.af && s.af.A && !s.af.A.planes) {   // v0.56: squadrons become planes, single patrol circles become lists
+      const old = s.af; s.af = { n: 0, cap: { A: [], B: [] }, seenCap: { A: [], B: [] } };
+      for (const sd of ['A', 'B']) { s.af[sd] = { planes: [], pend: { n: 0, third: false }, next: (s.turn || 1) + AF.replEvery, left: AF.sorties };
+        for (const t of ['fgt', 'fbm']) { const q = old[sd] && old[sd][t]; if (q) afNewPlane(s, sd, t, { name: q.name, full: q.full }); }
+        const c = old.cap && old.cap[sd]; if (c) s.af.cap[sd].push({ ...c, plane: s.af[sd].planes[0] && s.af[sd].planes[0].id, type: 'fgt' }); }
     }
     if (s.xpScale === 6) return s;
     for (const u of s.units || []) if (u.lvl != null) u.lvl = XP_OLD[u.lvl] ?? u.lvl;
@@ -4377,7 +4466,14 @@ const Engine = (() => {
   function thinOut(s, sc) {
     // theater maps: Light leaves each side's mechanized division at home (whole divisions only; the rest of the roster is fixed)
     if (sc.divisions) {
-      const mech = new Set(Object.values(sc.divisions).filter(d => d.kind === 'mech').map(d => d.id)); s.units = s.units.filter(u => !u.div || !mech.has(u.div));
+      // v0.54.4: only ONE mechanized division a side stays home (maps now give some sides two or three), and never the last of a side's divisions
+      const mech = new Set();
+      for (const side of ['A', 'B']) {
+        const have = [...new Set(s.units.filter(u => u.side === side && u.div).map(u => u.div))];
+        const mm = have.filter(d => sc.divisions[d] && sc.divisions[d].kind === 'mech');
+        if (mm.length && have.length > 1) mech.add(mm[mm.length - 1]);
+      }
+      s.units = s.units.filter(u => !u.div || !mech.has(u.div));
       // v0.52.6: two more local Guard infantry battalions a side, so the line is not too thin (named after the town they hold)
       let id = Math.max(...s.units.map(u => u.id)) + 1;
       for (const side of ['A', 'B']) for (let i = 0; i < 2; i++) s.units.push({ id: id++, side, type: 'inf', c: -9, r: -9, name: 'Local Guard', full: 'Local Guard infantry battalion', steps: 2, moved: false, attacked: false, dropped: false, oos: false, oosT: 0, dig: 'dug', role: 'ng', localG: true });
@@ -4501,12 +4597,13 @@ const Engine = (() => {
       if (us.length >= 4 && us.length === n) { whole.add(d); out.push({ id: 'd:' + d, kind: 'div', label: dv ? dv.name : d, units: us.map(u => u.id), score: us.reduce((a, u) => a + (u.steps || 1) + (u.lvl || 1), 0) + 4 }); }
     }
     for (const u of mine) if (!whole.has(u.div)) out.push({ id: 'u:' + u.id, kind: 'unit', label: u.full || u.name, units: [u.id], score: (u.steps || 1) * 2 + (u.lvl || 1) + (TYPES[u.type].a || 0) / 3 });
+    if (s.af && s.af[side]) for (const p of s.af[side].planes) out.push({ id: 'a:' + p.id, kind: 'plane', label: p.full || p.name, units: ['a:' + p.id], score: p.steps * 2 + afLvl(p) * 1.5 + 1 + (p.type === 'bmb' ? 1 : 0) });
     return out.sort((x, y) => y.score - x.score);
   }
   // picks for the next battle: the winner 3, the loser 2 (a draw: 2 each), plus one for a met secret objective
   const carryLimit = (s, side, bonus) => (s.winner && s.winner.side === side ? 3 : 2) + (bonus ? 1 : 0);
   function carrySnapshot(s, ids) {
-    return ids.map(id => { const u = byId(s, id); if (!u) return null; const dv = u.div && ((s.divX && s.divX[u.div]) || (SCEN[s.scen].divisions || {})[u.div]); return { type: u.type, name: u.name, full: u.full, div: u.div || null, role: u.role || null, lvl: u.lvl ?? null, from: s.scen, dname: dv ? dv.name : null, dkind: dv ? dv.kind : null }; }).filter(Boolean);
+    return ids.map(id => { if (typeof id === 'string' && id.startsWith('a:')) { const p = afPlane(s, s.active, id.slice(2)) || afPlane(s, 'A', id.slice(2)) || afPlane(s, 'B', id.slice(2)); return p ? { air: true, type: p.type, name: p.name, full: p.full, xp: p.xp || 0, steps: p.steps, lvl: afLvl(p) } : null; } const u = byId(s, id); if (!u) return null; const dv = u.div && ((s.divX && s.divX[u.div]) || (SCEN[s.scen].divisions || {})[u.div]); return { type: u.type, name: u.name, full: u.full, div: u.div || null, role: u.role || null, lvl: u.lvl ?? null, from: s.scen, dname: dv ? dv.name : null, dkind: dv ? dv.kind : null }; }).filter(Boolean);
   }
   // veterans join the next battle in place of base units of the same kind; they come back at full strength, a rank higher
   function applyCarry(g, side, entries) {
@@ -4533,6 +4630,18 @@ const Engine = (() => {
         }
       }
       us.forEach((sn, i) => {
+        if (sn.air) {   // v0.56: a carried plane replaces the fresh plane of its type, or is the third plane (no pick then)
+          const F = g.af && g.af[side]; if (!F) return;
+          let pl = F.planes.find(x => x.type === sn.type && !x.vet);
+          if (pl) { pl.vet = true; pl.name = sn.name; pl.full = sn.full; pl.xp = sn.xp || 0; pl.steps = 2; }
+          else if (F.planes.length < 3) { pl = afNewPlane(g, side, sn.type, { name: sn.name, full: sn.full, xp: sn.xp || 0, vet: true }); if (F.pend.third) { F.pend.n = Math.max(0, F.pend.n - 1); F.pend.third = false; } }
+          else return;
+          used.add(pl.id); return;
+        }
+        if (TYPES[sn.type] && TYPES[sn.type].spec) {   // v0.55: a carried specialist joins the force and replaces the map's specialist pick
+          const u = makeSpec(g, side, sn.type, { name: sn.name, full: sn.full, lvl: Math.min(4, Math.max(2, (sn.lvl ?? 2) + 1)), vet: true });
+          g.units.push(u); used.add(u.id); (g.specCarried = g.specCarried || {})[side] = true; return;
+        }
         const cand = g.units.filter(u => u.side === side && u.type === sn.type && !used.has(u.id) && !u.fixed && !u.vet);
         const pick = cand.find(u => sn.div && u.div === sn.div) || cand.find(u => sn.role && u.role === sn.role && !!u.div === !!sn.div) || cand.find(u => !!u.div === !!sn.div) || cand[0];
         if (!pick) return;
@@ -4739,7 +4848,7 @@ const Engine = (() => {
     if (opts.carry) { s.carried = { A: 0, B: 0 }; for (const sd of ['A', 'B']) if (opts.carry[sd]) s.carried[sd] = applyCarry(s, sd, opts.carry[sd]); }
     if (s.kind === 'theater' && sc.theaterMap) s.secret = rollSecret(s);
     if (s.scout) addRecon(s, sc);
-    if (sc.autoPlace && s.kind === 'theater' && opts.setup !== false) { s.phase = 'setup'; setupPool(s, 'A'); }
+    if (sc.autoPlace && s.kind === 'theater' && opts.setup !== false) { s.phase = 'setup'; specInit(s, 'A'); specInit(s, 'B'); setupPool(s, 'A'); }
     refreshSupply(s);
     updateSeen(s);
     log(s, 'turn', s.phase === 'setup' ? `${sc.sides.A.name} set-up` : `Turn 1: ${sc.sides.A.name} to move`);
@@ -4864,7 +4973,26 @@ const Engine = (() => {
     return wx === 'mud' && sp.mud ? sp.mud : sp.range;
   }
   // opt.wx: trace supply as it would be in that weather (for forecasts)
+  // v0.55: Supply Command units are mobile supply sources: any hex within the supply range of one that is itself in supply is in supply
   function supplyNet(s, side, opt = {}) {
+    const d = supplyNet0(s, side, opt), sups = s.units.filter(u => u.side === side && u.type === 'sup');
+    if (!sups.length) return d;
+    const m = getMap(s.scen), sc = SCEN[s.scen], occ = occMap(s), ez = zocOf(s, other(side));
+    const range = s.camp ? campRange(s, sc, side, opt.wx || weather(s)) : supplyRange(sc, side);
+    if (!isFinite(range)) return d;
+    const ok = k => { if (hexInfo(m, k).impass) return false; const o = occ.get(k); if (o && o.side !== side) return false; return !(ez.has(k) && !(o && o.side === side)); };
+    for (const u of sups) {
+      const k0 = K(u.c, u.r); if (!d.has(k0)) continue;
+      const seen = new Map([[k0, 0]]), q = [k0];
+      for (let i = 0; i < q.length; i++) {
+        const k = q[i], dk = seen.get(k); if (!d.has(k) || d.get(k) > dk) d.set(k, dk);
+        if (dk >= range) continue;
+        for (const [nc, nr] of nbrs(m, ...P(k))) { const nk = K(nc, nr); if (!seen.has(nk) && ok(nk)) { seen.set(nk, dk + 1); q.push(nk); } }
+      }
+    }
+    return d;
+  }
+  function supplyNet0(s, side, opt = {}) {
     const m = getMap(s.scen), sc = SCEN[s.scen], occ = occMap(s), ez = zocOf(s, other(side));
     const range = s.camp ? campRange(s, sc, side, opt.wx || weather(s)) : supplyRange(sc, side);
     const ok = k => {
@@ -4968,7 +5096,7 @@ const Engine = (() => {
   function visibleHexes(s, side) {
     const vis = groundSight(s, side);
     if (s.camp) { const m = getMap(s.scen); for (const h of s.camp.rec[side] || []) around(m, h[0], h[1], CAMP.reconR, k => vis.add(k)); }
-    if (s.af && s.af.cap && s.af.cap[side]) { const c = s.af.cap[side]; around(getMap(s.scen), c.c, c.r, c.R, k => vis.add(k)); }   // v0.52.10: a fighter on patrol sees its whole circle
+    if (s.af && s.af.cap) for (const c of s.af.cap[side] || []) around(getMap(s.scen), c.c, c.r, c.R, k => vis.add(k));   // v0.52.10: a fighter on patrol sees its whole circle
     if (s.scout && s.scout[side]) { const m = getMap(s.scen); for (const h of s.scout[side].pts) around(m, h[0], h[1], DRONE_R, k => vis.add(k)); }
     return vis;
   }
@@ -4988,7 +5116,7 @@ const Engine = (() => {
   const masked = u => ({ id: u.id, side: u.side, type: 'unk', c: u.c, r: u.r, name: '', full: '', nat: '', steps: 2, moved: false, attacked: false, oos: false, oosT: 0, dig: null, fat: 0, mor: 0, lvl: 1, xp: 0, partial: true });
   function sightBonus(m, u) { return ['hel'].includes(TYPES[u.type].sym) ? 0 : ((TERRAIN[m.terr[K(u.c, u.r)]] || {}).sight || 0); }
   // partisans (hides) can only be seen by an enemy unit right next to them
-  function lurks(s, side, u) { return (TYPES[u.type].hides && !(u.exposed && s.turn <= 1) && u.seenAt !== K(u.c, u.r) && !getMap(s.scen).cities[K(u.c, u.r)] && !s.units.some(o => o.side === side && dist([o.c, o.r], [u.c, u.r]) <= 1)) || camoHidden(s, side, u); }
+  function lurks(s, side, u) { return (TYPES[u.type].hides && !(u.exposed && s.turn <= 1) && u.seenAt !== K(u.c, u.r) && !getMap(s.scen).cities[K(u.c, u.r)] && !s.units.some(o => o.side === side && dist([o.c, o.r], [u.c, u.r]) <= (o.type === 'mp' ? 3 : 1))) || camoHidden(s, side, u); }
   // v0.52.6 Camouflage (drone and anti-drone units): unseen from the air (recon flights, scouting drones) unless a scouting
   // drone flies over its very hex; ground units see it as usual.
   const CAMO_TYPES = new Set(['drn', 'rdu', 'adu']);
@@ -5033,7 +5161,7 @@ const Engine = (() => {
     return v;
   }
   // Defense in place: strength x (1 + bonuses). parts lists each bonus for display.
-  function defense(s, u, assault) {
+  function defense(s, u, assault, atks) {
     const m = getMap(s.scen), hi = hexInfo(m, K(u.c, u.r)), base = factors(s, u).d, parts = [];
     const t = hi.t, city = hi.city;
     if (city && (city.cap ? DEF.capital : DEF.city) >= t.def) parts.push({ what: city.cap ? 'capital' : 'city', pct: Math.round(100 * (city.cap ? DEF.capital : DEF.city)) });
@@ -5042,6 +5170,7 @@ const Engine = (() => {
     if (u.dig === 'dug' && !assault) parts.push({ what: 'entrenched', pct: Math.round(100 * DEF.dug) });
     if ((s.camp || s.works) && (s.camp || s.works).forts[K(u.c, u.r)] && !assault) parts.push({ what: 'fortified', pct: Math.round(100 * CAMP.fort) });
     if (u.div && divBonus(s, u)) parts.push({ what: 'linked division', pct: Math.round(100 * divBonus(s, u)) });
+    if (u.type) for (const e of defenseEdges(s, u, atks)) parts.push({ what: e.what, pct: e.pct });
     const mult = 1 + parts.reduce((t2, p) => t2 + p.pct, 0) / 100;
     return { base, mult, d: Math.round(base * mult * 10) / 10, parts };
   }
@@ -5060,6 +5189,9 @@ const Engine = (() => {
     for (const f of airfieldsOf(s, side)) if (!out.some(h => h[0] === f.c && h[1] === f.r)) out.push([f.c, f.r]);
     return out;
   }
+  // v0.55: Airlift Command works from the hex next to one of the side's airbases (or on it)
+  const ALC_CAP = 2;
+  function airliftBase(s, u) { return airfieldHexes(s, u.side).some(h => dist(h, [u.c, u.r]) <= 1); }
   function heloBased(s, u) { return airfieldHexes(s, u.side).some(h => h[0] === u.c && h[1] === u.r); }
   // where a helicopter can rebase to: any empty airfield of its side
   const REBASE_R = 16;   // v0.54: a helicopter rebases at most this many hexes (twice its strike range) in one movement phase
@@ -5078,14 +5210,29 @@ const Engine = (() => {
   // enemy anti-aircraft guns whose cover (AA_R hexes all round) the flight crosses
   function aaOnPath(s, side, hexes) { return s.units.filter(g => g.side !== side && g.type === 'aaa' && hexes.some(h => dist([g.c, g.r], h) <= AA_R)); }
 
-  // The Airforce: two squadrons a side that are not on the map, a Fighter Squadron (CAP) and a Fighter-Bomber Squadron (bomber sorties).
-  // One sortie each per turn, flown in the combat phase from the side's capital. A squadron shot down is rebuilt AF.rebuild turns later.
-  const AF = { capR: 2, rebuild: 3, bombA: 6, safe: 3 };   // safe: no interception this close to the airfield the flight took off from
+  // The Airforce (v0.56): each side keeps a small fleet of planes (Fighter, Fighter-Bomber, Bomber), each a 2-step unit with XP and fatigue.
+  // Two sorties a turn in the combat phase, flown from the side's capital. A plane tires with every sortie and is grounded at fatigue 3 (red).
+  // A fighter or fighter-bomber can fly a CAP (a circle that covers the enemy's next turn) or bomb; a bomber only bombs.
+  const AF = { capR: 2, bombA: 6, sorties: 2, replEvery: 5, fleetMax: 4, fatMax: 3, baseDown: 4 };   // baseDown: turns a bombed airbase stays out of action
+  const AF_TYPES = {
+    fgt: { name: 'Fighter', a2g: 3, a2a: 3, cap: true, note: 'Great in the air, poor against ground targets. Can fly CAP.' },
+    fbm: { name: 'Fighter-Bomber', a2g: 6, a2a: 2, cap: true, note: 'Fair in the air and fair against ground targets. Can fly CAP.' },
+    bmb: { name: 'Bomber', a2g: 9, a2a: 1, cap: false, note: 'Great against ground targets, poor in the air. Bombs only: a fighter patrol will destroy it.' },
+  };
+  const AF_XP = [0, 3, 7, 12], AF_LVL = ['Green', 'Regular', 'Veteran', 'Elite'];
+  const afLvl = p => AF_XP.reduce((l, x, i) => (p.xp || 0) >= x ? i : l, 0);
   const AF_NAMES = {
     moscow: { A: ['JG 51 Mölders', 'StG 2 Immelmann'], B: ['120th Fighter Regt', '74th Shturmovik Regt'] },
     typhoon: { A: ['JG 51 Mölders', 'StG 2 Immelmann'], B: ['120th Fighter Regt', '74th Shturmovik Regt'] },
     vistula: { A: ['2nd Gds Fighter Regt', '47th Strike Regt'], B: ['32nd Tactical Sqn', '31st Fighter Wing'] },
   };
+  function afNewPlane(s, side, type, o = {}) {
+    const sc = SCEN[s.scen], A = s.af, n = A[side].planes.filter(p => p.type === type).length;
+    const nm = o.name || `${sc.sides[side].short || sc.sides[side].name} ${AF_TYPES[type].name} Sqn${n ? ' ' + (n + 1) : ''}`;
+    const p = { id: 'p' + (A.n = (A.n || 0) + 1), type, name: nm, full: o.full || nm, steps: 2, xp: o.xp || 0, fat: 0, used: false };
+    if (o.vet) p.vet = true;
+    A[side].planes.push(p); return p;
+  }
   function afInit(s, sc) {
     const nm = (side, type, i) => {
       const w = (sc.wings || []).find(x => x.side === side && x.type === type) || (type === 'fbm' && (sc.wings || []).find(x => x.side === side && x.type === 'bmb'));
@@ -5094,33 +5241,89 @@ const Engine = (() => {
       const n = t ? t[side][i] : `${sc.sides[side].short || sc.sides[side].name} ${type === 'fgt' ? 'Fighter Sqn' : 'Strike Sqn'}`;
       return { name: n, full: n };
     };
-    const sq = (side, type, i) => ({ type, ...nm(side, type, i), up: 0, used: false });
-    s.af = { A: { fgt: sq('A', 'fgt', 0), fbm: sq('A', 'fbm', 1) }, B: { fgt: sq('B', 'fgt', 0), fbm: sq('B', 'fbm', 1) }, cap: { A: null, B: null }, seenCap: { A: null, B: null } };
+    s.af = { n: 0, A: { planes: [], pend: { n: 1, third: true }, next: s.turn + AF.replEvery, left: AF.sorties }, B: { planes: [], pend: { n: 1, third: true }, next: s.turn + AF.replEvery, left: AF.sorties }, cap: { A: [], B: [] }, seenCap: { A: [], B: [] } };
+    for (const side of ['A', 'B']) { afNewPlane(s, side, 'fgt', nm(side, 'fgt', 0)); afNewPlane(s, side, 'fbm', nm(side, 'fbm', 1)); }
     s.cdmg = s.cdmg || {};
+    // v0.56: every side has at least one anti-aircraft battery next to its capital, so the new air game always has an answer on the ground
+    for (const side of ['A', 'B']) {
+      if (s.units.some(u => u.side === side && u.type === 'aaa')) continue;
+      const cap = sc.cities.find(ct => ct.cap && s.owner[K(ct.c, ct.r)] === side) || sc.cities.filter(ct => s.owner[K(ct.c, ct.r)] === side).sort((x, y) => y.vp - x.vp)[0];
+      if (!cap) continue;
+      const m = getMap(s.scen), occ = occMap(s), seen = new Set([K(cap.c, cap.r)]), q = [[cap.c, cap.r]];
+      let spot = null;
+      for (let i = 0; i < q.length && !spot; i++) for (const [c, r] of nbrs(m, ...q[i])) { const k = K(c, r); if (seen.has(k)) continue; seen.add(k); q.push([c, r]); if (!hexInfo(m, k).impass && !occ.get(k)) { spot = [c, r]; break; } }
+      if (!spot) continue;
+      const u = makeSpec(s, side, 'aaa', { name: 'AAA Battery' }); u.role = 'aaa'; u.c = spot[0]; u.r = spot[1]; u.steps = TYPES.aaa.steps || 2; u.name = 'AAA Battery'; s.units.push(u);
+    }
   }
-  // a squadron that can fly this turn
-  function afReady(s, side, type) { const q = s.af && s.af[side][type]; return !!q && !q.used && s.turn >= q.up; }
-  function afSorties(s, side) { return s.af ? ['fgt', 'fbm'].filter(t => afReady(s, side, t)).length : 0; }
+  const afPlane = (s, side, id) => s.af && s.af[side].planes.find(p => p.id === id);
+  // a plane that can fly: not already up this turn, not grounded (red), a sortie left
+  function afReady(s, side, p) { if (typeof p === 'string') p = afPlane(s, side, p); return !!p && !p.used && (p.fat || 0) < AF.fatMax && s.af[side].left > 0; }
+  const afFlyable = (s, side) => s.af ? s.af[side].planes.filter(p => !p.used && (p.fat || 0) < AF.fatMax) : [];
+  function afSorties(s, side) { return s.af ? Math.min(s.af[side].left, afFlyable(s, side).length) : 0; }
   // where the side's aircraft take off: its capital, or failing that its biggest city
   function afBase(s, side) {
     const sc = SCEN[s.scen], own = sc.cities.filter(ct => s.owner[K(ct.c, ct.r)] === side);
     const cap = own.find(ct => ct.cap) || own.sort((x, y) => y.vp - x.vp)[0];
     return cap ? [cap.c, cap.r] : null;
   }
-  function afDown(s, side, type, why) {
-    const q = s.af[side][type]; q.up = s.turn + AF.rebuild + (side === 'B' || s.active === side ? 0 : 0);
-    if (type === 'fgt' && s.af.cap[side]) s.af.cap[side] = null;
-    log(s, 'loss', `${q.name} ${why}: rebuilt in ${AF.rebuild} turns`);
+  // a plane loses n steps; at none it is gone for good (and so is its patrol circle)
+  function afHurt(s, side, p, n, why) {
+    p.steps -= n;
+    const gone = p.steps <= 0;
+    if (gone) { s.af[side].planes = s.af[side].planes.filter(x => x !== p); s.af.cap[side] = s.af.cap[side].filter(c => c.plane !== p.id); }
+    log(s, 'loss', `${p.name} ${why}: ${gone ? 'lost for good' : `${p.steps} step left`}`);
+    return gone;
   }
-  // the first hex where the flight enters an enemy CAP circle (aircraft are safe within AF.safe hexes of their own base), or null
-  function capHit(s, side, from, hexes, c = s.af && s.af.cap[other(side)]) { return c ? hexes.find(h => dist(from, h) >= AF.safe && dist([c.c, c.r], h) <= c.R) || null : null; }
-  // preview of a bomber strike on a hex for the confirm window: bombs AF.bombA against the target's defense, and the column
-  function bombOdds(s, hex, side) {
+  const afXp = (p, n = 1) => { if (p) p.xp = (p.xp || 0) + n; };
+  // v0.56.1: only the TARGET hex matters, never the flight path: the first enemy patrol (in the order placed) whose circle covers the target hex, or null
+  function capHit(s, side, hex, caps = s.af && s.af.cap[other(side)]) {
+    for (const c of caps || []) if (dist([c.c, c.r], hex) <= c.R) return { cap: c, at: hex.slice() };
+    return null;
+  }
+  // flights take off from the capital; if an enemy patrol covers it they leave from the owned airbase (a city worth 2+ VP or a forward helo base) nearest the target
+  // that is not covered. null = every airbase is under a patrol: only a patrol sweeping the covering circle can fly.
+  function afOrigin(s, side, target) {
+    const caps = (s.af && s.af.cap[other(side)]) || [], covered = h => caps.some(c => dist([c.c, c.r], h) <= c.R);
+    const cap = afBase(s, side); if (cap && !covered(cap)) return cap;
+    const free = airfieldHexes(s, side).filter(h => !covered(h));
+    if (!free.length) return null;
+    return target ? free.sort((x, y) => dist(x, target) - dist(y, target))[0] : free[0];
+  }
+  // enemy airbases a bomber can put out of action: city airfields (2+ VP) that are not the capital
+  function airbaseTargets(s, side) {
+    const m = getMap(s.scen), W = s.camp || s.works, out = [];
+    for (const [k, ct] of Object.entries(m.cities)) if (ct.vp > 1 && !ct.cap && s.owner[k] === other(side) && !(W && W.noAF && W.noAF[k])) out.push(P(k));
+    return out;
+  }
+  // a new patrol circle that overlaps an enemy circle is a sweep: it brings on an air battle
+  const capOverlap = (s, side, hex) => (s.af.cap[other(side)] || []).find(c => dist([c.c, c.r], hex) <= c.R + AF.capR) || null;
+  // air battle between an attacking plane and the plane flying a patrol: the stronger type wins and takes no loss; equals both lose a step. Both circles vanish, both go home with XP.
+  function afClash(s, side, p, cap) {
+    const foe = other(side), d = afPlane(s, foe, cap.plane), res = { foe: d ? { id: d.id, type: d.type, name: d.name, full: d.full } : null, mineLoss: 0, theirLoss: 0 };
+    s.af.cap[foe] = s.af.cap[foe].filter(c => c !== cap);
+    s.af.seenCap[side] = (s.af.seenCap[side] || []).concat([{ c: cap.c, r: cap.r }]);
+    if (!d) return res;
+    const pa = AF_TYPES[p.type].a2a, pd = AF_TYPES[d.type].a2a;
+    if (pa === pd) { res.mineLoss = 1; res.theirLoss = 1; }
+    else if (pa > pd) res.theirLoss = pa - pd >= 2 ? 2 : 1;
+    else res.mineLoss = pd - pa >= 2 ? 2 : 1;
+    afXp(p); afXp(d);
+    log(s, 'combat', `Air battle: ${p.name} meets ${d.name}`);
+    if (res.mineLoss) res.mineDead = afHurt(s, side, p, res.mineLoss, 'lost steps in the air battle');
+    if (res.theirLoss) res.theirDead = afHurt(s, foe, d, res.theirLoss, 'lost steps in the air battle');
+    return res;
+  }
+  const afBombA = p => Math.round(AF_TYPES[p.type].a2g * (1 + 0.1 * afLvl(p)) * (p.steps < 2 ? 0.75 : 1) * 10) / 10;
+  // preview of a bomber strike on a hex for the confirm window
+  function bombOdds(s, hex, side, p) {
     const tgt = occMap(s).get(K(...hex)); if (!tgt || tgt.side === side) return null;
-    const dv = defense(s, tgt), ratio = AF.bombA / Math.max(0.5, dv.d);
+    const att = p ? afBombA(p) : AF.bombA, dv = defense(s, tgt), ratio = att / Math.max(0.5, dv.d);
     let col = 0; for (let i = 0; i < THR.length; i++) if (ratio >= THR[i]) col = i;
-    return { unit: tgt.id, att: AF.bombA, def: dv.d, parts: dv.parts, col };
+    return { unit: tgt.id, att, def: dv.d, parts: dv.parts, col };
   }
+  // anti-aircraft batteries that cover the target hex
+  const flakAt = (s, side, hex) => s.units.filter(g => g.side !== side && g.type === 'aaa' && dist([g.c, g.r], hex) <= AA_R);
   function afAction(s, a) {
     const side = s.active, m = getMap(s.scen);
     if (!s.af) return { error: 'No air force in this game.' };
@@ -5128,59 +5331,100 @@ const Engine = (() => {
     if (s.phase !== 'combat') return { error: 'Sorties are flown in the combat phase.' };
     const hex = a.hex;
     if (!hex || hex[0] < 0 || hex[1] < 0 || hex[0] >= m.W || hex[1] >= m.H) return { error: 'Pick a hex on the map.' };
-    const type = a.t === 'af_cap' ? 'fgt' : 'fbm', q = s.af[side][type];
-    if (!afReady(s, side, type)) return { error: q.used ? `${q.name} has already flown this turn.` : `${q.name} is being rebuilt (back on turn ${q.up}).` };
-    const from = afBase(s, side); if (!from) return { error: 'You hold no city to fly from.' };
-    q.used = true;
-    const path = [from, ...legHexes(from, hex)], out = { ok: true, from, to: hex.slice(), path, type };
-    const at = capHit(s, side, from, path.slice(1)), cap = at && s.af.cap[other(side)];
+    const p = afPlane(s, side, a.plane); if (!p) return { error: 'Pick one of your planes.' };
+    const cap = a.t === 'af_cap', base = !!a.base;
+    if (base && p.type !== 'bmb') return { error: 'Only bombers can put an airbase out of action.' };
+    if (base && !airbaseTargets(s, side).some(h => h[0] === hex[0] && h[1] === hex[1])) return { error: 'Pick an enemy airbase (a city worth 2+ VP that is not their capital).' };
+    if (cap && !AF_TYPES[p.type].cap) return { error: `${AF_TYPES[p.type].name}s cannot fly patrols: they only bomb.` };
+    if (p.used) return { error: `${p.name} has already flown this turn.` };
+    if ((p.fat || 0) >= AF.fatMax) return { error: `${p.name} is exhausted and grounded: let it rest.` };
+    if (s.af[side].left < 1) return { error: 'No sorties left this turn.' };
+    if (!afBase(s, side) && !airfieldHexes(s, side).length) return { error: 'You hold no airbase to fly from.' };
+    const from = afOrigin(s, side, hex);
+    if (!from) {   // every airbase is under an enemy patrol: only a sweep over the covering circle can get off the ground
+      const ov = cap && capOverlap(s, side, hex);
+      if (!ov) return { error: 'Every airbase of yours is under an enemy air patrol. Fly a fighter patrol over it to break the patrol up first.' };
+    }
+    s.af[side].left--; p.used = true; p.fat = (p.fat || 0) + 1;
+    const org = from || afBase(s, side) || airfieldHexes(s, side)[0], path = [org, ...legHexes(org, hex)], out = { ok: true, from: org, to: hex.slice(), path, type: p.type, plane: { id: p.id, type: p.type, name: p.name, full: p.full } };
+    const ci = cap ? (() => { const c = capOverlap(s, side, hex); return c ? { cap: c, at: [c.c, c.r] } : null; })() : capHit(s, side, hex);
+    if (ci) {   // a sweep (or an interception): the air battle, then both go home
+      const r = afClash(s, side, p, ci.cap);
+      out.intercept = { at: ci.at, cap: [ci.cap.c, ci.cap.r], sweep: cap, foe: r.foe, mineLoss: r.mineLoss, theirLoss: r.theirLoss, mineDead: !!r.mineDead, theirDead: !!r.theirDead };
+      return out;
+    }
+    afXp(p);
     if (cap) {
-      // automatic air combat, no dice: fighter meets fighter, both go down; a fighter catches a bomber, the bomber goes down
-      out.intercept = { at, cap: [cap.c, cap.r] };
-      s.af.seenCap[side] = { c: cap.c, r: cap.r, R: cap.R, turn: s.turn };
-      if (type === 'fgt') { afDown(s, other(side), 'fgt', 'shot down in a dogfight'); afDown(s, side, 'fgt', 'shot down in a dogfight'); out.lost = ['fgt', 'enemy fgt']; }
-      else { afDown(s, side, 'fbm', `shot down by ${s.af[other(side)].fgt.name}`); out.lost = ['fbm']; }
+      const c = { c: hex[0], r: hex[1], R: AF.capR, turn: s.turn, plane: p.id, type: p.type };
+      s.af.cap[side].push(c);
+      log(s, 'move', `${p.name} flies a combat air patrol over hex ${hexName(hex)}`);
+      out.cap = c;
       return out;
     }
-    if (type === 'fgt') {
-      s.af.cap[side] = { c: hex[0], r: hex[1], R: AF.capR, turn: s.turn };
-      log(s, 'move', `${q.name} flies a combat air patrol over hex ${hexName(hex)}`);
-      out.cap = s.af.cap[side];
-      return out;
+    // bomber: anti-aircraft guns that cover the target hit it for a step
+    const gun = flakAt(s, side, hex)[0];
+    if (gun) {
+      out.flak = { at: hex.slice(), by: [gun.c, gun.r], loss: 1 };
+      if (afHurt(s, side, p, 1, `hit by ${unitLabel(s, gun)}`)) { out.flak.dead = true; return out; }
     }
-    // bomber: anti-aircraft guns along the way bring it down
-    const gun = aaOnPath(s, side, path.slice(1))[0];
-    if (gun) { out.flak = { at: path.find(h => dist([gun.c, gun.r], h) <= AA_R), by: [gun.c, gun.r] }; afDown(s, side, 'fbm', `shot down by ${unitLabel(s, gun)}`); out.lost = ['fbm']; return out; }
-    const k = K(...hex), tgt = occMap(s).get(k), W = s.camp || s.works;
+    const k = K(...hex), tgt = occMap(s).get(k), W = s.camp || s.works, att = afBombA(p);
     out.strike = { target: hex.slice() };
+    if (base) {   // v0.56.1: a bomber puts a city airbase out of action for AF.baseDown turns, or until engineers repair it
+      (W.noAF = W.noAF || {})[k] = s.turn + AF.baseDown; out.strike.airbase = m.cities[k].name;
+      log(s, 'combat', `${p.name} bombs the airbase at ${m.cities[k].name}: out of action until turn ${s.turn + AF.baseDown} or until engineers repair it`);
+      for (const h of s.units.filter(x => x.side !== side && x.type === 'hel' && x.c === hex[0] && x.r === hex[1])) retreat(s, h);
+      return out;
+    }
     if (tgt && tgt.side !== side) {
-      const dv = defense(s, tgt), ratio = AF.bombA / Math.max(0.5, dv.d);
+      const dv = defense(s, tgt), ratio = att / Math.max(0.5, dv.d);
       let col = 0; for (let i = 0; i < THR.length; i++) if (ratio >= THR[i]) col = i;
       const die = roll(s), res = BOMBARD[col][die - 1];
-      out.strike = { ...out.strike, unit: tgt.id, die, res, col, att: AF.bombA, def: dv.d };
+      out.strike = { ...out.strike, unit: tgt.id, die, res, col, att, def: dv.d };
       if (s.camp || s.fatigue) tgt.exert = true;   // v0.54.3: a bombing run tires its target, hit or miss
       if (tgt.dig) { tgt.dig = null; log(s, 'loss', `${unitLabel(s, tgt)}: entrenchment destroyed by bombing`); }
-      log(s, 'combat', `${q.name} bombs ${unitLabel(s, tgt)} at ${COLS[col]} odds: rolled ${die}, ${res === 'B1' ? 'a hit' : 'a miss'}`);
+      log(s, 'combat', `${p.name} bombs ${unitLabel(s, tgt)} at ${COLS[col]} odds: rolled ${die}, ${res === 'B1' ? 'a hit' : 'a miss'}`);
       if (res === 'B1') loseStep(s, tgt);
     } else if (m.cities[k] && s.owner[k] && s.owner[k] !== side) {
       s.cdmg[k] = (s.cdmg[k] || 0) + 1; out.strike.city = m.cities[k].name;
-      log(s, 'combat', `${q.name} bombs ${m.cities[k].name}: the city is worth 1 VP less`);
-    } else log(s, 'combat', `${q.name} bombs hex ${hexName(hex)}: nothing there`);
+      log(s, 'combat', `${p.name} bombs ${m.cities[k].name}: the city is worth 1 VP less`);
+    } else log(s, 'combat', `${p.name} bombs hex ${hexName(hex)}: nothing there`);
     if (W && W.forts[k]) { delete W.forts[k]; out.strike.fort = true; log(s, 'loss', `Fortifications in hex ${hexName(hex)} wrecked by bombing`); }
     checkWin(s);
     return out;
   }
+  // a new plane or two restored steps, earned every AF.replEvery turns (the opening third plane is also chosen this way)
+  function afRepl(s, a) {
+    const side = s.active, F = s.af && s.af[side];
+    if (!F) return { error: 'No air force in this game.' };
+    if (s.winner || s.pending) return { error: 'Not now.' };
+    if (!F.pend || F.pend.n < 1) return { error: 'No replacement is due.' };
+    if (a.choice === 'steps') {
+      const p = afPlane(s, side, a.plane); if (!p || p.steps >= 2) return { error: 'Pick a plane that has lost a step.' };
+      p.steps = 2; F.pend.n--; F.pend.third = false; log(s, 'move', `${p.name} is repaired to full strength`); return { ok: true };
+    }
+    if (!AF_TYPES[a.choice] || (a.choice === 'bmb' && !F.pend.third)) return { error: 'Choose a Fighter or a Fighter-Bomber.' };
+    if (F.planes.length >= AF.fleetMax) return { error: `The fleet is full (${AF.fleetMax} planes): restore steps on a plane instead.` };
+    const p = afNewPlane(s, side, a.choice); F.pend.n--; F.pend.third = false;
+    log(s, 'move', `A new ${AF_TYPES[a.choice].name} joins the air force: ${p.name}`);
+    return { ok: true, plane: p.id };
+  }
   const hexName = h => `${String(h[0] + 1).padStart(2, '0')}${String(h[1] + 1).padStart(2, '0')}`;
-  // start of a side's turn: its CAP has ended (it covered the enemy's turn), squadrons are ready again; enemy helo bases it now stands on are gone
+  // start of a side's turn: its patrols have ended (they covered the enemy's turn), planes that rested cool down, sorties are back, replacements fall due
   function afStart(s, side) {
-    if (s.af) { s.af.cap[side] = null; s.af[side].fgt.used = false; s.af[side].fbm.used = false; s.af.seenCap[side] = null; }
+    if (s.af) {
+      const F = s.af[side];
+      s.af.cap[side] = []; s.af.seenCap[side] = [];
+      { const W = s.camp || s.works; if (W && W.noAF) for (const kk of Object.keys(W.noAF)) if (W.noAF[kk] > 1 && s.turn >= W.noAF[kk]) delete W.noAF[kk]; }
+      for (const p of F.planes) { if (!p.used) p.fat = Math.max(0, (p.fat || 0) - ((p.fat || 0) >= AF.fatMax ? 2 : 1)); p.used = false; }
+      F.left = AF.sorties;
+      if (s.turn >= F.next) { F.next = s.turn + AF.replEvery; F.pend.n = Math.min(2, F.pend.n + 1); }
+    }
     if (s.air) s.air = s.air.filter(f => { const o = occMap(s).get(K(f.c, f.r)); return !(o && o.side !== f.side); });
   }
-  // an enemy CAP is visible when it covers any of your units (or after it caught one of your aircraft this turn)
+  // enemy patrols you can see: those covering any of your units, those that met your aircraft this turn, and all of them with a Radar Unit (which also tells their type)
   function knownCap(s, side) {
-    const c = s.af && s.af.cap[other(side)]; if (!c) return null;
-    if (s.units.some(u => u.side === side && dist([u.c, u.r], [c.c, c.r]) <= c.R)) return c;
-    const sc2 = s.af.seenCap[side]; return sc2 && sc2.c === c.c && sc2.r === c.r ? c : null;
+    const cs = (s.af && s.af.cap[other(side)]) || [], radar = s.units.some(u => u.side === side && u.type === 'rad'), seen = s.af ? s.af.seenCap[side] || [] : [];
+    return cs.filter(c => radar || s.units.some(u => u.side === side && dist([u.c, u.r], [c.c, c.r]) <= c.R) || seen.some(x => x.c === c.c && x.r === c.r)).map(c => radar ? c : { ...c, type: null });
   }
   // ---------- combat ----------
   function eligibleAttackers(s, tk) {
@@ -5203,6 +5447,7 @@ const Engine = (() => {
     let v = factors(s, u).a + (highGround(s, u) ? 1 : 0);
     if (tgt && u.type === 'hq' && tgt.type === 'par') v = factors(s, u).d;   // a command post fights off partisans with its defense number
     if (tgt && u.type === 'par' && (tgt.type === 'drn' || tgt.type === 'rdu')) v *= 1.5;   // partisans hunt drone units
+    if (tgt && v) { const ed = attackEdges(s, u, tgt); if (ed.length) v = Math.max(0.5, Math.round(v * (1 + ed.reduce((t, e) => t + e.pct, 0) / 100) * 10) / 10); }
     return v;
   }
   function oddsFor(s, tk, ids) {
@@ -5210,7 +5455,7 @@ const Engine = (() => {
     if (!tgt) return { valid: false, why: 'No unit there.' };
     const us = ids.map(id => byId(s, id)).filter(Boolean);
     const assault = us.some(u => (((s.camp || s.works) && u.type === 'eng') || TYPES[u.type].breach) && dist([u.c, u.r], [tgt.c, tgt.r]) === 1);
-    const att = Math.round(us.reduce((a, u) => a + attackValue(s, u, tgt), 0) * 10) / 10, dv = defense(s, tgt, assault), def = dv.d;
+    const att = Math.round(us.reduce((a, u) => a + attackValue(s, u, tgt), 0) * 10) / 10, dv = defense(s, tgt, assault, us), def = dv.d;
     const ratio = def ? att / def : 99;
     let col = -1;
     THR.forEach((t, i) => { if (ratio >= t - 1e-9) col = i; });
@@ -5299,7 +5544,7 @@ const Engine = (() => {
     const v = SCEN[s.scen].victory;
     return (v.checkpoints || []).map(cp => { const ct = SCEN[s.scen].cities.find(x => x.name === cp.city); return { ...cp, held: !!ct && s.owner[K(ct.c, ct.r)] === v.side }; });
   }
-  function nextId(s) { s.nextId = Math.max(s.nextId || 0, ...s.units.map(u => u.id)) + 1; return s.nextId; }
+  function nextId(s) { s.nextId = Math.max(s.nextId || 0, ...s.units.map(u => u.id), ...['A', 'B'].flatMap(sd => ((s.pool && s.pool[sd]) || []).map(u => u.id))) + 1; return s.nextId; }
   // Nearest empty, passable hexes to a point that are not in enemy ZOC (falls back to any empty hex).
   function placeNear(s, side, c0, r0, n) {
     const m = getMap(s.scen), occ = occMap(s), ez = zocOf(s, other(side)), out = [];
@@ -5379,6 +5624,7 @@ const Engine = (() => {
       if (wk.task === 'helobase') { s.air = s.air || []; s.air.push({ id: Math.max(0, ...s.air.map(x => x.id || 0)) + 1, c: u.c, r: u.r, k: 'H', side, name: 'Helo base' }); log(s, 'move', `${unitLabel(s, u)} completes a forward helo base`); }
       if (wk.task === 'bridge') { W.bridges[k] = 1; delete W.blown[k]; log(s, 'move', `${unitLabel(s, u)} bridges the river in hex ${String(wk.hex[0] + 1).padStart(2, '0')}${String(wk.hex[1] + 1).padStart(2, '0')}`); }
       if (wk.task === 'refit') { if (u.steps < 2 && !u.oos) { u.steps = 2; log(s, 'move', `${unitLabel(s, u)} back to full strength`); } }
+      if (wk.task === 'fixaf') { if (W.noAF) delete W.noAF[k]; log(s, 'move', `${unitLabel(s, u)} repairs the airbase`); }
       if (wk.task === 'fortify') { W.forts[k] = 1; log(s, 'move', `${unitLabel(s, u)} completes fortifications`); }
       if (wk.task === 'explode') {
         const what = explodeTargets(s, k);
@@ -5443,10 +5689,10 @@ const Engine = (() => {
     const occ = occMap(s), m = getMap(s.scen);
     for (const u of s.units) {
       if (u.side !== s.active) continue;
-      if (u.exert) u.fat = Math.min(3, (u.fat || 0) + 1);
+      if (u.exert) u.fat = Math.min(inFH(s, u) ? 2 : 3, (u.fat || 0) + 1);
       else if (u.fat && !u.work) {
         const safe = !u.mvd && !u.oos && !nbrs(m, u.c, u.r).some(([c, r]) => { const o = occ.get(K(c, r)); return o && o.side !== u.side; });
-        u.fat = Math.max(0, u.fat - (safe ? 2 : 1) - (inHQRange(s, u) ? 1 : 0));
+        u.fat = Math.max(0, u.fat - (safe ? 2 : 1) - (inHQRange(s, u) ? 1 : 0) - (inFH(s, u) ? 1 : 0));
       }
       u.mvd = false; u.exert = false;
     }
@@ -5604,7 +5850,7 @@ const Engine = (() => {
   // Every change goes through apply(). Returns {ok} or {error}. Errors never mutate.
   function apply(s, a) {
     // in the set-up phase only set-up actions and pre-battle orders (entrench, engineer and partisan work, hold fire) are allowed
-    if (s.phase === 'setup' && !['setup_place', 'setup_auto', 'setup_dig', 'setup_unplace', 'setupDone', 'entrench', 'work', 'hold', 'camo'].includes(a.t)) return { error: 'Finish the set-up first.' };
+    if (s.phase === 'setup' && !['spec_take', 'setup_place', 'setup_auto', 'setup_dig', 'setup_unplace', 'setupDone', 'entrench', 'work', 'hold', 'camo'].includes(a.t)) return { error: 'Finish the set-up first.' };
     if (s.collapse && s.collapse.ask && a.t !== 'collapse') return { error: 'The government must decide first: surrender or fight on.' };
     const r = applyCore(s, a);
     if (!r.error && s.phase === 'setup' && a.t === 'work') {
@@ -5619,12 +5865,49 @@ const Engine = (() => {
   // Each human side places its divisions (one click: the 4 units fill the best defensive hexes round it, 3+ hexes behind the front),
   // its engineers (2+ hexes back) and its partisans (anywhere in its own area, or in enemy land away from cities, where they may be
   // spotted on turn 1), and may give pre-battle orders. Everything else is already placed. A side, then B, then the battle.
-  const SETUP_ROLES = ['div', 'eng', 'par'];
+  const SETUP_ROLES = ['div', 'eng', 'par', 'spec'];
   // v0.52.2: the units a side deploys itself (divisions, engineers, partisans) wait off the map in s.pool[side] until placed.
   // Each remembers its suggested spot (u.home, from autoPlace); anything not placed by Set-up done takes it.
-  const setupUnit = u => !u.fixed && (u.role === 'div' || u.type === 'eng' || u.type === 'par');
+  const setupUnit = u => !u.fixed && (u.role === 'div' || u.role === 'spec' || u.type === 'eng' || u.type === 'par');
   function poolOf(s, side) { if (!s.pool) s.pool = { A: [], B: [] }; if (!s.pool[side]) s.pool[side] = []; return s.pool[side]; }
+  // ---------- v0.55 specialists: a random, terrain-tuned offer at set-up ----------
+  const SPEC_ALL = ['ran', 'mtn', 'tdr', 'ati', 'rad', 'mp', 'fhq', 'sup', 'alc', 'sof', 'acv', 'mar'];
+  function makeSpec(s, side, type, o = {}) {
+    const t = TYPES[type], u = { id: nextId(s), side, type, c: -9, r: -9, name: o.name || '', full: o.full || '', nat: '', steps: t.steps || 2, moved: false, attacked: false, dropped: false, oos: false, oosT: 0, dig: null, role: 'spec', fat: 0, mor: 0, xp: 0, lvl: o.lvl ?? 1, cmb: -9 };
+    if (o.vet) u.vet = true;
+    return u;
+  }
+  function specWeights(s, side) {
+    const sc = SCEN[s.scen], m = getMap(s.scen), foe = other(side);
+    let n = 0, mt = 0, fo = 0, sw = 0, cl = 0, rv = 0;
+    for (let r = 0; r < m.H; r++) for (let c = 0; c < m.W; c++) {
+      const k = K(c, r), ch = m.terr[k]; if (ch === 'w' || ch === 'x') continue;
+      n++; if (ch === 'm' || ch === 'h') mt++; else if (ch === 'f' || ch === 'j') fo++; else if (ch === 's') sw++; else if (ch === '.') cl++;
+      if (m.river.has(k)) rv++;
+    }
+    n = Math.max(1, n);
+    const cities = sc.cities.filter(ct => (ct.vp || 0) > 0).length, armor = s.units.filter(u => u.side === foe && has(u, 'armor')).length, pars = s.units.filter(u => u.side === foe && u.type === 'par').length + s.units.filter(u => u.side === side && u.type === 'par').length * 0;
+    const w = {
+      ran: 1 + 6 * (fo / n + mt / n + 2 * rv / n), mtn: 0.25 + 14 * mt / n, mar: 0.5 + 9 * sw / n + Math.min(1.5, cities / 8),
+      tdr: 0.8 + 2.5 * cl / n + armor / 6, ati: 0.8 + armor / 5, rad: s.af ? 1 : 0, mp: 0.5 + 1.5 * pars,
+      fhq: 1.2, sup: isFinite(sc.supplyRange ?? Infinity) ? 2 : 0.8, alc: airfieldHexes(s, side).length ? 1 : 0, sof: 0.8, acv: 0.8,
+    };
+    return w;
+  }
+  function specInit(s, side) {
+    s.spec = s.spec || {};
+    if (s.spec[side]) return;
+    if ((s.specCarried || {})[side]) { s.spec[side] = { offer: [], left: 0, carried: true }; return; }
+    const w = specWeights(s, side), offer = [], pool = SPEC_ALL.filter(t => w[t] > 0), want = s.density === 'light' ? 3 : 4;
+    while (offer.length < want && pool.length) {
+      const tot = pool.reduce((t, k) => t + w[k], 0); let x = rnd(s) * tot, i = 0;
+      for (; i < pool.length - 1; i++) { x -= w[pool[i]]; if (x < 0) break; }
+      offer.push(pool.splice(i, 1)[0]);
+    }
+    s.spec[side] = { offer, left: s.density === 'light' ? 1 : 2 };
+  }
   function setupPool(s, side) {
+    specInit(s, side);
     const pool = poolOf(s, side);
     for (const u of s.units.filter(x => x.side === side && setupUnit(x))) { u.home = [u.c, u.r]; u.dig = null; u.work = null; pool.push(u); }
     s.units = s.units.filter(x => !(x.side === side && setupUnit(x)));
@@ -5652,6 +5935,7 @@ const Engine = (() => {
         else if (zoneOf(sc, c, r) !== side && !m.cities[k] && !nbrs(m, c, r).some(n => m.cities[K(...n)])) out.push(k);   // behind enemy lines, away from towns
         continue;
       }
+      if (u.type === 'alc' && airfieldHexes(s, side).length) { if (airfieldHexes(s, side).some(h => dist(h, [c, r]) <= 1) && (dep.get(k) ?? -1) >= 1) out.push(k); continue; }   // Airlift Command: next to an airbase
       if ((dep.get(k) ?? -1) >= 2) out.push(k);   // engineers: never on or next to the front line
     }
     return out;
@@ -5687,6 +5971,15 @@ const Engine = (() => {
   function setupAction(s, a) {
     if (s.phase !== 'setup') return { error: 'The set-up is over.' };
     const sc = SCEN[s.scen], side = s.active;
+    if (a.t === 'spec_take') {
+      const sp = s.spec && s.spec[side];
+      if (!sp || sp.left < 1 || !sp.offer.includes(a.type)) return { error: 'That specialist is not on offer.' };
+      sp.offer = sp.offer.filter(t => t !== a.type); sp.left--;
+      const u = makeSpec(s, side, a.type); u.home = null; delete u.home;
+      poolOf(s, side).push(u);
+      log(s, 'move', `${sc.sides[side].name}: ${TYPES[a.type].name} join the force`);
+      return { ok: true, id: u.id };
+    }
     if (a.t === 'setup_auto') {
       const n = placeRest(s, sc, side);
       if (!n) return { error: 'Everything is already on the map.' };
@@ -5730,7 +6023,7 @@ const Engine = (() => {
     // setupDone: anything not placed takes its suggested spot; partisans left behind enemy lines may be spotted (1 in 3)
     placeRest(s, sc, side);
     for (const u of s.units) if (u.side === side && u.type === 'par' && u.behind) { if (rnd(s) < 1 / 3) { u.exposed = true; log(s, 'move', `${unitLabel(s, u)} spotted by the enemy as the battle opens`); } delete u.behind; }
-    for (const u of s.units) if (u.side === side) { u.moved = false; u.attacked = false; delete u.home; }
+    for (const u of s.units) if (u.side === side) { u.moved = false; u.attacked = false; delete u.home; delete u.lifted; }
     if (side === 'A') { s.active = 'B'; setupPool(s, 'B'); log(s, 'turn', `${sc.sides.B.name} set-up`); }
     else { s.active = 'A'; s.phase = 'move'; delete s.pool; log(s, 'turn', `Turn 1: ${sc.sides.A.name} to move`); }
     refreshSupply(s);
@@ -5943,6 +6236,13 @@ const Engine = (() => {
             if ((s.air || []).some(f => f.c === u.c && f.r === u.r)) return { error: 'There is already an airfield here.' };
             if (enemyNext) return { error: 'Engineers cannot build next to the enemy.' };
             return done('helobase', 'starts building a forward helo base (1 turn)', { left: 1 });
+          case 'fixaf': {   // v0.56.1: engineers repair a bombed or blown city airbase in the hex they stand in (1 turn)
+            const Wf = s.camp || s.works, ct = m.cities[here];
+            if (!isEng) return { error: 'Only engineers can repair an airbase.' };
+            if (!ct || ct.vp < 2 || s.owner[here] !== u.side || !(Wf && Wf.noAF && Wf.noAF[here])) return { error: 'Stand on one of your own airbases that is out of action.' };
+            if (enemyNext) return { error: 'Engineers cannot work next to the enemy.' };
+            return done('fixaf', 'starts repairing the airbase (1 turn)', { left: 1 });
+          }
           case 'redrone': {
             if (!isEng) return { error: 'Only engineers can rebuild a drone unit.' };
             const lost = (s.lostDrone || { A: [], B: [] })[u.side];
@@ -5990,7 +6290,7 @@ const Engine = (() => {
         if (u.oos) return { error: 'Out of supply: no replacements can reach it.' };
         if (nbrs(m, u.c, u.r).some(([c, r]) => { const o = occMap(s).get(K(c, r)); return o && o.side !== u.side; })) return { error: 'Not while in contact with the enemy.' };
         // v0.52.8: the unit must be next to one of its HQs (no HQ, no replacements)
-        if (!s.units.some(h => h.side === u.side && h.type === 'hq' && h !== u && dist([h.c, h.r], [u.c, u.r]) <= 1)) return { error: 'Replacements only reach units next to a headquarters.' };
+        if (!s.units.some(h => h.side === u.side && h.type === 'hq' && h !== u && dist([h.c, h.r], [u.c, u.r]) <= 1) && !inFH(s, u)) return { error: 'Replacements only reach units next to a headquarters or inside a field hospital\'s circle.' };
         if (s.camp) {
           if (s.camp.rp[s.active] < 1) return { error: 'No replacement points left.' };
           s.camp.rp[s.active] = Math.round((s.camp.rp[s.active] - 1) * 10) / 10;
@@ -6042,8 +6342,10 @@ const Engine = (() => {
         if (s.phase !== 'move') return { error: 'Already in combat.' };
         s.phase = 'combat';
         // v0.52.10: an anti-aircraft battalion that has moved into the enemy's patrol circle brings the fighter down as the combat phase opens
-        const pc = s.af && s.af.cap[other(s.active)];
-        if (pc) { const g = s.units.find(x => x.side === s.active && x.type === 'aaa' && dist([x.c, x.r], [pc.c, pc.r]) <= pc.R); if (g) { s.af.cap[other(s.active)] = null; afDown(s, other(s.active), 'fgt', `shot down by ${unitLabel(s, g)} inside its patrol circle`); return { ok: true, capDown: [g.c, g.r] }; } }
+        const foe = other(s.active), pcs = s.af ? s.af.cap[foe].slice() : [];
+        let down = null;
+        for (const pc of pcs) { const g = s.units.find(x => x.side === s.active && x.type === 'aaa' && dist([x.c, x.r], [pc.c, pc.r]) <= pc.R); if (g) { const pl = afPlane(s, foe, pc.plane); s.af.cap[foe] = s.af.cap[foe].filter(c => c !== pc); if (pl) afHurt(s, foe, pl, 1, `hit by ${unitLabel(s, g)} inside its patrol circle`); down = down || [g.c, g.r]; } }
+        if (down) return { ok: true, capDown: down };
         return { ok: true };
       }
       case 'attack': {
@@ -6166,7 +6468,8 @@ const Engine = (() => {
         return { ok: true };
       }
       case 'af_cap': case 'af_bomb': return afAction(s, a);
-      case 'setup_place': case 'setup_auto': case 'setup_dig': case 'setup_unplace': case 'setupDone': return setupAction(s, a);
+      case 'af_repl': return afRepl(s, a);
+      case 'spec_take': case 'setup_place': case 'setup_auto': case 'setup_dig': case 'setup_unplace': case 'setupDone': return setupAction(s, a);
       case 'rebase': {
         const u = byId(s, a.unit);
         if (!u || u.side !== s.active || u.type !== 'hel') return { error: 'Pick one of your helicopters.' };
@@ -6177,6 +6480,25 @@ const Engine = (() => {
         u.last = { turn: s.turn, path: [from, a.to.slice()] };
         log(s, 'move', `${unitLabel(s, u)} rebases to ${(getMap(s.scen).cities[K(...a.to)] || {}).name || 'hex ' + hexName(a.to)}`);
         refreshSupply(s); updateSeen(s);
+        return { ok: true, from, to: a.to.slice() };
+      }
+      case 'airlift': {
+        const u = byId(s, a.unit), who = byId(s, a.who);
+        if (!u || u.side !== s.active || u.type !== 'alc') return { error: 'Pick your Airlift Command.' };
+        if (s.phase !== 'move' || s.pending || s.winner) return { error: 'Airlifts are ordered in the movement phase.' };
+        if (!airliftBase(s, u)) return { error: 'The command must stand next to one of your airbases.' };
+        if ((u.lifted || 0) >= ALC_CAP) return { error: `Only ${ALC_CAP} units a turn can be lifted.` };
+        if (!who || who.side !== s.active || TYPES[who.type].air || TYPES[who.type].sym === 'hel') return { error: 'Pick a ground unit of yours standing on an airfield.' };
+        if (who.moved || who.work) return { error: 'That unit has already moved or is working.' };
+        const af = airfieldHexes(s, u.side);
+        if (!af.some(h => h[0] === who.c && h[1] === who.r)) return { error: 'The unit must start on one of your airfields.' };
+        const occ = occMap(s);
+        if (!a.to || !af.some(h => h[0] === a.to[0] && h[1] === a.to[1]) || occ.get(K(...a.to))) return { error: 'Pick an empty airfield of yours.' };
+        const from = [who.c, who.r]; who.c = a.to[0]; who.r = a.to[1]; who.moved = true; who.mvd = true; who.attacked = true; who.dig = null; delete who.camo;
+        who.last = { turn: s.turn, path: [from, a.to.slice()] };
+        u.lifted = (u.lifted || 0) + 1;
+        log(s, 'move', `${unitLabel(s, who)} is airlifted to ${(getMap(s.scen).cities[K(...a.to)] || {}).name || 'hex ' + hexName(a.to)}`);
+        refreshSupply(s); updateSeen(s); enter(s, who);
         return { ok: true, from, to: a.to.slice() };
       }
       case 'camo': {
@@ -6253,7 +6575,7 @@ const Engine = (() => {
     return out;
   }
 
-  return { carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, TYPES, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, afReady, afSorties, afBase, knownCap, capHit, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
+  return { carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -6532,7 +6854,7 @@ const AI = (() => {
   function attackEV(s, side, tgt, members, canRet, bonus = 0) {
     const m = E.getMap(s.scen), tk = K(tgt.c, tgt.r);
     const adj = members.filter(x => x.adj);
-    const att = members.reduce((t, x) => t + E.attackValue(s, x.u), 0);
+    const att = members.reduce((t, x) => t + E.attackValue(s, x.u, tgt), 0);
     const shift = 0, defV = E.defense(s, tgt).d;
     if (members.length && members.every(x => E.TYPES[x.u.type].range)) {
       // bombardment: no risk, chance of one step
@@ -7032,7 +7354,15 @@ const AI = (() => {
   }
 
   function takeTurn(real) {
-    if (real.phase === 'setup') return [{ t: 'setupDone' }];   // the computer keeps the automatic set-up
+    if (real.phase === 'setup') {   // the computer keeps the automatic set-up, and takes the combat specialists on offer that suit the foe
+      const sp = real.spec && real.spec[real.active], out = [];
+      if (sp && sp.left > 0) {
+        const foeArm = real.units.filter(u => u.side !== real.active && E.tagsOf(u).includes('armor')).length;
+        const order = foeArm >= 4 ? ['tdr', 'ati', 'ran', 'mtn', 'mar', 'sof', 'mp', 'acv'] : ['ran', 'mtn', 'mar', 'tdr', 'sof', 'ati', 'mp', 'acv'];
+        out.push(...order.filter(t => sp.offer.includes(t)).slice(0, sp.left).map(t => ({ t: 'spec_take', type: t })));
+      }
+      return [...out, { t: 'setupDone' }];
+    }
     if (depth === 0) {
       PR = PROFILES[(real.level && real.level[real.active]) || ENV.LEVEL || 'hard'] || PROFILES.hard;
       seed = (real.turn * 7919 + (real.active === 'B' ? 104729 : 0) + 17) | 0;
@@ -7112,25 +7442,36 @@ const AI = (() => {
 
   // Partisans: walk to the nearest enemy city, then stay two turns to seize it; blow a bridge or wreck a fort on the way.
 
-  // Airforce (v0.49), flown at the start of the combat phase:
-  // the Fighter Squadron patrols over our most threatened city; the Fighter-Bomber hits the softest visible enemy unit near our troops,
-  // avoiding visible anti-aircraft cover and any enemy CAP we know about.
+  // Airforce (v0.56), flown at the start of the combat phase. Replacements first (repair a damaged plane, else add a plane to balance the fleet),
+  // then up to two sorties: a fighter patrols over our most threatened city (or sweeps a patrol we know is weaker), and the best strike plane
+  // hits the softest visible enemy unit near our troops, avoiding visible anti-aircraft cover and any patrol we know about. Tired planes rest.
   function afTurn(s, side, doA, view) {
     if (!s.af || s.winner || s.phase !== 'combat') return;
-    const v = view(), foe = E.other(side), from = E.afBase(s, side); if (!from) return;
-    const kc = E.knownCap(v, side), clearPath = hex => { const p = E.legHexes(from, hex); return !E.capHit(v, side, from, p, kc) && !E.aaOnPath(v, side, p).length; };
-    const enemies = v.units.filter(u => u.side === foe), mine = v.units.filter(u => u.side === side);
-    if (E.afReady(s, side, 'fbm') && enemies.length && !(PR.stopP && rnd() < PR.stopP)) {
-      let best = null;
-      for (const t of enemies) {
-        if (t.type === 'unk' || !clearPath([t.c, t.r])) continue;
-        const near = mine.some(u => E.dist([u.c, u.r], [t.c, t.r]) <= 3);
-        const sc2 = (E.AF.bombA / Math.max(0.5, E.defense(v, t).d)) * (near ? 1.5 : 1) * (t.dig === 'dug' ? 1.3 : 1) * (t.steps < 2 ? 1.3 : 1) * (['aaa', 'adu', 'drn', 'rdu', 'hq', 'hel'].includes(t.type) ? 1.4 : 1);
-        if (!best || sc2 > best.v) best = { v: sc2, hex: [t.c, t.r] };
-      }
-      if (best && best.v >= 0.8) doA({ t: 'af_bomb', hex: best.hex });
+    const F = s.af[side];
+    for (let i = 0; i < 3 && F.pend && F.pend.n > 0; i++) {
+      const hurt = F.planes.filter(p => p.steps < 2).sort((x, y) => x.steps - y.steps)[0];
+      let ch;
+      if (hurt) ch = { t: 'af_repl', choice: 'steps', plane: hurt.id };
+      else if (F.planes.length < E.AF.fleetMax) {
+        const nf = F.planes.filter(p => p.type === 'fgt').length, nb = F.planes.length - nf;
+        ch = { t: 'af_repl', choice: F.pend.third ? 'bmb' : nf <= nb ? 'fgt' : 'fbm' };
+      } else break;
+      if (doA(ch).error) break;
     }
-    if (E.afReady(s, side, 'fgt')) {
+    const v = view(), foe = E.other(side), from = E.afBase(s, side); if (!from && !E.airfieldHexes(s, side).length) return;
+    const kc = E.knownCap(v, side), enemies = v.units.filter(u => u.side === foe), mine = v.units.filter(u => u.side === side);
+    const clearPath = hex => !E.capHit(v, side, hex, kc) && !E.flakAt(v, side, hex).length;
+    const fresh = () => E.afFlyable(s, side).sort((x, y) => (x.fat || 0) - (y.fat || 0) || y.steps - x.steps);
+    // 0. every airbase under an enemy patrol: the only way out is a sweep over the covering circle
+    if (!E.afOrigin(s, side)) {
+      const fl = fresh().filter(p => p.type !== 'bmb').sort((x, y) => (E.AF_TYPES[y.type].a2a - E.AF_TYPES[x.type].a2a))[0];
+      const cov = (s.af.cap[foe] || []).find(c => E.airfieldHexes(s, side).concat([from]).filter(Boolean).some(h => E.dist([c.c, c.r], h) <= c.R));
+      if (fl && cov) doA({ t: 'af_cap', plane: fl.id, hex: [cov.c, cov.r] });
+      return;
+    }
+    // 1. fighter patrol (or a sweep against a patrol we can see)
+    const fg = fresh().find(p => p.type === 'fgt' && (p.fat || 0) <= 1 && p.steps >= 1) || (fresh().length > 1 ? fresh().find(p => p.type === 'fbm' && (p.fat || 0) <= 0 && p.steps >= 2 && F.planes.filter(q => q.type === 'bmb' || q.type === 'fbm').length > 1) : null);
+    if (fg && F.left > 0) {
       const sc = E.SCEN[s.scen], own = sc.cities.filter(ct => s.owner[K(ct.c, ct.r)] === side);
       let best = null;
       for (const ct of own) {
@@ -7138,7 +7479,35 @@ const AI = (() => {
         const sc2 = (ct.vp || 0.5) * (ct.cap ? 2 : 1) / (1 + Math.max(0, d - 2));
         if (!best || sc2 > best.v) best = { v: sc2, hex: [ct.c, ct.r] };
       }
-      if (best && !E.capHit(v, side, from, E.legHexes(from, best.hex), kc)) doA({ t: 'af_cap', hex: best.hex });
+      const sweep = fg.type === 'fgt' && fg.steps >= 2 && kc.find(c => c.type === 'fbm' || c.type === 'bmb');
+      if (sweep) doA({ t: 'af_cap', plane: fg.id, hex: [sweep.c, sweep.r] });
+      else if (best && !E.capHit(v, side, best.hex, kc)) doA({ t: 'af_cap', plane: fg.id, hex: best.hex });
+    }
+    // 1b. a bomber puts an enemy airbase with helicopters on it (or the one nearest our front) out of action
+    {
+      const bm = fresh().find(p => p.type === 'bmb' && (p.fat || 0) <= 1);
+      const bases = bm ? E.airbaseTargets(s, side).filter(h => !E.capHit(v, side, h, kc) && !E.flakAt(v, side, h).length) : [];
+      if (bm && bases.length && F.left > 0) {
+        const hel = h => enemies.filter(u => u.type === 'hel' && u.c === h[0] && u.r === h[1]).length;
+        const near = h => Math.min(99, ...mine.map(u => E.dist([u.c, u.r], h)));
+        bases.sort((x, y) => hel(y) * 6 - near(y) * 0.3 - (hel(x) * 6 - near(x) * 0.3));
+        if (hel(bases[0]) > 0 || (s.turn % 3 === 0 && near(bases[0]) <= 8)) doA({ t: 'af_bomb', plane: bm.id, hex: bases[0], base: true });
+      }
+    }
+    // 2. strikes with what is left
+    for (let n = 0; n < 2 && F.left > 0; n++) {
+      if (!enemies.length || (PR.stopP && rnd() < PR.stopP)) break;
+      const pl = fresh().filter(p => p.type !== 'fgt' && (p.fat || 0) <= 2).sort((x, y) => E.afBombA(y) - E.afBombA(x))[0];
+      if (!pl) break;
+      let best = null;
+      for (const t of enemies) {
+        if (t.type === 'unk' || !clearPath([t.c, t.r])) continue;
+        const near = mine.some(u => E.dist([u.c, u.r], [t.c, t.r]) <= 3);
+        const sc2 = (E.afBombA(pl) / Math.max(0.5, E.defense(v, t).d)) * (near ? 1.5 : 1) * (t.dig === 'dug' ? 1.3 : 1) * (t.steps < 2 ? 1.3 : 1) * (['aaa', 'adu', 'drn', 'rdu', 'hq', 'hel'].includes(t.type) ? 1.4 : 1);
+        if (!best || sc2 > best.v) best = { v: sc2, hex: [t.c, t.r] };
+      }
+      if (!best || best.v < 0.8 || doA({ t: 'af_bomb', plane: pl.id, hex: best.hex }).error) break;
+      mine.length;
     }
   }
 
@@ -8013,7 +8382,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.54.3', BUILD = '2026-12-03';
+  const VERSION = '0.56.1', BUILD = '2026-12-03';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -8240,6 +8609,14 @@ const TerrainArt = (() => {
         const extra = t === 'fbm' ? `<circle cx="${(bw * .3).toFixed(1)}" cy="${(bh * .28).toFixed(1)}" r="${(bh * .09).toFixed(1)}" fill="${ink}"/><circle cx="${(-bw * .3).toFixed(1)}" cy="${(bh * .28).toFixed(1)}" r="${(bh * .09).toFixed(1)}" fill="${ink}"/>` : t === 'bmb' ? `<path d="M${(-bw * .34).toFixed(1)} ${(-bh * .3).toFixed(1)}H${(bw * .34).toFixed(1)}" ${st} stroke-width="1.3"/>` : '';
         return box + plane + extra;
       }
+      case 'ran': return box + X + `<path d="M${(-bw * .2).toFixed(1)} ${(-y0 - 1).toFixed(1)}l${(bw * .2).toFixed(1)} ${(-bh * .3).toFixed(1)}l${(bw * .2).toFixed(1)} ${(bh * .3).toFixed(1)}" ${st} stroke-width="1.2"/>`;   // rangers: infantry under a peak
+      case 'tdr': return box + O + `<path d="M${(-bw * .3).toFixed(1)} 0H${(bw * .3).toFixed(1)}M${(bw * .14).toFixed(1)} ${(-bh * .14).toFixed(1)}L${(bw * .3).toFixed(1)} 0L${(bw * .14).toFixed(1)} ${(bh * .14).toFixed(1)}" ${st} stroke-width="1.3"/>`;   // tank destroyer: armour with an arrow
+      case 'ati': return box + X + `<path d="M${(-bw * .3).toFixed(1)} ${(bh * .02).toFixed(1)}H${(bw * .3).toFixed(1)}" ${st} stroke-width="1.6"/><circle r="${(bh * .12).toFixed(1)}" cy="${(-bh * .3).toFixed(1)}" fill="${ink}"/>`;
+      case 'rad': return box + `<path d="M${(-bw * .26).toFixed(1)} ${(bh * .28).toFixed(1)}A${(bw * .26).toFixed(1)} ${(bw * .26).toFixed(1)} 0 0 1 ${(bw * .26).toFixed(1)} ${(bh * .28).toFixed(1)}M${(-bw * .14).toFixed(1)} ${(bh * .28).toFixed(1)}A${(bw * .14).toFixed(1)} ${(bw * .14).toFixed(1)} 0 0 1 ${(bw * .14).toFixed(1)} ${(bh * .28).toFixed(1)}" ${st} stroke-width="1.3"/><circle cy="${(bh * .28).toFixed(1)}" r="${(bh * .06).toFixed(1)}" fill="${ink}"/>`;
+      case 'mp': return box + `<text y="${(bh * .2).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="${(bh * .56).toFixed(1)}" fill="${ink}">MP</text>`;
+      case 'fhq': return box + `<path d="M0 ${(-bh * .3).toFixed(1)}V${(bh * .3).toFixed(1)}M${(-bh * .3).toFixed(1)} 0H${(bh * .3).toFixed(1)}" ${st} stroke-width="2.4"/>`;
+      case 'sup': return box + `<path d="M${(-bw * .3).toFixed(1)} ${(bh * .18).toFixed(1)}H${(bw * .3).toFixed(1)}M${(-bw * .22).toFixed(1)} ${(-bh * .2).toFixed(1)}H${(bw * .22).toFixed(1)}V${(bh * .18).toFixed(1)}H${(-bw * .22).toFixed(1)}Z" ${st} stroke-width="1.3"/><circle cx="${(-bw * .14).toFixed(1)}" cy="${(bh * .3).toFixed(1)}" r="${(bh * .07).toFixed(1)}" fill="${ink}"/><circle cx="${(bw * .14).toFixed(1)}" cy="${(bh * .3).toFixed(1)}" r="${(bh * .07).toFixed(1)}" fill="${ink}"/>`;
+      case 'alc': return box + `<path d="M0 ${(-bh * .32).toFixed(1)}L${(bw * .06).toFixed(1)} ${(-bh * .05).toFixed(1)}L${(bw * .3).toFixed(1)} ${(bh * .05).toFixed(1)}L${(bw * .06).toFixed(1)} ${(bh * .1).toFixed(1)}L${(bw * .03).toFixed(1)} ${(bh * .3).toFixed(1)}H${(-bw * .03).toFixed(1)}L${(-bw * .06).toFixed(1)} ${(bh * .1).toFixed(1)}L${(-bw * .3).toFixed(1)} ${(bh * .05).toFixed(1)}L${(-bw * .06).toFixed(1)} ${(-bh * .05).toFixed(1)}Z" fill="${ink}" stroke="${ink}" stroke-width=".6" stroke-linejoin="round"/>`;
       case 'hel': { const w = bw * 0.3, hh = bh * 0.28; return box + `<path d="M${-w} ${-hh}L${w} ${hh}L${w} ${-hh}L${-w} ${hh}Z" fill="${ink}" stroke="${ink}" stroke-width=".8" stroke-linejoin="round"/>`; }
     }
     return box;
@@ -8922,6 +9299,12 @@ const TerrainArt = (() => {
       const tg = state.phase === 'move' && !u.moved ? E.rebaseTargets(state, u) : [];
       out.push({ id: 'rebase', title: 'Rebase', text: `Fly to another of your airfields (a city worth 2+ VP, or a forward helo base) up to ${E.REBASE_R} hexes away in a straight line. From an airfield it strikes up to ${E.HELO_R} hexes away in the combat phase. Takes its move.`, pick: { unit: u.id, task: 'rebase', hexes: tg.map(h => K(...h)), verb: 'rebase to' }, label: 'Choose airfield on map', why: state.phase !== 'move' ? 'Helicopters rebase in the movement phase.' : u.moved ? 'It has already moved this turn.' : tg.length ? '' : `No empty airfield within ${E.REBASE_R} hexes.` });
     }
+    // v0.55: a ground unit on an airfield can be airlifted by an Airlift Command standing next to an airbase
+    if (mine && state.phase === 'move' && real && !E.TYPES[u.type].air && u.type !== 'hel' && E.airfieldHexes(state, u.side).some(h => h[0] === u.c && h[1] === u.r)) {
+      const alc = state.units.find(x => x.side === u.side && x.type === 'alc' && E.airliftBase(state, x) && (x.lifted || 0) < E.ALC_CAP);
+      if (alc) { const occ = E.occMap(state), tg = E.airfieldHexes(state, u.side).filter(h => !occ.get(K(...h)) && !(h[0] === u.c && h[1] === u.r));
+        out.push({ id: 'airlift', title: 'Airlift', text: `Your Airlift Command flies this unit to another of your airfields (a city worth 2+ VP or a forward helo base). It cannot attack on the turn it lands. ${E.ALC_CAP - (alc.lifted || 0)} lift${E.ALC_CAP - (alc.lifted || 0) === 1 ? '' : 's'} left this turn.`, pick: { unit: u.id, alc: alc.id, task: 'airlift', hexes: tg.map(h => K(...h)), verb: 'airlift to' }, label: 'Choose airfield on map', why: real.moved ? 'It has already moved this turn.' : tg.length ? '' : 'No empty airfield to land on.' }); }
+    }
     // attack drones: Hold fire keeps them out of attacks (any phase) until cancelled
     if (['drn', 'rdu', 'adu'].includes(u.type) && mine) out.push({ id: 'camo', title: 'Camouflage', text: 'Hide under camouflage. The turn you give the order the unit is out of play (no drone flights, no strikes, no intercepts); after that it runs its missions from cover. Enemy drones and aircraft cannot see it unless they target its exact hex; partisans see it at normal range and other ground units only next door. It can also dig in. Moving ends the camouflage. A recon drone unit that has already launched this turn cannot camouflage.', a: { t: 'camo', unit: u.id }, label: 'Camouflage', why: u.camo ? 'Already camouflaged (until it moves).' : state.phase !== 'move' && state.phase !== 'setup' ? 'Orders are given in the movement phase.' : real && real.mvd && state.phase !== 'setup' ? 'This unit has already moved this turn.' : u.type === 'rdu' && state.scout && state.scout[state.active] && state.scout[state.active].pts.length ? 'Already launched a drone this turn.' : '' });
     if (['drn', 'hel'].includes(u.type) || (E.TYPES[u.type].range && !E.TYPES[u.type].air)) { if (mine) {
@@ -8947,6 +9330,7 @@ const TerrainArt = (() => {
       pick('bridge', 'Build bridge', 'Engineers bridge a river hex next to them (not the one they stand in). It takes the turn; from your next turn anyone crosses there without stopping, until it is blown.', 'bridge', nb.filter(h => m.river.has(K(...h))), 'Choose hex on map', 'bridge');
       const blow = nb.filter(h => hasBridge(K(...h)) && (m.terr[K(...h)] !== 'b' || m.roadEdges.has(here + '|' + K(...h)))); if (hasBridge(here)) blow.unshift([u.c, u.r]);
       if (blow.length) pick('demolish', 'Blow bridge', 'Blow a bridge here or next to the engineers. A river bridge goes at once; a causeway or large bridge takes 2 turns, the engineers must stay on the road onto it, and any unit on it when it blows is lost. Nobody crosses a blown bridge until it is rebuilt.', 'demolish', blow, 'Choose hex on map', 'blow the bridge in');
+      { const Wf = state.camp || state.works, ctf = sc().cities.find(c0 => c0.c === u.c && c0.r === u.r); if (u.type === 'eng' && ctf && ctf.vp > 1 && Wf && Wf.noAF && Wf.noAF[K(u.c, u.r)] && state.owner[K(u.c, u.r)] === u.side) add('fixaf', 'Repair airbase', 'Spend 1 turn here repairing this airbase (bombed or blown), so helicopters can use it again.', { t: 'work', unit: u.id, task: 'fixaf' }, 'Repair airbase'); }
       if (state.air) add('helobase', 'Forward helo base', `Spend 1 turn here building a forward helo base: a helicopter standing on it can strike up to ${E.HELO_R} hexes away, as from a city. Lost if the enemy enters the hex.`, { t: 'work', unit: u.id, task: 'helobase' }, 'Build helo base');
       if (state.droneLost || state.scout) add('repair', 'Repair drones', 'Repair a drone unit of yours within 2 hexes: restore a strike or recon flight lost to enemy anti-drone fire, or a lost step. Takes the turn.', { t: 'work', unit: u.id, task: 'repair' }, 'Repair drones');
       if (state.lostDrone && state.lostDrone[u.side].length) add('redrone', 'Rebuild drone unit', `Rebuild your destroyed ${esc(state.lostDrone[u.side][0].name)} next to the engineers. It comes back with one step.`, { t: 'work', unit: u.id, task: 'redrone' }, 'Rebuild drone unit');
@@ -9227,7 +9611,7 @@ const TerrainArt = (() => {
     const elig = E.eligibleAttackers(state, target), ids = [...atk].filter(id => elig.includes(id));
     const o = E.oddsFor(state, target, ids), tgt = E.occMap(state).get(target);
     if (!tgt) { target = null; atk.clear(); return renderCombat(); }
-    const list = elig.map(id => { const u = E.byId(state, id), av = E.attackValue(state, u), rng = E.dist([u.c, u.r], [tgt.c, tgt.r]) > 1; return `<li data-atk="${id}" class="${atk.has(id) ? '' : 'off'}">${miniCounter(u, 40)}<span class="t">${esc(fname(u))}${rng ? ' (firing from range)' : ''}${E.highGround(state, u) ? ' · high ground +1' : ''}${u.oos ? ' · out of supply, halved' : ''}${E.attackMods(state, u).map(x => ` · ${x.what} ${x.mul > 1 ? '+' : '−'}${Math.round(Math.abs(x.mul - 1) * 100)}%`).join('')}</span><b>${fmtN(av)}</b></li>`; }).join('');
+    const list = elig.map(id => { const u = E.byId(state, id), av = E.attackValue(state, u, tgt), rng = E.dist([u.c, u.r], [tgt.c, tgt.r]) > 1; return `<li data-atk="${id}" class="${atk.has(id) ? '' : 'off'}">${miniCounter(u, 40)}<span class="t">${esc(fname(u))}${rng ? ' (firing from range)' : ''}${E.highGround(state, u) ? ' · high ground +1' : ''}${u.oos ? ' · out of supply, halved' : ''}${E.attackMods(state, u).map(x => ` · ${x.what} ${x.mul > 1 ? '+' : '−'}${Math.round(Math.abs(x.mul - 1) * 100)}%`).join('')}${E.attackEdges(state, u, tgt).map(x => ` · ${x.what} ${x.pct > 0 ? '+' : '−'}${Math.abs(x.pct)}%`).join('')}</span><b>${fmtN(av)}</b></li>`; }).join('');
     const fin = o.fin >= 0 ? E.COLS[o.fin] : '—';
     const defTxt = o.parts.length ? `defense ${o.defBase} ${o.parts.map(p => `+${p.pct}% ${p.what}`).join(', ')} = ${fmtN(o.def)}` : `defense ${o.def}`;
     const arts = elig.filter(id => E.TYPES[E.byId(state, id).type].range);
@@ -9258,7 +9642,7 @@ const TerrainArt = (() => {
       ...(s.neutral ? [`${s.neutral.name} (shaded) is neutral but friendly to the ${s.sides[s.neutral.friend].name}. Its forces never move; ${s.sides[s.neutral.friend].short} units pass freely, but at the end of every ${s.sides[E.other(s.neutral.friend)].short} turn each neutral unit fires on any ${s.sides[E.other(s.neutral.friend)].short} unit inside its land within 2 hexes.`] : []),
       ...(s.ferries ? [`Ferry: ${s.ferries.map(f => f.map(h => (E.getMap(state.scen).cities[K(...h)] || {}).name).join(' and ')).join('; ')} are linked by ferry. A ground unit that starts its turn in one port can cross to the other (Orders), if your side holds both ports and the far port is empty. The crossing takes the whole turn.`] : []),
       ...(s.theaterMap && state.kind !== 'scenario' ? ['Weather follows the length of the game: in 12 turns it is mostly clear with spells of rain (mud); in 20 turns the last five turns bring frost and mud; in 27 turns clear weeks give way to mud, then snow, then frozen ground. Units that attack or march far gain fatigue pips; rest to recover.', 'Partisans start hidden in enemy land and are only seen next to them or in a city. They can blow bridges, wreck fortifications and seize a city in 2 turns by staying put.'] : []),
-      ...(state.af ? [`Airforce (combat phase): one fighter sortie (a combat air patrol over the enemy's next turn) and one bomber sortie a turn, flown from your capital. Anti-aircraft cover and enemy patrols shoot bombers down; fighter meets fighter and both go down. Squadrons shot down are rebuilt in ${E.AF.rebuild} turns.`] : []),
+      ...(state.af ? [`Airforce (combat phase): ${E.AF.sorties} sorties a turn from your capital, flown by planes with 2 steps, XP and fatigue (grounded at red). Choose a plane, then a combat air patrol (a circle over the enemy's next turn) or a bombing run. A patrol that meets another patrol, or a bomber that meets a patrol, means an air battle: the weaker type loses steps, equals both lose one, and both go home. Anti-aircraft guns hit planes that bomb a hex they cover.`] : []),
       ...(s.droneScout && state.scout ? [state.fog ? `Drone scouting: ${s.droneScout} flights a turn. Launch them from the Intel window: each sees the target hex and the six around it this turn. A flight that comes into an enemy Anti-Drone unit's cover is shot down, and you lose one flight a turn until engineers repair it.` : 'Drone scouting is used only with fog of war on.'] : []),
       s.supplyRange !== Infinity ? `${s.supplySide ? `${s.sides[s.supplySide].name}: s` : 'S'}upply reaches only ${s.supplyRange} hexes from a port or your home edge.` : 'Supply traces any distance to your home edge or a supply city.',
       ...(s.selfSupplied ? [`${s.selfSupplied.map(n => E.fullName(n) || n).join(', ')} carries its own supply and is never cut off.`] : []),
@@ -9355,7 +9739,7 @@ const TerrainArt = (() => {
     <div><h3>Supply</h3><ul><li>At the start of your turn, each unit traces a path to your home map edge or a friendly supply city. Enemy units and enemy ZOC block it, unless a friendly unit stands in that hex. Some fronts limit how long the path can be.</li><li><b>1st turn cut off:</b> half attack, half movement, cannot dig in (red S on the counter).</li><li><b>${E.OOS.defHalf}nd turn:</b> defense is halved too.</li><li><b>${E.OOS.attrition}rd turn on:</b> the unit loses a step at the start of each of its turns while an enemy unit is next to it. Surrounding an enemy and pressing the ring wears it down; a pocket left alone holds on.</li><li><b>Short rations:</b> a cut-off unit within ${E.OOS.near} hexes of supply stays at the 1st-turn level and gets no worse, so armies falling back to their lines are not lost.</li><li><b>Forward depots</b> (Border War): a town or city you have held since before this turn, and that is in supply, passes supply on with a fresh range. Take towns as you advance to keep the army fed.</li><li>Before the rains, the turn briefing warns you and the Supply view marks in orange the ground that will lose supply.</li></ul></div>
     <div><h3>Fog of war (optional)</h3><ul><li>Each side sees ${E.SIGHT} hexes from its units (${E.SIGHT_RECON} for recon and cavalry), and ${E.TERRAIN.h.sight} more from hills or mountains. Unseen enemy units are hidden; their last known position is shown faded.</li><li>A move that runs into an unseen enemy's zone of control stops there (recon and cavalry stop one hex short). Use Route to choose the path.</li></ul></div>
     <div><h3>Campaigns</h3><ul><li><b>Weather</b> follows the calendar. Mud: movement costs double (2 MP a hex off-road, 1 on roads). Frost: rivers and marsh freeze; Germans tire. Winter: off-road hexes cost 2; German attacks −25%.</li><li><b>Fatigue</b> 0–3: +1 at the end of a turn in which the unit attacked or made a long move; otherwise −1 (−2 if it stayed put in supply away from the enemy, −1 more near an HQ). Tired −25% attack, Exhausted −50% and slower.</li><li><b>Morale</b>: a step lost or a retreat shakes a unit (−25% attack, no advance); shaken again or cut off, it breaks (no attack, −25% defense). Rally near an HQ in supply, or after 2 quiet turns.</li><li><b>Experience</b>: Recruit −20%, Regular, Experienced +8%, Veteran +15%, Elite +30%, Legendary +40% attack; a rank per ${E.CAMP.xpStep} winning battles (Legendary needs ${E.CAMP.xpNeed[4]} more after Elite).</li><li><b>Headquarters</b>: within ${E.CAMP.hqRange} hexes, +15% attack, rallying, faster rest; replacements only for units next to an HQ.</li><li><b>Engineers</b>: bridge a river, blow bridges, fortify (+50%, 2 turns), lay or clear mines, corduroy roads in mud; attacks with engineers ignore entrenchment and fortifications. Any unit on a bridge can blow it.</li><li><b>Supply</b>: German supply reaches a set distance from the west edge or a railhead; captured rail cities become railheads after 2 turns. Soviet reinforcements need an unbroken railway.</li><li><b>Air recon</b> (fog only): each flight reveals ${E.CAMP.reconR} hexes around a point for your turn; cover hides unit details.</li></ul></div>
-    <div><h3>Theater maps</h3><ul><li><b>Drones</b>: an Attack Drone Unit and a Recon Drone Unit per side, moving like artillery. Their drones launch from ANY friendly unit (attack drones reach 3 hexes, recon drones 8; +1 if the control unit is within 3 hexes of the launcher, +2 within 1). Attack drones strike 3 times a turn; two or more strikes in a turn tire the unit, and <b>Hold fire</b> keeps them out of attacks. Recon flights are launched from the Intel window. <b>Anti-Drone</b> units cover 2 hexes all round: a drone that flies into the cover is shot down, and that drone unit has one fewer flight a turn from then on until engineers repair it (Orders > Repair drones, drone unit within 2 hexes of the engineers). Kill a control unit and that drone type is gone until engineers rebuild it.</li><li><b>Divisions</b>: each side has three divisions of four units (Infantry: three infantry brigades and artillery; Armored: two armoured brigades, a mechanized brigade and self-propelled artillery; Mechanized: two mechanized brigades, a cavalry squadron and artillery). Units of one division that touch each other form a chain: 2 linked give +10% attack and defence, 3 +20%, all 4 +30%. The coloured tab on a counter shows its division.</li><li><b>Helicopters</b> live on airfields: every city worth 2+ VP, and forward helo bases (engineers build one in a turn). In the movement phase a helicopter can only rebase to another empty airfield up to ${E.REBASE_R} hexes away (Orders > Rebase); in the combat phase it strikes any target up to ${E.HELO_R} hexes away. <b>Anti-aircraft guns</b> cover 2 hexes all round: a helicopter flying through the cover is fired on (a hit costs a step; at its last step it is driven off instead).</li><li><b>Airforce</b> (combat phase): each side has a Fighter Squadron and a Fighter-Bomber Squadron, flying from its capital, one sortie each a turn. A <b>fighter sortie</b> puts a combat air patrol (${E.AF.capR} hexes round the chosen hex) over the enemy's next turn: an enemy bomber flying into it is shot down, and an enemy fighter flying into it means both fighters go down. The enemy sees the patrol only if it covers one of their units. A <b>bomber sortie</b> hits any hex: a unit there is attacked at ${E.AF.bombA} strength (a hit costs a step and wrecks entrenchment), an empty enemy city loses 1 VP, fortifications are wrecked; anti-aircraft cover or an enemy patrol on the way shoots it down. A squadron shot down is rebuilt ${E.AF.rebuild} turns later. <b>HQ units</b> fight partisans with their defense number; partisans hit drone units 1.5x harder.</li><li><b>Weather</b> is rolled for the whole game, mostly clear: rain turns the ground to mud (2 MP a hex off-road, 1 on roads) and snow also costs 2 MP off-road. It is shown at the top, with a forecast for next turn.</li><li><b>Fatigue:</b> a unit that attacks or makes a long move gains a fatigue pip; resting recovers it. Tired units attack at −25%, exhausted ones −50% and move slower.</li><li><b>Partisans</b> start hidden at a different place every game and are only seen by units next to them, or in a city. A unit that runs into one halts at once, and that move cannot be undone. Orders let them set an ambush on a road, plant IEDs, blow bridges, wreck fortifications, plant explosives (a full turn on an airfield, forward helo base, fortress or small bridge destroys it), and seize a city by staying put for 2 turns (a city is never taken just by walking in).</li></ul></div>` + chartsHTML();
+    <div><h3>Theater maps</h3><ul><li><b>Drones</b>: an Attack Drone Unit and a Recon Drone Unit per side, moving like artillery. Their drones launch from ANY friendly unit (attack drones reach 3 hexes, recon drones 8; +1 if the control unit is within 3 hexes of the launcher, +2 within 1). Attack drones strike 3 times a turn; two or more strikes in a turn tire the unit, and <b>Hold fire</b> keeps them out of attacks. Recon flights are launched from the Intel window. <b>Anti-Drone</b> units cover 2 hexes all round: a drone that flies into the cover is shot down, and that drone unit has one fewer flight a turn from then on until engineers repair it (Orders > Repair drones, drone unit within 2 hexes of the engineers). Kill a control unit and that drone type is gone until engineers rebuild it.</li><li><b>Divisions</b>: each side has three divisions of four units (Infantry: three infantry brigades and artillery; Armored: two armoured brigades, a mechanized brigade and self-propelled artillery; Mechanized: two mechanized brigades, a cavalry squadron and artillery). Units of one division that touch each other form a chain: 2 linked give +10% attack and defence, 3 +20%, all 4 +30%. The coloured tab on a counter shows its division.</li><li><b>Helicopters</b> live on airfields: every city worth 2+ VP, and forward helo bases (engineers build one in a turn). In the movement phase a helicopter can only rebase to another empty airfield up to ${E.REBASE_R} hexes away (Orders > Rebase); in the combat phase it strikes any target up to ${E.HELO_R} hexes away. <b>Anti-aircraft guns</b> cover 2 hexes all round: a helicopter flying through the cover is fired on (a hit costs a step; at its last step it is driven off instead).</li><li><b>Airforce</b> (combat phase): each side keeps up to ${E.AF.fleetMax} planes: Fighters (great in the air, poor on the ground), Fighter-Bombers (fair at both) and Bombers (great on the ground, poor in the air; they only bomb). Each plane has 2 steps, XP and fatigue: a sortie tires it, and at red it is grounded until it rests. You get ${E.AF.sorties} sorties a turn, a third plane of your choice at the start, and a new plane (or 2 restored steps) every ${E.AF.replEvery} turns. A <b>combat air patrol</b> is a ${E.AF.capR}-hex circle over the enemy's next turn; the enemy sees only that a circle exists, not its type (a Radar Unit shows the type). A circle that overlaps an enemy circle is a <b>sweep</b>, and a bombing run on a hex inside an enemy circle is stopped (flight paths never matter, only the target). Either way it is an air battle: Fighter beats Fighter-Bomber beats Bomber, the weaker loses 1-2 steps (a plane at 0 is gone for good), equals lose a step each, both circles vanish and both planes go home with XP. A <b>bombing run</b> hits any hex: a unit there is attacked at the plane's strength (a hit costs a step and wrecks entrenchment), an empty enemy city loses 1 VP, fortifications are wrecked. Anti-aircraft guns hit a plane that bombs a hex they cover. Flights take off from your capital; if an enemy circle covers it they leave from another airbase of yours, and with every airbase covered you must sweep the circle with a patrol first. A <b>Bomber</b> can also put an enemy city airbase (not the capital) out of action for ${E.AF.baseDown} turns, or until engineers repair it. <b>HQ units</b> fight partisans with their defense number; partisans hit drone units 1.5x harder.</li><li><b>Weather</b> is rolled for the whole game, mostly clear: rain turns the ground to mud (2 MP a hex off-road, 1 on roads) and snow also costs 2 MP off-road. It is shown at the top, with a forecast for next turn.</li><li><b>Fatigue:</b> a unit that attacks or makes a long move gains a fatigue pip; resting recovers it. Tired units attack at −25%, exhausted ones −50% and move slower.</li><li><b>Partisans</b> start hidden at a different place every game and are only seen by units next to them, or in a city. A unit that runs into one halts at once, and that move cannot be undone. Orders let them set an ambush on a road, plant IEDs, blow bridges, wreck fortifications, plant explosives (a full turn on an airfield, forward helo base, fortress or small bridge destroys it), and seize a city by staying put for 2 turns (a city is never taken just by walking in).</li></ul></div>` + chartsHTML();
   }
   const WXB = { summer: 'Summer', mud: 'Mud', frost: 'Frost', winter: 'Winter', clear: 'Clear' };
   const WXS = new Proxy({}, { get: (_, w) => (state && state.wxl && E.WXNAME[w]) || WXB[w] || '' });
@@ -9373,7 +9757,7 @@ const TerrainArt = (() => {
     else if (state.pending) { mb.textContent = 'Advance or stay'; mb.disabled = true; }
     else mb.textContent = state.phase === 'setup' ? (state.active === 'A' && !isAI('B') ? 'Set-up done' : 'Start battle') : state.phase === 'move' ? 'Go to combat' : 'End turn';
     const tb = q => document.querySelector(`[data-tool="${q}"]`);
-    tb('air').hidden = !state.af; tb('air').disabled = !afMine(); tb('air').setAttribute('aria-pressed', afOpen || mode === 'afcap' || mode === 'afbomb');
+    tb('air').hidden = !state.af; tb('air').disabled = !afMine(); tb('air').setAttribute('aria-pressed', afOpen || mode === 'afcap' || mode === 'afbomb' || mode === 'afbase');
     if (state.af && afMine() && E.afSorties(state, state.active)) tb('air').dataset.badge = E.afSorties(state, state.active); else delete tb('air').dataset.badge;
     tb('intel').hidden = !intelAvail(); tb('intel').setAttribute('aria-pressed', showIntel || intelOpen);
     if (flightsLeft() > 0 && !isAI(state.active) && !state.winner) tb('intel').dataset.badge = flightsLeft(); else delete tb('intel').dataset.badge;
@@ -9392,15 +9776,16 @@ const TerrainArt = (() => {
         ? `<li class="turn" style="border-left-color:${c};background:${hexA(c, 0.22)}">${flagSVG(l.side)}<span>${esc(l.text)}</span></li>`
         : `<li class="${l.kind}" style="border-left-color:${hexA(c, 0.9)}">${esc(l.text)}</li>`;
     }).join('');
-    svg.classList.toggle('aim', (mode === 'aim' && reconWhy() === '') || ((mode === 'afcap' || mode === 'afbomb') && afMine()) || !!(pickOrder && pickOrder.task === 'rebase'));
+    svg.classList.toggle('aim', (mode === 'aim' && reconWhy() === '') || ((mode === 'afcap' || mode === 'afbomb' || mode === 'afbase') && afMine()) || !!(pickOrder && pickOrder.task === 'rebase'));
     let hint;
     if (pickOrder) hint = `Click a lit hex to ${pickOrder.verb} it. Click anywhere else to cancel.`;
     else if (state.phase === 'setup' && !isAI(state.active)) hint = setupPick ? (setupPick.what === 'div' ? `${tapWord('Click')} a lit hex: the division deploys round it on the best defensive ground (at least 3 hexes behind the front).` : `${tapWord('Click')} a lit hex to place the unit there.`) : `Set-up: your area is shaded, the front line is red. Deploy the units in the Set-up panel, ${tapWord('click')} a unit for pre-battle orders (Entrench), then press ${state.active === 'A' && !isAI('B') ? 'Set-up done' : 'Start battle'}.`;
     else if (mapOnly) hint = 'Map only: units are hidden; tinted hexes show where they stand. Tap Map only again to bring them back.';
     else if (state.winner) hint = `Game over. ${state.winner.reason}.`;
     else if (aiBusy || isAI(state.active)) hint = `${side.name} (computer) is ${state.phase === 'move' ? 'moving' : 'attacking'}…`;
-    else if (mode === 'afcap') hint = 'Fighter sortie: click the hex to patrol over. Click Airforce to cancel.';
-    else if (mode === 'afbomb') hint = 'Bomber sortie: click the hex to bomb. Click Airforce to cancel.';
+    else if (mode === 'afcap') hint = 'Combat air patrol: click the hex to patrol over (a circle that overlaps an enemy patrol is a sweep). Click Airforce to cancel.';
+    else if (mode === 'afbomb') hint = 'Bombing run: click the hex to bomb. An enemy patrol circle over the target hex will intercept it. Click Airforce to cancel.';
+    else if (mode === 'afbase') hint = 'Bomb an airbase: click an enemy airbase (a city worth 2+ VP, not their capital). It is out of action for several turns. Click Airforce to cancel.';
     else if (mode === 'aim') hint = `Recon: click the hex to fly over (${flightsLeft()} left). ${state.scout ? 'The drone sees that hex and the six around it.' : `The flight sees ${E.CAMP.reconR} hexes around it.`} Click Intel to cancel.`;
     else if (showIntel) hint = 'Intel: badges show estimated enemy strength in areas you cannot see (1 bar light, 2 moderate, 3 heavy). Far behind the enemy front they can be off by one. Click Intel again to hide.';
     else if (route) hint = 'Route: click hexes one at a time from the unit. Click the last hex again to move along the route.';
@@ -9485,17 +9870,17 @@ const TerrainArt = (() => {
     if (/Soviet/.test(n)) return 'su';
     return null;
   }
-  function artFor(kind, side) {
+  function artFor(kind, side, plane) {
     if (typeof AIR_ART === 'undefined') return null;
     // v0.53.2: a squadron flies the aircraft it is named for (F-35A Lightning II gets the F-35 picture)
-    const q = state && state.af && state.af[side] && state.af[side][kind];
+    const q = plane || (state && state.af && state.af[side] && (state.af[side].planes || []).find(p => p.type === kind));
     if (q) {
       const nm = `${q.full || ''} ${q.name || ''}`, T = [[/F-?22/i, 'f22'], [/F-?35/i, 'f35'], [/F-?16/i, 'f16'], [/F-?15/i, 'f15'], [/F-?4\b|Phantom/i, 'f4'], [/A-?10/i, 'a10'], [/Typhoon/i, 'typhoon'], [/Tornado/i, 'tornado'],
         [/Su-?34/i, 'su34'], [/Su-?35/i, 'su35'], [/Su-?27/i, 'su27'], [/MiG-?35/i, 'mig35'], [/MiG-?31/i, 'mig31'], [/MiG-?29/i, 'mig29'], [/MiG-?27/i, 'mig27'], [/MiG-?23/i, 'mig23'], [/Bf ?109|JG ?51/i, 'bf109'], [/Ju ?87|StG/i, 'ju87'], [/Yak-?1/i, 'yak1'], [/Il-?2|Shturmovik/i, 'il2']];
       const hit = T.find(([re]) => re.test(nm));
       if (hit) { const key = airSet(side) === 'guard' && AIR_ART[hit[1] + '_sma'] ? hit[1] + '_sma' : hit[1]; if (AIR_ART[key]) return { img: AIR_ART[key], rot: AIR_ART[`${key}_rot`] || null }; }
     }
-    const set = AIR_SETS[airSet(side)], pool = set && set[kind]; if (!pool || !pool.length) return null;
+    const set = AIR_SETS[airSet(side)], pool = set && set[kind === 'bmb' ? 'fbm' : kind]; if (!pool || !pool.length) return null;
     let h = 7; for (const ch of `${state.scen}|${side}|${kind}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     const name = pool[h % pool.length];
     return AIR_ART[name] ? { img: AIR_ART[name], rot: AIR_ART[`${name}_rot`] || null } : null;
@@ -9537,7 +9922,7 @@ const TerrainArt = (() => {
   //   'land': a one-way flight that lands at the target (rebase).
   async function airMission(kind, side, col, from, to, o = {}) {
     if (REDUCED) { if (o.hit) { const [x, y] = center(...to); await o.hit(x, y); } return; }
-    const c = craft(kind, side, col), [x1, y1] = center(...from), [x2, y2] = center(...to), ctl = o.ctl;
+    const c = craft(kind, side, col, o.art), [x1, y1] = center(...from), [x2, y2] = center(...to), ctl = o.ctl;
     const stop = o.stop ?? 1, tx = x1 + (x2 - x1) * stop, ty = y1 + (y2 - y1) * stop, hd = headOf(x1, y1, x2, y2), heli = kind === 'hel';
     const ms = flightMs(x1, y1, tx, ty, kind), land = o.fate === 'land';
     let x = tx, y = ty, h = hd, alt = 1;
@@ -9633,6 +10018,7 @@ const TerrainArt = (() => {
     const out = divs.map(d => { const us = all.filter(u => u.div === d.id).sort((a, b) => a.id - b.id); return { key: `div:${d.id}`, what: 'div', id: d.id, us, placed: !us.some(u => inPool.has(u.id)), name: d.name.replace(/ \(.*\)$/, ''), sub: `${d.kind === 'arm' ? 'Armored' : d.kind === 'mech' ? 'Mechanized' : 'Infantry'} division · 3+ hexes behind the front`, div: d.id }; });
     for (const u of all.filter(u => u.type === 'eng')) out.push({ key: `unit:${u.id}`, what: 'unit', id: u.id, us: [u], placed: !inPool.has(u.id), name: u.name || fname(u), sub: 'Engineers · 2+ hexes behind the front' });
     for (const u of all.filter(u => u.type === 'par')) out.push({ key: `unit:${u.id}`, what: 'unit', id: u.id, us: [u], placed: !inPool.has(u.id), name: u.name || fname(u), sub: 'Partisans · your area, or enemy land away from towns' });
+    for (const u of all.filter(u => u.role === 'spec')) out.push({ key: `unit:${u.id}`, what: 'unit', id: u.id, us: [u], placed: !inPool.has(u.id), name: u.name || fname(u), sub: `Specialist · ${u.type === 'alc' ? 'next to an airbase' : '2+ hexes behind the front'}` });
     return out;
   }
   // a tile: one counter, or a division as a tight stack of 4
@@ -9648,6 +10034,7 @@ const TerrainArt = (() => {
     const how = phone ? 'Tap a tile, then tap a lit hex on the map.' : 'Drag a tile onto the map, or click it and click a lit hex. Drag a placed unit to move it, or back here to take it off.';
     return `<div class="suh"><b>Set-up · ${esc(sideOf(side).name)}</b>${phone ? '<button type="button" class="sumin" data-su="close" aria-label="Close">×</button>' : ''}</div>
       <p class="sun">Your basic layout is on the map. Deploy these units to set your defense. ${how}</p>
+      ${(() => { const sp = state.spec && state.spec[side]; if (!sp) return ''; if (sp.carried) return '<p class="sun"><b>Specialists:</b> your carried-over specialist takes the place of this map\'s pick.</p>'; if (sp.left < 1) return ''; return `<h4 class="suo">Specialists: pick ${sp.left}</h4><div class="sutl">${sp.offer.map(t => `<button type="button" class="sut" data-su="spec:${t}" title="${esc(E.TYPES[t].note || '')}"><span class="sutc">${stackSVG([{ side, type: t, steps: 2, name: '' }], phone ? 40 : 46)}</span><b>${esc(E.TYPES[t].name)}</b><small>Take</small></button>`).join('')}</div><p class="sun">An extra unit for this battle, chosen to suit the ground. It joins your set-up tiles below.</p>`; })()}
       <div class="sutl">${items.map(tile).join('')}</div>
       <p class="sun">${left ? `${left} still to place. Anything you leave takes its suggested spot when the battle starts.` : 'Everything is placed.'}</p>
       <div class="sub"><button type="button" data-su="auto" ${left ? '' : 'disabled'}>Place the rest</button><button type="button" data-su="dig">Entrench all</button></div>
@@ -9693,6 +10080,7 @@ const TerrainArt = (() => {
     const w = b.dataset.su;
     if (w === 'auto') { setupPick = null; const r = act({ t: 'setup_auto' }); if (!r.error) toast2(`${r.n} units took their suggested positions. Undo to put them back.`); return; }
     if (w === 'dig') { const r = act({ t: 'setup_dig' }); if (!r.error) toast2(`${r.n} units dig in before the battle.`); return; }
+    if (w.startsWith('spec:')) { const r = act({ t: 'spec_take', type: w.slice(5) }); if (!r.error) toast2(`${E.TYPES[w.slice(5)].name} join your force. Place them with the tiles below.`); return; }
     if (w === 'done') { mainButton(); return; }
     if (w === 'close') { suOpen = false; render(); }
     if (w === 'info') { suInfo = !suInfo; renderDetail(); }
@@ -9809,7 +10197,7 @@ const TerrainArt = (() => {
       return r;
     }
     if (a.t === 'move' && r.bumped) undo = [];
-    else if (['move', 'entrench', 'work', 'replace', 'rebuild', 'ferry', 'setup_place', 'setup_auto', 'setup_dig', 'setup_unplace'].includes(a.t)) undo.push(before); else undo = [];
+    else if (['move', 'entrench', 'work', 'replace', 'rebuild', 'ferry', 'airlift', 'spec_take', 'setup_place', 'setup_auto', 'setup_dig', 'setup_unplace'].includes(a.t)) undo.push(before); else undo = [];
     if (a.t === 'move' && r.bumped) toast2('Your unit ran into unseen enemy troops and halted. That move cannot be undone.');
     if (a.t === 'attack' || a.t === 'phase' || a.t === 'endTurn' || a.t === 'setupDone' || a.t === 'collapse') { target = null; atk.clear(); sel = null; }
     if (a.t === 'move') { info = K(...(r.to || a.to)); sel = null; route = null; }
@@ -9839,6 +10227,7 @@ const TerrainArt = (() => {
         const rr = act({ t: 'rebase', unit: po.unit, to: [c, r] });
         if (!rr.error) { fxBusy = true; const u = E.byId(state, po.unit); (async () => { try { render(); await flyAlong([rr.from, rr.to], sideOf(u.side).color, true); } finally { fxBusy = false; render(); } })(); }
       }
+      else if (po.hexes.includes(k) && po.task === 'airlift') { const rr = act({ t: 'airlift', unit: po.alc, who: po.unit, to: [c, r] }); if (!rr.error) toast2('Airlifted. It cannot attack this turn.'); }
       else if (po.hexes.includes(k)) { const rr = act({ t: 'work', unit: po.unit, task: po.task, hex: [c, r] }); if (!rr.error) toast2(`Orders given: ${po.verb} hex ${hexId(c, r)}. Undo if that was a slip.`); }
       else {
         const pu = E.byId(state, po.unit), far = po.task === 'rebase' && pu && E.airfieldHexes(state, pu.side).some(h => h[0] === c && h[1] === r) ? E.dist([pu.c, pu.r], [c, r]) : 0;
@@ -9846,7 +10235,10 @@ const TerrainArt = (() => {
       }
       return;
     }
-    if (mode === 'afcap' || mode === 'afbomb') { if (afMine()) confirmSortie(mode, c, r); else { mode = null; render(); } return; }
+    if (mode === 'afcap' || mode === 'afbomb' || mode === 'afbase') { if (!afMine()) { mode = null; render(); return; }
+      if (mode === 'afbase' && !E.airbaseTargets(state, state.active).some(h => h[0] === c && h[1] === r)) { toast('Pick an enemy airbase: a city worth 2+ VP that is not their capital, and not already out of action.'); return; }
+      if (mode !== 'afcap' && !E.afOrigin(state, state.active, [c, r])) { toast('Every airbase of yours is under an enemy air patrol. Fly a fighter patrol over it to break the patrol up first.'); return; }
+      confirmSortie(mode, c, r); return; }
     if (mapOnly) { info = K(c, r); closePop(); if (!PHONE.matches) openTray('unit'); render(); return; }
     const k = K(c, r), v = V(), u = E.occMap(v).get(k);
     if (mode === 'aim') { if (!reconWhy()) confirmRecon(c, r); else { mode = null; render(); } return; }
@@ -10562,9 +10954,10 @@ const TerrainArt = (() => {
     const lim = E.carryLimit(state, sd, c.met[sd]), list = E.carryList(state, sd), n = c.ids[sd].size;
     const C = E.CAMP, xpOf = u => `${C.xpName[u.lvl ?? 1] || ''}${u.lvl < C.xpMax ? ` ${u.xp || 0}/${C.xpNeed[u.lvl ?? 1]}` : ''}`;
     const rows = list.map(it => {
+      const pl = it.kind === 'plane' ? E.afPlane(state, sd, it.id.slice(2)) : null;
       const us = it.units.map(id => E.byId(state, id)).filter(Boolean);
-      const tiles = us.map(u => `<span style="display:inline-flex;flex-direction:column;align-items:center;gap:1px;font:600 11px/1.1 var(--ui);color:var(--muted,#a9a89a);text-transform:none">${miniCounter(u, 52)}<span>${esc(xpOf(u))}</span></span>`).join('');
-      return `<button type="button" data-cv="ctog" data-id="${esc(it.id)}" style="display:flex;align-items:center;gap:12px;width:100%;margin:4px 0;padding:8px 12px;text-align:left;${c.ids[sd].has(it.id) ? 'background:#3b3a22;border-color:#e0a526' : ''}"><span style="display:flex;gap:6px;flex:none">${tiles}</span><span style="flex:1;min-width:0"><b style="display:block">${it.kind === 'div' ? '★ ' : ''}${esc(it.label)}</b><small>${it.kind === 'div' ? 'whole division, 4 units, one pick' : esc((E.TYPES[(us[0] || {}).type] || {}).name || '')}</small></span></button>`;
+      const tiles = pl ? `<span style="display:inline-flex;flex-direction:column;align-items:center;gap:1px;font:600 11px/1.1 var(--ui);color:var(--muted,#a9a89a);text-transform:none">${intelTile(sd, pl.type, pl.name, 52)}<span>${E.AF_LVL[E.afLvl(pl)]} ${pl.xp || 0} xp</span></span>` : us.map(u => `<span style="display:inline-flex;flex-direction:column;align-items:center;gap:1px;font:600 11px/1.1 var(--ui);color:var(--muted,#a9a89a);text-transform:none">${miniCounter(u, 52)}<span>${esc(xpOf(u))}</span></span>`).join('');
+      return `<button type="button" data-cv="ctog" data-id="${esc(it.id)}" style="display:flex;align-items:center;gap:12px;width:100%;margin:4px 0;padding:8px 12px;text-align:left;${c.ids[sd].has(it.id) ? 'background:#3b3a22;border-color:#e0a526' : ''}"><span style="display:flex;gap:6px;flex:none">${tiles}</span><span style="flex:1;min-width:0"><b style="display:block">${it.kind === 'div' ? '★ ' : ''}${esc(it.label)}</b><small>${it.kind === 'div' ? 'whole division, 4 units, one pick' : pl ? esc(E.AF_TYPES[pl.type].name + ' · ' + pl.steps + ' of 2 steps') : esc((E.TYPES[(us[0] || {}).type] || {}).name || '')}</small></span></button>`;
     }).join('');
     cover(`<div class="kicker">${esc(sideOf(sd).name)} · veterans</div><h2>Choose units to carry over</h2><p>Pick up to ${lim}${c.met[sd] ? ' (your secret objective earned one extra)' : ''}. They join the next battle at full strength, a rank higher, in place of base units of the same kind. A division counts as one pick while all four of its units survive. Picked: ${n} of ${lim}.</p>
       <div class="srows" style="max-height:44vh;overflow:auto;text-align:left">${rows || '<p class="empty">No units survived to carry over.</p>'}</div>
@@ -10991,26 +11384,40 @@ const TerrainArt = (() => {
     render();
   });
   $('zOut').addEventListener('click', () => zoomAt(vb.x + vb.w / 2, vb.y + vb.h / 2, 1.25));
-  // ---------- Airforce window (v0.49): Fighter Squadron (CAP) and Fighter-Bomber Squadron (bomber sorties) ----------
-  let afOpen = false;
+  // ---------- Airforce window (v0.56): one pool of planes. Pick a plane, then CAP or Bombing, then the hex ----------
+  let afOpen = false, afPlaneSel = null;
   const afMine = () => !!state.af && !state.winner && !aiBusy && !isAI(state.active) && state.phase === 'combat' && !state.pending;
-  function afStatus(side, type) {
-    const q = state.af[side][type];
-    if (state.turn < q.up) return { ok: false, txt: `Shot down: rebuilt and back on turn ${q.up}.` };
-    if (q.used) return { ok: false, txt: type === 'fgt' && state.af.cap[side] ? `On patrol over hex ${hexId(state.af.cap[side].c, state.af.cap[side].r)} until your next turn.` : 'Has flown this turn.' };
-    return { ok: true, txt: 'Ready.' };
+  const afOwn = () => !!state.af && !state.winner && !aiBusy && !isAI(state.active) && !state.pending;
+  const FAT_TXT = ['Fresh', 'A little tired', 'Tired', 'Exhausted: grounded'], FAT_COL = ['#5fae5a', '#d3c04a', '#e08a2c', '#d4301c'];
+  function planeWhy(p, side) {
+    if (!afMine()) return state.phase !== 'combat' ? 'Sorties are flown in the combat phase.' : 'Wait for your turn.';
+    if (p.used) return (state.af.cap[side] || []).some(c => c.plane === p.id) ? `On patrol over hex ${hexId(...(() => { const c = state.af.cap[side].find(c => c.plane === p.id); return [c.c, c.r]; })())} until your next turn.` : 'Has flown this turn.';
+    if ((p.fat || 0) >= E.AF.fatMax) return 'Exhausted and grounded: it needs a rest turn.';
+    if (state.af[side].left < 1) return 'No sorties left this turn.';
+    return '';
+  }
+  function planeCard(side, p) {
+    const T = E.AF_TYPES[p.type], why = planeWhy(p, side), fat = Math.min(3, p.fat || 0), lvl = E.afLvl(p), nx = E.AF_LVL[lvl + 1] ? [3, 7, 12][lvl] : null;
+    const pips = [0, 1, 2, 3].map(i => `<i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px;background:${i < fat + (fat ? 0 : 0) ? FAT_COL[fat] : 'rgba(255,255,255,.14)'}"></i>`).join('');
+    const stp = [0, 1].map(i => `<i style="display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:3px;background:${i < p.steps ? '#e0a526' : 'rgba(255,255,255,.14)'}"></i>`).join('');
+    const a = artFor(p.type, side, p);
+    return `<section class="isec"><div class="ihead">${intelTile(side, p.type, p.name)}<h3>${esc(T.name)}</h3>${a ? `<img class="iart" src="${a.img}" alt="" width="56" height="56">` : ''}</div>
+      <p class="sqn"><b>${esc(p.full || p.name)}</b></p>
+      <p class="small">Steps ${stp} &nbsp; Fatigue ${pips} <span>${FAT_TXT[fat]}</span><br>${E.AF_LVL[lvl]} · ${p.xp || 0} xp${nx ? ` (${nx} for the next rank)` : ''}</p><p>${esc(T.note)}</p>
+      <div class="ibtns" style="flex-direction:row">${T.cap ? `<button type="button" class="dbtn go" style="flex:1" data-af="cap:${p.id}" ${why ? 'disabled' : ''}>Fly CAP</button>` : ''}<button type="button" class="dbtn go" style="flex:1" data-af="bomb:${p.id}" ${why ? 'disabled' : ''}>Bombing</button>${p.type === 'bmb' ? `<button type="button" class="dbtn go" style="flex:1" data-af="base:${p.id}" ${why ? 'disabled' : ''}>Airbase</button>` : ''}</div>${why ? `<p class="why">${esc(why)}</p>` : ''}</section>`;
   }
   function afHTML() {
-    const side = state.active, base = E.afBase(state, side), baseCt = base && E.getMap(state.scen).cities[K(...base)];
-    const sec = (type, title, txt, btn) => {
-      const q = state.af[side][type], st = afStatus(side, type), why = !afMine() ? (state.phase !== 'combat' ? 'Sorties are flown in the combat phase.' : 'Wait for your turn.') : st.ok ? '' : st.txt;
-      return `<section class="isec"><div class="ihead">${intelTile(side, type, q.name)}<h3>${title}</h3>${(() => { const a = artFor(type, side); return a ? `<img class="iart" src="${a.img}" alt="" width="56" height="56">` : ''; })()}</div><p class="sqn"><b>${esc(q.full || q.name)}</b> · ${esc(st.txt)}</p><p>${txt}</p>
-        <button type="button" class="primary wide" data-af="${type}" ${why ? 'disabled' : ''}>${btn}</button>${why && why !== st.txt ? `<p class="why">${esc(why)}</p>` : ''}</section>`;
-    };
+    const side = state.active, F = state.af[side], base = E.afBase(state, side), baseCt = base && E.getMap(state.scen).cities[K(...base)];
     let h = `<button type="button" class="pop-x ix" data-af="close" aria-label="Close">×</button>`;
-    h += `<div class="afsum"><span>Sorties available</span><b>${E.afSorties(state, side)}</b><small>Aircraft fly from ${baseCt ? esc(baseCt.name) : 'your capital'}.</small></div>`;
-    h += sec('fgt', 'Fighter sortie', `Patrol ${E.AF.capR} hexes around any hex through the enemy's next turn. Enemy bombers flying in are shot down; an enemy fighter flying in means both go down. The enemy sees it only if it covers their units.`, 'Fly CAP');
-    h += sec('fbm', 'Bomber sortie', `Bomb any hex: a unit there is hit at ${E.AF.bombA} strength (a hit costs a step and wrecks entrenchment); an empty enemy city loses 1 VP. Anti-aircraft cover or an enemy patrol on the way shoots it down.`, 'Bomber sortie');
+    h += `<div class="afsum"><span>Sorties available</span><b>${E.afSorties(state, side)}</b><small>${F.left} of ${E.AF.sorties} a turn · fly from ${baseCt ? esc(baseCt.name) : 'your capital'} · a plane tires with each sortie and is grounded when exhausted.</small></div>`;
+    if (F.pend && F.pend.n > 0) {
+      const can = afOwn(), full = F.planes.length >= E.AF.fleetMax;
+      const nb = (ch, lbl) => `<button type="button" class="dbtn go" data-af="repl:${ch}" ${!can || full ? 'disabled' : ''}>${lbl}</button>`;
+      const hurt = F.planes.filter(p => p.steps < 2);
+      h += `<section class="isec"><div class="ihead"><h3>${F.pend.third ? 'Choose your third plane' : 'Reinforcements'}</h3></div><p>${F.pend.third ? 'Pick a third aircraft for your air force.' : `${F.pend.n} due: take a new plane, or restore a damaged plane to full strength.`}${full ? ` The fleet is full (${E.AF.fleetMax} planes).` : ''}</p>
+        <div class="ibtns">${nb('fgt', 'Fighter')}${nb('fbm', 'Fighter-Bomber')}${F.pend.third ? nb('bmb', 'Bomber') : ''}${hurt.map(p => `<button type="button" class="dbtn go" data-af="repl:steps:${p.id}" ${can ? '' : 'disabled'}>Repair ${esc(p.name)}</button>`).join('')}</div></section>`;
+    } else h += `<p class="small" style="margin:6px 14px">Next reinforcement: turn ${F.next}. A lost plane is gone for good.</p>`;
+    h += F.planes.map(p => planeCard(side, p)).join('') || '<p class="empty">No planes left.</p>';
     return h;
   }
   function openAf() {
@@ -11024,37 +11431,44 @@ const TerrainArt = (() => {
   function closeAf() { afOpen = false; const el = $('afBox'); if (el) el.classList.remove('show'); closeSide('af'); }
   function afClick(e) {
     const b = e.target.closest('[data-af]'); if (!b || b.disabled) return;
-    if (b.dataset.af === 'close') closeAf();
-    else { closeAf(); mode = b.dataset.af === 'fgt' ? 'afcap' : 'afbomb'; sel = null; target = null; atk.clear(); }
+    const w = b.dataset.af;
+    if (w === 'close') closeAf();
+    else if (w.startsWith('repl:')) { const [, ch, id] = w.split(':'); const r = act({ t: 'af_repl', choice: ch, plane: id }); if (r.error) toast(r.error); else toast2(ch === 'steps' ? 'Plane repaired to full strength.' : 'A new plane joins your air force.'); if (PHONE.matches) { const el = $('afBox'); if (el) el.innerHTML = afHTML(); } return; }
+    else { const [k, id] = w.split(':'); closeAf(); afPlaneSel = id; mode = k === 'cap' ? 'afcap' : k === 'base' ? 'afbase' : 'afbomb'; sel = null; target = null; atk.clear(); }
     render();
   }
   function confirmSortie(kind, c, r) {
     const near = sc().cities.filter(ct => E.dist([ct.c, ct.r], [c, r]) <= 3).sort((a, b) => E.dist([a.c, a.r], [c, r]) - E.dist([b.c, b.r], [c, r]))[0];
     const where = `hex ${hexId(c, r)}${near ? `, near ${near.name}` : ''}`, tu = E.occMap(V()).get(K(c, r)), side = state.active;
-    const q = state.af[side][kind === 'afcap' ? 'fgt' : 'fbm'];
-    const what = kind === 'afcap' ? `${esc(q.name)} will patrol over ${esc(where)} through the enemy's next turn.` : `${esc(q.name)} will bomb ${esc(where)}${tu && tu.side !== side ? ` (${esc(fname(tu))})` : ''}.`;
+    const q = E.afPlane(state, side, afPlaneSel); if (!q) { mode = null; render(); return; }
+    const what = kind === 'afbase' ? `${esc(q.name)} will bomb the airbase at ${esc(where)}. It is out of action for ${E.AF.baseDown} turns, or until engineers repair it. Any helicopters on it must fly to another airfield or are lost.` : kind === 'afcap' ? `${esc(q.name)} will patrol over ${esc(where)} through the enemy's next turn.` : `${esc(q.name)} will bomb ${esc(where)}${tu && tu.side !== side ? ` (${esc(fname(tu))})` : ''}.`;
     let el = $('confirmBox');
     if (!el) { el = document.createElement('div'); el.id = 'confirmBox'; el.className = 'pop cpop cbox'; el.setAttribute('role', 'alertdialog'); $('mapwrap').appendChild(el); }
-    // v0.52.6: a bomber run on a unit shows the odds and the die table, like a ground attack
     let odds = '';
-    if (kind !== 'afcap') {
-      const bo = tu && tu.side !== side && tu.type !== 'unk' ? E.bombOdds(V(), [c, r], side) : null;
+    const kc = E.knownCap(state, side), org = E.afOrigin(state, side, [c, r]), cp = E.afBase(state, side);
+    if (org && cp && (org[0] !== cp[0] || org[1] !== cp[1])) odds += `<p class="small">Your capital is under an enemy patrol: this flight takes off from ${esc((E.getMap(state.scen).cities[K(...org)] || {}).name || 'hex ' + hexId(...org))}.</p>`;
+    if (kind === 'afbase') odds += '<p class="small">Only a bomber can do this. Anti-aircraft guns or an enemy patrol over the airbase cost it steps or stop the bombs.</p>';
+    if (kind === 'afcap') {
+      const ov = kc.find(c0 => E.dist([c0.c, c0.r], [c, r]) <= c0.R + E.AF.capR);
+      if (ov) odds += `<p class="why">This circle overlaps an enemy patrol${ov.type ? ` (${E.AF_TYPES[ov.type].name})` : ''}: a sweep. Both patrols are broken up and the planes return to base.</p>`;
+      else odds += '<p class="small">An enemy patrol you cannot see may still catch it: both planes would land with losses.</p>';
+    } else {
+      const bo = tu && tu.side !== side && tu.type !== 'unk' ? E.bombOdds(V(), [c, r], side, q) : null;
       const path = [E.afBase(state, side), ...E.legHexes(E.afBase(state, side), [c, r])].filter(Boolean);
-      const guns = E.aaOnPath(V(), side, path.slice(1)), cap = E.knownCap(state, side);
-      const capHit = cap && path.slice(1).some(h => E.dist([cap.c, cap.r], h) <= cap.R && E.dist(h, E.afBase(state, side)) > E.AF.safe);
-      if (bo) odds = `<div class="cf-odds"><div class="cf-row">${miniCounter(tu, 40)}<div><b>${E.COLS[bo.col]}</b><small>Bombs ${bo.att} against defense ${fmtN(bo.def)}${bo.parts.length ? ` (${bo.parts.map(p => `${esc(p.what)} +${p.pct}%`).join(', ')})` : ''}. A hit costs a step; entrenchment is destroyed either way.</small></div></div>${crtCells(E.BOMBARD, bo.col)}</div>`;
-      else if (tu && tu.type === 'unk') odds = '<p class="why">Unidentified unit: the odds are unknown.</p>';
-      if (guns.length || capHit) odds += `<p class="why">${guns.length ? 'Enemy anti-aircraft guns cover the route: the bomber will be shot down.' : 'The route crosses an enemy air patrol: the bomber will be shot down.'}</p>`;
+      const guns = E.flakAt(V(), side, [c, r]), capHit = E.capHit(V(), side, [c, r], kc);
+      if (bo) odds = `<div class="cf-odds"><div class="cf-row">${miniCounter(tu, 40)}<div><b>${E.COLS[bo.col]}</b><small>Bombs ${fmtN(bo.att)} against defense ${fmtN(bo.def)}${bo.parts.length ? ` (${bo.parts.map(p => `${esc(p.what)} +${p.pct}%`).join(', ')})` : ''}. A hit costs a step; entrenchment is destroyed either way.</small></div></div>${crtCells(E.BOMBARD, bo.col)}</div>`;
+      else if (tu && tu.type === 'unk') odds += '<p class="why">Unidentified unit: the odds are unknown.</p>';
+      if (guns.length) odds += '<p class="why">Enemy anti-aircraft guns cover the target: the plane will lose a step.</p>';
+      if (capHit) odds += `<p class="why">The target is under an enemy air patrol${capHit.cap.type ? ` (${E.AF_TYPES[capHit.cap.type].name})` : ''}: an air battle, and the bombs are not dropped.</p>`;
     }
-    el.innerHTML = `<h3>${kind === 'afcap' ? 'Fly combat air patrol?' : 'Launch bomber sortie?'}</h3><p>${what}</p>${odds}<div class="ibtns"><button type="button" class="dbtn" data-cf="no">Cancel</button><button type="button" class="primary" data-cf="yes">Launch</button></div>`;
+    el.innerHTML = `<h3>${kind === 'afcap' ? 'Fly combat air patrol?' : kind === 'afbase' ? 'Bomb the airbase?' : 'Launch bombing run?'}</h3><p>${what}</p>${odds}<div class="ibtns"><button type="button" class="dbtn" data-cf="no">Cancel</button><button type="button" class="primary" data-cf="yes">Launch</button></div>`;
     el.classList.add('show');
     el.onclick = async ev => {
       const b = ev.target.closest('[data-cf]'); if (!b) return;
       closeConfirm(); mode = null;
       if (b.dataset.cf === 'no') { render(); return; }
       const pre = sortiePre({ hex: [c, r] });
-      // apply without redrawing: the target stays on the map until the bombs land (v0.52.6)
-      const res = E.apply(state, { t: kind === 'afcap' ? 'af_cap' : 'af_bomb', hex: [c, r] });
+      const res = E.apply(state, { t: kind === 'afcap' ? 'af_cap' : 'af_bomb', plane: afPlaneSel, hex: [c, r], base: kind === 'afbase' });
       if (res.error) { toast(res.error); render(); return; }
       undo = []; persist();
       fxBusy = true;
@@ -11064,58 +11478,64 @@ const TerrainArt = (() => {
   }
   // what was in the target hex before the sortie, for the result window
   function sortiePre(a) { const u = E.occMap(state).get(K(...a.hex)); return u ? { u: { id: u.id, side: u.side, type: u.type, steps: u.steps, name: u.name, nat: u.nat, full: u.full } } : {}; }
-  // the flight: a straight line from the capital; then the dogfight, the flak or the bombs; then the result window
+  // the flight: a straight line from the capital; then the air battle, the flak or the bombs; then the result window
   async function sortieFx(r, col, enemy, pre = {}) {
-    const side = r.side || state.active, kind = r.type === 'fbm' ? 'fbm' : 'fgt';
-    if (r.intercept || r.flak) {
-      const at = r.intercept ? r.intercept.at : r.flak.at;
-      await airMission(kind, side, col, r.from, at, { fate: 'down' });
-      if (r.intercept && kind === 'fgt') { const [x, y] = center(...at); await burst(x + 10, y - 8, 30, 'fire'); }
-    } else if (r.cap) await airMission(kind, side, col, r.from, r.to, { fate: 'stay' });
-    else await airMission(kind, side, col, r.from, r.to, { fate: 'home', hit: async (x, y) => { burst(x, y, 50, 'fire'); await wait(160); render(); await burst(x + 6, y - 4, 36, 'fire'); } });
+    const side = r.side || state.active, kind = r.type === 'fgt' ? 'fgt' : 'fbm', art = artFor(r.type, side, r.plane);
+    if (r.intercept) {
+      const I = r.intercept, at = I.at;
+      await airMission(kind, side, col, r.from, at, { fate: I.mineDead ? 'down' : 'home', art });
+      const [x, y] = center(...at); await burst(x + 10, y - 8, I.mineDead || I.theirDead ? 30 : 16, 'fire');
+    } else if (r.cap) await airMission(kind, side, col, r.from, r.to, { fate: 'stay', art });
+    else if (r.flak && r.flak.dead) await airMission(kind, side, col, r.from, r.to, { fate: 'down', art });
+    else await airMission(kind, side, col, r.from, r.to, { fate: 'home', art, hit: async (x, y) => { burst(x, y, 50, 'fire'); await wait(160); render(); await burst(x + 6, y - 4, 36, 'fire'); } });
     await wait(200);
     return showSortieModal(r, pre, enemy);
   }
   // the same result window as a ground battle, for an air sortie
   function showSortieModal(r, pre, fromAI) {
     return new Promise(res => {
-      const side = r.side || (fromAI ? state.active : state.active), foe = E.other(side), q = state.af[side][r.type], qf = state.af[foe].fgt;
+      const side = r.side || state.active, foe = E.other(side), P = r.plane, pl = E.afPlane(state, side, P.id);
       const where = (() => { const ct = E.getMap(state.scen).cities[K(...r.to)]; return ct ? `over ${ct.name}` : `over hex ${hexId(...r.to)}`; })();
       const pov = viewer() || side;
       const row = (tile, name, out, cls) => `<div class="bm-u">${tile}<div><b>${esc(name)}</b><i class="${cls}">${esc(out)}</i></div></div>`;
-      const sqTile = (sd, type, sq) => intelTile(sd, type, sq.name, 34);
-      const back = sq => `Shot down: back on turn ${sq.up}`;
-      let head, tn, mine, theirs, note = '', roll = '';
+      const sqTile = (sd, type, nm) => intelTile(sd, type, nm, 34);
+      const fate = (n, dead, left) => dead ? 'Lost for good' : n ? `Loses ${n} step${n > 1 ? 's' : ''}: ${left} of 2 left, returns to base` : 'Unharmed, returns to base';
+      let head, tn, mine, theirs, note = '', roll = '', foeTitle = 'Target';
       if (r.intercept) {
-        if (r.type === 'fgt') { head = 'Dogfight: both fighters lost'; tn = 'mid'; mine = row(sqTile(side, 'fgt', q), q.full || q.name, back(q), 'destroyed'); theirs = row(sqTile(foe, 'fgt', qf), qf.full || qf.name, back(qf), 'destroyed'); }
-        else { head = 'Bomber shot down by a patrol'; tn = 'bad'; mine = row(sqTile(side, 'fbm', q), q.full || q.name, back(q), 'destroyed'); theirs = row(sqTile(foe, 'fgt', qf), qf.full || qf.name, 'Unharmed', 'unharmed'); }
-        note = `The flight ran into an enemy combat air patrol over hex ${hexId(...r.intercept.at)}.`;
-      } else if (r.flak) {
-        const g = E.occMap(state).get(K(...r.flak.by));
-        head = 'Bomber shot down by anti-aircraft fire'; tn = 'bad';
-        mine = row(sqTile(side, 'fbm', q), q.full || q.name, back(q), 'destroyed');
-        theirs = g ? row(miniCounter(g, 34), fname(g), 'Unharmed', 'unharmed') : '';
+        const I = r.intercept, f = I.foe, fp = f && E.afPlane(state, foe, f.id);
+        foeTitle = 'Patrol';
+        head = I.sweep ? (I.mineLoss && I.theirLoss ? 'Air battle: both patrols broken up' : I.theirLoss ? 'Sweep: enemy patrol broken up' : I.mineLoss ? 'Sweep: our fighters driven off' : 'Sweep') : I.mineLoss && I.theirLoss ? 'Air battle: both lose a step' : I.mineLoss ? (P.type === 'bmb' ? 'Bomber caught by a patrol' : 'Bomber shot up by a patrol') : 'Patrol driven off';
+        tn = I.mineLoss && !I.theirLoss ? 'bad' : I.theirLoss && !I.mineLoss ? 'good' : 'mid';
+        mine = row(sqTile(side, P.type, P.name), P.full || P.name, fate(I.mineLoss, I.mineDead, pl ? pl.steps : 0), I.mineDead ? 'destroyed' : I.mineLoss ? 'reduced' : 'unharmed');
+        theirs = f ? row(sqTile(foe, f.type, f.name), f.full || f.name, fate(I.theirLoss, I.theirDead, fp ? fp.steps : 0), I.theirDead ? 'destroyed' : I.theirLoss ? 'reduced' : 'unharmed') : '';
+        note = I.sweep ? 'The two patrol circles overlapped. Both circles are gone and both planes went home.' : `The target was under an enemy combat air patrol; the bombs were not dropped.`;
       } else if (r.cap) {
         head = 'Combat air patrol in place'; tn = 'none';
-        mine = row(sqTile(side, 'fgt', q), q.full || q.name, `Patrolling ${E.AF.capR} hexes round hex ${hexId(r.cap.c, r.cap.r)} until your next turn`, 'unharmed');
+        mine = row(sqTile(side, P.type, P.name), P.full || P.name, `Patrolling ${E.AF.capR} hexes round hex ${hexId(r.cap.c, r.cap.r)} until your next turn`, 'unharmed');
         theirs = '';
       } else {
         const st = r.strike || {};
-        mine = row(sqTile(side, 'fbm', q), q.full || q.name, 'Returned to base', 'unharmed');
-        if (st.unit != null && pre.u) {
-          const now = E.byId(state, st.unit), out = !now ? 'destroyed' : now.steps < pre.u.steps ? 'reduced' : 'unharmed';
-          head = SHORT[st.res]; tn = tone(st.res);
-          theirs = row(miniCounter(pre.u, 34), pre.u.full || E.fullName(pre.u.name) || E.TYPES[pre.u.type].name, OUTCOME[out], out);
-          roll = `<div class="bm-roll">${dieFace(st.die, 46)}<span>Rolled <b>${st.die}</b> at <b>${E.COLS[st.col]}</b> odds: bombs ${st.att} against defense ${fmtN(st.def)}.</span></div>`;
-        } else if (st.city) { head = `${st.city} bombed: 1 VP less`; tn = 'good'; theirs = ''; }
-        else { head = 'Bombs fell on an empty hex'; tn = 'none'; theirs = ''; }
+        const fl = r.flak, g = fl && E.occMap(state).get(K(...fl.by));
+        mine = row(sqTile(side, P.type, P.name), P.full || P.name, fl ? fate(1, fl.dead, pl ? pl.steps : 0) : 'Returned to base', fl ? (fl.dead ? 'destroyed' : 'reduced') : 'unharmed');
+        if (fl && fl.dead) { head = 'Plane shot down by anti-aircraft fire'; tn = 'bad'; theirs = g ? row(miniCounter(g, 34), fname(g), 'Unharmed', 'unharmed') : ''; foeTitle = 'Anti-aircraft'; }
+        else {
+          if (st.unit != null && pre.u) {
+            const now = E.byId(state, st.unit), out = !now ? 'destroyed' : now.steps < pre.u.steps ? 'reduced' : 'unharmed';
+            head = SHORT[st.res]; tn = tone(st.res);
+            theirs = row(miniCounter(pre.u, 34), pre.u.full || E.fullName(pre.u.name) || E.TYPES[pre.u.type].name, OUTCOME[out], out);
+            roll = `<div class="bm-roll">${dieFace(st.die, 46)}<span>Rolled <b>${st.die}</b> at <b>${E.COLS[st.col]}</b> odds: bombs ${fmtN(st.att)} against defense ${fmtN(st.def)}.</span></div>`;
+          } else if (st.airbase) { head = `${st.airbase} airbase out of action`; tn = 'good'; theirs = ''; note += `It stays out of action for ${E.AF.baseDown} turns unless engineers repair it. `; }
+          else if (st.city) { head = `${st.city} bombed: 1 VP less`; tn = 'good'; theirs = ''; }
+          else { head = 'Bombs fell on an empty hex'; tn = 'none'; theirs = ''; }
+          if (fl) note += 'Anti-aircraft fire cost the plane a step on the way in. ';
+        }
         if (st.fort) note += 'The bombing wrecked the fortifications. ';
         if (st.unit != null && pre.u && state.log.slice(-4).some(l => /entrenchment destroyed by bombing/.test(l.text))) note += 'It also destroyed the defender’s entrenchment.';
       }
       const povTone = pov === side ? tn : tn === 'good' ? 'bad' : tn === 'bad' ? 'good' : tn;
-      const kicker = `${flagSVG(side)}${r.type === 'fgt' ? 'Fighter sortie' : 'Bomber sortie'} ${esc(where)} · ${esc(sideOf(side).name)}`;
+      const kicker = `${flagSVG(side)}${r.cap ? 'Combat air patrol' : r.intercept && r.intercept.sweep ? 'Sweep' : 'Bombing run'} ${esc(where)} · ${esc(sideOf(side).name)}`;
       $('bmCard').innerHTML = `<div class="bm-k">${kicker}</div><h2 class="bm-h ${povTone}">${esc(head)}</h2>${roll}
-        <div class="bm-sides"><div class="bm-side" style="border-top-color:${sideOf(side).color}"><h4>Aircraft · ${esc(sideOf(side).name)}</h4>${mine}</div>${theirs ? `<div class="bm-side" style="border-top-color:${sideOf(foe).color}"><h4>${r.intercept ? 'Patrol' : r.flak ? 'Anti-aircraft' : 'Target'} · ${esc(sideOf(foe).name)}</h4>${theirs}</div>` : ''}</div>
+        <div class="bm-sides"><div class="bm-side" style="border-top-color:${sideOf(side).color}"><h4>Aircraft · ${esc(sideOf(side).name)}</h4>${mine}</div>${theirs ? `<div class="bm-side" style="border-top-color:${sideOf(foe).color}"><h4>${foeTitle} · ${esc(sideOf(foe).name)}</h4>${theirs}</div>` : ''}</div>
         ${note ? `<p class="bm-note">${esc(note.trim())}</p>` : ''}
         <div class="row"><button type="button" class="primary" id="bmOk">Continue</button>${fromAI ? '<button type="button" id="bmSkip">Skip the rest of this turn’s battles</button>' : ''}</div>`;
       $('bm').classList.add('show');
@@ -11127,18 +11547,19 @@ const TerrainArt = (() => {
       $('bmOk').focus();
     });
   }
-  // patrol circles: your own always; the enemy's when it covers one of your units (or caught one of your aircraft)
+  // patrol circles: your own always; the enemy's when it covers one of your units (or met one of your aircraft; all of them with a Radar Unit)
   function capOverlay() {
     if (!state.af) return '';
     const me = viewer() || state.active, list = [];
-    const mine = state.af.cap[me]; if (mine) list.push([mine, me, false]);
-    const theirs = state.winner ? state.af.cap[E.other(me)] : E.knownCap(state, me); if (theirs) list.push([theirs, E.other(me), true]);
+    for (const c of state.af.cap[me] || []) list.push([c, me, false]);
+    for (const c of (state.winner ? state.af.cap[E.other(me)] || [] : E.knownCap(state, me))) list.push([c, E.other(me), true]);
     let o = '';
     for (const [c, side, foe] of list) {
-      const [x, y] = center(c.c, c.r), R = (c.R + 0.5) * S * SQ3, col = foe ? '#d4301c' : '#2c6fc0', q = state.af[side].fgt;
+      const [x, y] = center(c.c, c.r), R = (c.R + 0.5) * S * SQ3, col = foe ? '#d4301c' : '#2c6fc0', pl = E.afPlane(state, side, c.plane);
+      const label = (foe ? 'ENEMY CAP' : 'OUR CAP') + (c.type && (foe || true) ? ' · ' + E.AF_TYPES[c.type].name.toUpperCase() : foe ? ' · ?' : '');
       o += `<g pointer-events="none"><circle cx="${x}" cy="${y}" r="${R.toFixed(1)}" fill="${hexA(col, 0.07)}" stroke="${col}" stroke-width="3" stroke-dasharray="9 6"/>`;
-      o += `<g transform="translate(${x},${y})"><title>${esc((foe ? 'Enemy patrol: ' : 'Our patrol: ') + q.name)}</title><circle r="13" fill="${col}" stroke="#fff" stroke-width="1.6"/>${planeSVG(1.05, '#fff').replace('stroke="#fff"', `stroke="${col}"`)}</g>`;
-      o += `<text x="${x}" y="${(y - R + 16).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="12" letter-spacing="1.5" fill="${col}" stroke="#fff" stroke-width="3" paint-order="stroke">${foe ? 'ENEMY CAP' : 'OUR CAP'}</text></g>`;
+      o += `<g transform="translate(${x},${y})"><title>${esc((foe ? 'Enemy patrol' : 'Our patrol') + (pl && !foe ? ': ' + pl.name : ''))}</title><circle r="13" fill="${col}" stroke="#fff" stroke-width="1.6"/>${planeSVG(1.05, '#fff').replace('stroke="#fff"', `stroke="${col}"`)}</g>`;
+      o += `<text x="${x}" y="${(y - R + 16).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="12" letter-spacing="1.5" fill="${col}" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(label)}</text></g>`;
     }
     return o;
   }
@@ -11175,7 +11596,8 @@ const TerrainArt = (() => {
     const uav = `<g fill="${ink}" stroke="${ink}" stroke-width=".6" stroke-linejoin="round"><path d="M-1.1 -8.5h2.2l.5 6.2 14 1.4v1.8l-14 .6-.5 6.2 3.6 2.6v1.2L0 10.6l-4.7 .9v-1.2l3.6-2.6-.5-6.2-14-.6v-1.8l14-1.4z"/></g>`;
     // v0.53.2: no frame inside the tile: a plain jet for squadrons, a drawn satellite or drone for Intel; Intel names are cut short so they can be big
     const bomber = `<g fill="${ink}" stroke="${ink}" stroke-width=".6" stroke-linejoin="round"><path d="M0 -10L1.6 -4L12 1V4L2 3L1.6 8L5 10V11L0 10L-5 11V10L-1.6 8L-2 3L-12 4V1L-1.6 -4Z"/><rect x="-7.6" y="0.6" width="2.2" height="5" rx="1"/><rect x="5.4" y="0.6" width="2.2" height="5" rx="1"/></g>`;
-    const sym = kind === 'fgt' ? `<g transform="translate(0,1) scale(1.05)">${planeSVG(1, ink).replace('stroke="#fff"', `stroke="${ink}"`)}</g>` : kind === 'fbm' ? `<g transform="translate(0,1) scale(.95)">${bomber}</g>` : null;
+    const heavy = `<g fill="${ink}" stroke="${ink}" stroke-width=".6" stroke-linejoin="round"><path d="M0 -11L2 -5L14 2V5L2 4L1.6 9L5 11V12L0 11L-5 12V11L-1.6 9L-2 4L-14 5V2L-2 -5Z"/><rect x="-10" y="1" width="2.2" height="6" rx="1"/><rect x="-6" y="0" width="2.2" height="6" rx="1"/><rect x="3.8" y="0" width="2.2" height="6" rx="1"/><rect x="7.8" y="1" width="2.2" height="6" rx="1"/></g>`;
+    const sym = kind === 'bmb' ? `<g transform="translate(0,0) scale(1)">${heavy}</g>` : kind === 'fgt' ? `<g transform="translate(0,1) scale(1.05)">${planeSVG(1, ink).replace('stroke="#fff"', `stroke="${ink}"`)}</g>` : kind === 'fbm' ? `<g transform="translate(0,1) scale(.95)">${bomber}</g>` : null;
     if (kind === 'sat' || kind === 'uav') name = name.replace(/\b(Ops|Operations|Drones?|Unit|Flights?|Squadron|Group)\b/gi, '').replace(/\b([A-Z])-(\d)\b/g, '$1$2').replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' ').slice(0, 9);
     return `<svg class="itile" viewBox="${-h - 2} ${-h - 2} ${z + 6} ${z + 6}" width="${z}" height="${z}" aria-hidden="true"><rect x="${-h + 1.6}" y="${-h + 2.6}" width="${z}" height="${z}" rx="3" fill="rgba(0,0,0,.38)"/><rect x="${-h}" y="${-h}" width="${z}" height="${z}" rx="3" fill="${sd.color}" stroke="rgba(10,8,4,.85)" stroke-width="1.4"/><text y="${(-h + z * 0.2).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="${(z * (kind === 'sat' || kind === 'uav' ? 0.21 : 0.15)).toFixed(1)}" fill="${ink}"${name.length > (kind === 'sat' || kind === 'uav' ? 8 : 10) ? ` textLength="${z - 6}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(name)}</text><g transform="translate(0,${(z * 0.1).toFixed(1)}) scale(${(z / 40).toFixed(2)})">${sym || (kind === 'sat' ? sat : uav)}</g></svg>`;
   }
@@ -11249,7 +11671,7 @@ const TerrainArt = (() => {
       else openIntel();
     }
     else if (t === 'undo') { if (undo.length && !aiBusy) { state = JSON.parse(undo.pop()); sel = null; closePop(); persist(); } }
-    else if (t === 'air') { if (afOpen || mode === 'afcap' || mode === 'afbomb') { closeAf(); if (mode === 'afcap' || mode === 'afbomb') mode = null; } else openAf(); }
+    else if (t === 'air') { if (afOpen || mode === 'afcap' || mode === 'afbomb' || mode === 'afbase') { closeAf(); if (mode === 'afcap' || mode === 'afbomb' || mode === 'afbase') mode = null; } else openAf(); }
     else if (t === 'maponly') { mapOnly = !mapOnly; closePop(); }
     render();
   });
