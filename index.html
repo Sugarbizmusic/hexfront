@@ -394,10 +394,12 @@ table.crt th { color: var(--muted); font-weight: 600; }
 .tblwrap { overflow-x: auto; margin-bottom: 14px; }
 
 /* ---------- handoff / victory ---------- */
-.cover { position: absolute; inset: 0; display: none; place-items: center; background: rgba(14,16,12,.86); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); z-index: 7; padding: 16px; }
+.cover { position: absolute; inset: 0; display: none; place-items: center; overflow-y: auto; -webkit-overflow-scrolling: touch; background: rgba(14,16,12,.86); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); z-index: 7; padding: 16px; }
 .cover.opaque { background: #141712; }
 .cover.show { display: grid; }
-.cover .box { text-align: center; display: grid; gap: 14px; justify-items: center; max-width: 520px; }
+.cover .box { text-align: center; display: grid; gap: 14px; justify-items: center; max-width: 520px; margin: auto; }
+.cover .box .srows { max-height: 44vh; max-height: 40dvh; }
+.cover .box .row { position: sticky; bottom: 0; padding: 8px 0; }
 .cover .flagbig svg { width: 96px; height: 66px; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
 .cover h2 { margin: 0; font: 44px/1 var(--display); letter-spacing: .03em; text-wrap: balance; }
 .cover p { margin: 0; color: var(--muted); }
@@ -4533,7 +4535,7 @@ const Engine = (() => {
       for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
         const c = u.c + dc, r = u.r + dr; if (c < 0 || r < 0 || c >= m.W || r >= m.H || dist([u.c, u.r], [c, r]) > 2) continue;
         const k = K(c, r), hi = hexInfo(m, k);
-        if (hi.impass || hi.city || occ.get(k) || (nz && nz.has(k)) || m.terr[k] === 'b') continue;
+        if (!conn.has(k) || hi.impass || hi.city || occ.get(k) || (nz && nz.has(k)) || m.terr[k] === 'b') continue;
         if (s.units.some(o => o.side !== u.side && o.type !== 'par' && dist([o.c, o.r], [c, r]) < 3)) continue;
         cand.push([c, r]);
       }
@@ -4552,6 +4554,8 @@ const Engine = (() => {
       mine.forEach(u => { occ.delete(K(u.c, u.r)); });
       const cities = sc.cities, foeCity = ct => s.owner[K(ct.c, ct.r)] === foe;
       const nearestOwner = (c, r) => { let best = null, bd = 1e9; for (const ct of cities) { const d = dist([c, r], [ct.c, ct.r]); if (d < bd) { bd = d; best = s.owner[K(ct.c, ct.r)]; } } return best; };
+      // land connected (without crossing water) to the enemy's cities and to the partisans' own cities: no stranded islands
+      const conn = new Set(); { const q = []; const seeds = cities.filter(ct => ct.cap && foeCity(ct)).length ? cities.filter(ct => ct.cap && foeCity(ct)) : cities.filter(foeCity); for (const ct of seeds) { const kk = K(ct.c, ct.r); if (!conn.has(kk)) { conn.add(kk); q.push(kk); } } for (let i = 0; i < q.length; i++) { const [c0, r0] = P(q[i]); for (const [nc, nr] of nbrs(m, c0, r0)) { const nk = K(nc, nr); if (!conn.has(nk) && !hexInfo(m, nk).impass && m.terr[nk] !== 'w') { conn.add(nk); q.push(nk); } } } }
       const placed = []; let SAFE = 5, RD = 1;
       const roadHex = new Set(); for (const ed of m.roadEdges) for (const kk of ed.split('|')) roadHex.add(kk);
       const nearRoad = (c, r) => roadHex.has(K(c, r)) || nbrs(m, c, r).some(([x, y]) => roadHex.has(K(x, y)));
@@ -4596,7 +4600,7 @@ const Engine = (() => {
       const n = s.units.filter(u => u.div === d && u.side === side).length + (s.dead || []).filter(x => x.side === side && x.div === d).length;
       if (us.length >= 4 && us.length === n) { whole.add(d); out.push({ id: 'd:' + d, kind: 'div', label: dv ? dv.name : d, units: us.map(u => u.id), score: us.reduce((a, u) => a + (u.steps || 1) + (u.lvl || 1), 0) + 4 }); }
     }
-    for (const u of mine) if (!whole.has(u.div)) out.push({ id: 'u:' + u.id, kind: 'unit', label: u.full || u.name, units: [u.id], score: (u.steps || 1) * 2 + (u.lvl || 1) + (TYPES[u.type].a || 0) / 3 });
+    for (const u of mine) if (!u.div) out.push({ id: 'u:' + u.id, kind: 'unit', label: u.full || u.name, units: [u.id], score: (u.steps || 1) * 2 + (u.lvl || 1) + (TYPES[u.type].a || 0) / 3 });
     if (s.af && s.af[side]) for (const p of s.af[side].planes) out.push({ id: 'a:' + p.id, kind: 'plane', label: p.full || p.name, units: ['a:' + p.id], score: p.steps * 2 + afLvl(p) * 1.5 + 1 + (p.type === 'bmb' ? 1 : 0) });
     return out.sort((x, y) => y.score - x.score);
   }
@@ -4912,8 +4916,10 @@ const Engine = (() => {
   }
 
   // What a side knows: under fog, only the enemy units it can see.
+  // v0.57: partisans stay hidden even with fog of war off (only a unit next to them, or a city, gives them away)
+  const hasHid = s => s.units.some(u => TYPES[u.type].hides);
   function knownTo(s, side) {
-    if (!s.fog) return s;
+    if (!s.fog) return hasHid(s) ? { ...s, units: s.units.filter(x => x.side === side || !(TYPES[x.type].hides && lurks(s, side, x))) } : s;
     const vis = visibleHexes(s, side);
     return { ...s, units: s.units.filter(x => x.side === side || (vis.has(K(x.c, x.r)) && !camoHidden(s, side, x))) };
   }
@@ -5131,7 +5137,7 @@ const Engine = (() => {
     if (s.units.some(o => o.side === side && dist([o.c, o.r], [u.c, u.r]) <= (o.type === 'par' ? SIGHT : 1))) return false;
     return true;
   }
-  function canSee(s, side, u) { return !s.fog || u.side === side || (visibleHexes(s, side).has(K(u.c, u.r)) && !lurks(s, side, u)); }
+  function canSee(s, side, u) { return (!s.fog && !(u.side !== side && TYPES[u.type].hides && lurks(s, side, u))) || u.side === side || (visibleHexes(s, side).has(K(u.c, u.r)) && !lurks(s, side, u)); }
   // seen[side]: enemies that were in sight and have since vanished (shown as faded "last seen" ghosts).
   // spot[side]: where each currently visible enemy is, so we know its last position once it slips away.
   function updateSeen(s) {
@@ -5153,7 +5159,12 @@ const Engine = (() => {
   }
   // What one side is allowed to know: a copy with hidden enemy units removed.
   function fogView(s, side) {
-    if (!s.fog) return s;
+    if (!s.fog) {
+      if (!hasHid(s)) return s;
+      const v = JSON.parse(JSON.stringify(s));
+      v.units = v.units.filter(u => u.side === side || !(TYPES[u.type].hides && lurks(s, side, u)));
+      return v;
+    }
     const vis = visibleHexes(s, side), part = partialSet(s, side);
     const v = JSON.parse(JSON.stringify(s));
     v.units = v.units.filter(u => u.side === side || (vis.has(K(u.c, u.r)) && !lurks(s, side, u))).map(u => part.has(u.id) ? masked(u) : u);
@@ -5417,7 +5428,15 @@ const Engine = (() => {
       { const W = s.camp || s.works; if (W && W.noAF) for (const kk of Object.keys(W.noAF)) if (W.noAF[kk] > 1 && s.turn >= W.noAF[kk]) delete W.noAF[kk]; }
       for (const p of F.planes) { if (!p.used) p.fat = Math.max(0, (p.fat || 0) - ((p.fat || 0) >= AF.fatMax ? 2 : 1)); p.used = false; }
       F.left = AF.sorties;
-      if (s.turn >= F.next) { F.next = s.turn + AF.replEvery; F.pend.n = Math.min(2, F.pend.n + 1); }
+      if (s.turn >= F.next) {
+        F.next = s.turn + AF.replEvery; F.pend.n = Math.min(2, F.pend.n + 1);
+        // v0.57: a lost headquarters is replaced on the same turns as the planes (none lost, none gained)
+        if (s.hqLost && s.hqLost[side] && s.hqLost[side].length && !s.camp) {
+          const sc = SCEN[s.scen], m = getMap(s.scen), own = sc.cities.filter(ct => s.owner[K(ct.c, ct.r)] === side).sort((a, b) => (b.cap ? 1 : 0) - (a.cap ? 1 : 0) || fwd(sc, side, a.c, a.r) - fwd(sc, side, b.c, b.r));
+          const at = own[0] ? placeNear(s, side, own[0].c, own[0].r, 1)[0] : placeNear(s, side, ...edgeSpot(m, sc.sides[side].edge), 1)[0];
+          if (at) { const tpl = s.hqLost[side].shift(), nu = { ...tpl, id: nextId(s), c: at[0], r: at[1], steps: 1, moved: false, mvd: false, attacked: false, dig: null, work: null, oos: false, oosT: 0, fat: 0 }; delete nu.mor; s.units.push(nu); log(s, 'turn', `${unitLabel(s, nu)} arrives to replace a lost headquarters`); }
+        }
+      }
     }
     if (s.air) s.air = s.air.filter(f => { const o = occMap(s).get(K(f.c, f.r)); return !(o && o.side !== f.side); });
   }
@@ -5483,6 +5502,7 @@ const Engine = (() => {
     if (s.camp) s.camp.lost[u.side]++;
     if (u.steps <= 0) {
       if (s.camp && u.type === 'hq') s.camp.hqBack.push({ side: u.side, type: u.type, name: u.name, turn: s.turn + 2 });
+      else if (u.type === 'hq' && !s.camp) { s.hqLost = s.hqLost || { A: [], B: [] }; s.hqLost[u.side].push(JSON.parse(JSON.stringify(u))); }   // v0.57: theater HQs come back on the next replacement turn
       s.units = s.units.filter(x => x !== u);
       if (s.lostDrone && (u.type === 'drn' || u.type === 'rdu')) { s.lostDrone[u.side].push({ type: u.type, name: u.name, full: u.full || '' }); if (u.type === 'rdu' && s.scout) s.scout[u.side].left = 0; }
       s.dead.push({ side: u.side, type: u.type, div: u.div || null, nat: u.nat || '', name: u.name || '', full: u.full || fullName(u.name), turn: s.turn });
@@ -5855,7 +5875,8 @@ const Engine = (() => {
     const r = applyCore(s, a);
     if (!r.error && s.phase === 'setup' && a.t === 'work') {
       // the set-up counts as one turn of work: one-turn jobs are done when the battle starts; forts still need another turn
-      const u = byId(s, a.unit); if (u && u.work) finishWork(s, u);
+      // v0.57: no instant completion: the job runs from the first turn like any other order (and is dropped if the engineer is moved away)
+      const u = byId(s, a.unit);
       if (u) { u.moved = false; u.mvd = false; }
     }
     if (!r.error) updateSeen(s);
@@ -6048,7 +6069,7 @@ const Engine = (() => {
         let route = r.path;
         if (a.path && !r.drop) { if (!routeCost(kn, u, a.path) || K(...a.path[a.path.length - 1]) !== K(a.to[0], a.to[1])) return { error: 'That route is not possible.' }; route = a.path.map(h => h.slice()); }
         let bumped = null;
-        if (s.fog && !r.drop) {
+        if ((s.fog || hasHid(s)) && !r.drop) {
           const occ = occMap(s), ez = zocOf(s, other(u.side)), t = TYPES[u.type], wary = t.ignoresZoc || t.sym === 'cav';
           for (let i = 1; i < route.length; i++) {
             const h = K(...route[i]), o = occ.get(h);
@@ -6575,7 +6596,7 @@ const Engine = (() => {
     return out;
   }
 
-  return { carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
+  return { afStart, groundSight, carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -6851,6 +6872,16 @@ const AI = (() => {
   }
 
   // Expected value of an attack. members: [{u, adj}] ; canRet: can the defender retreat?
+  // Encircled or with the enemy at the capital gates: waiting is losing, so the AI accepts worse odds and breaks out.
+  let DESP = false;
+  function desperate(s, side) {
+    const own = s.units.filter(u => u.side === side && !E.TYPES[u.type].range && !['hel', 'drn'].includes(E.TYPES[u.type].sym));
+    if (!own.length) return false;
+    const cap = E.SCEN[s.scen].cities.find(ct => ct.cap && s.owner[K(ct.c, ct.r)] === side);
+    const gates = cap && s.units.some(u => u.side !== side && !E.TYPES[u.type].range && E.dist([u.c, u.r], [cap.c, cap.r]) <= 3);
+    const cut = own.filter(u => u.oos).length / own.length >= 0.3;
+    return !!(gates || cut);
+  }
   function attackEV(s, side, tgt, members, canRet, bonus = 0) {
     const m = E.getMap(s.scen), tk = K(tgt.c, tgt.r);
     const adj = members.filter(x => x.adj);
@@ -6866,7 +6897,7 @@ const AI = (() => {
     if (!adj.length) return { ev: -Infinity };
     const fin = oddsCol(att, defV, shift);
     if (fin < 0) return { ev: -Infinity };
-    if (AI_FLAGS.minOdds && fin < KN.minCol && !(m.cities[tk] && m.cities[tk].cap && m.cities[tk].owner !== side)) return { ev: -Infinity };
+    if (AI_FLAGS.minOdds && fin < (DESP ? KN.minCol - 2 : KN.minCol) && !(m.cities[tk] && m.cities[tk].cap && m.cities[tk].owner !== side)) return { ev: -Infinity };
     const strongest = adj.reduce((b, x) => (E.factors(s, x.u).a > E.factors(s, b.u).a ? x : b)).u;
     if (m.cities[tk] && m.cities[tk].cap) canRet = false;
     const vac = vacateValue(s, side, tk);
@@ -6912,6 +6943,7 @@ const AI = (() => {
   // ---------- movement planning ----------
   function planMoves(s, side, ctx) {
     const m = ctx.m, P_ = PR;
+    if (desperate(s, side)) { ctx.objW *= 1.6; ctx.adv = Math.max(ctx.adv || 0, 0.5); }
     const mine = s.units.filter(u => u.side === side && !u.moved);
     const enemies = s.units.filter(u => u.side !== side);
     const reach = new Map(mine.map(u => [u.id, E.reachable(s, u)]));
@@ -7182,6 +7214,7 @@ const AI = (() => {
   // ---------- combat ----------
   function bestAttack(s, side) {
     const P_ = PR;
+    DESP = desperate(s, side);
     let best = null;
     const myPos = s.units.filter(u => u.side === side).map(u => [u.c, u.r]);
     const occ = new Set(E.occMap(s).keys());
@@ -7198,11 +7231,11 @@ const AI = (() => {
         if (r.ev === -Infinity) continue;
         if (!E.oddsFor(s, tk, mem.map(x => x.u.id)).valid) continue;
         const tired = AI_FLAGS.restTired && (s.camp || s.fatigue) ? mem.reduce((t, x) => t + ((x.u.fat || 0) >= 2 ? KN.tiredCost * (x.u.fat - 1) : 0), 0) : 0;
-        const score = r.ev - mem.length * P_.unitCost - tired;
+        const score = r.ev - mem.length * (DESP ? P_.unitCost * 0.3 : P_.unitCost) - tired;
         if (!best || score > best.score) best = { score, ev: r.ev, target: [t.c, t.r], attackers: mem.map(x => x.u.id) };
       }
     }
-    return best && best.score >= P_.attackThresh ? best : null;
+    return best && best.score >= (DESP ? Math.min(P_.attackThresh, -0.1) : P_.attackThresh) ? best : null;
   }
 
   function chooseAdvance(s, side) {
@@ -8382,7 +8415,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.56.2', BUILD = '2026-12-03';
+  const VERSION = '0.57.0', BUILD = '2026-12-03';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -8416,7 +8449,7 @@ const TerrainArt = (() => {
   try { pickLevel = localStorage.getItem('hexfront.level') || 'hard'; } catch (e) { /* default hard */ }
   const LEVELS = [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']];
   let ringView = null; // 'xp' | 'fat' | 'mor': the linked XP / Fatigue / Morale views
-  let showZoc = false, showSup = false, showLast = false, showIntel = false, route = null, vb = null, mapW = 0, mapH = 0, staticFor = null, hoverEl = null;
+  let showZoc = false, showSup = false, showESight = false, showESup = false, showLast = false, showIntel = false, route = null, vb = null, mapW = 0, mapH = 0, staticFor = null, hoverEl = null;
   let mode = null, pop = null, tray = null, nextIdx = 0, mapOnly = false;
   const isAI = side => !!(state && state.players && state.players[side] === 'ai');
   const hasAI = () => isAI('A') || isAI('B');
@@ -8435,7 +8468,7 @@ const TerrainArt = (() => {
     return state.active;
   }
   // once the game is over the fog lifts: every unit is shown as it really is
-  const V = () => (state.fog && viewer() && !state.winner && mode !== 'layout' ? E.fogView(state, viewer()) : state);
+  const V = () => (viewer() && !state.winner && mode !== 'layout' && (state.fog || state.units.some(q => E.TYPES[q.type].hides)) ? E.fogView(state, viewer()) : state);
 
   // ---------- icons ----------
   const ic = d => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -8467,7 +8500,7 @@ const TerrainArt = (() => {
   // Top menu (v0.48): Intel | Airforce | View (ZOC, Supply, Moves) | XP | Fatigue | Morale | Map only | Undo (last, larger).
   // XP / Fatigue / Morale are one linked set: one ring view at a time.
   const TOOLS = [['intel', 'Intel'], ['air', 'Airforce'], ['view', 'View'], ['xp', 'XP'], ['fat', 'Fatigue'], ['mor', 'Morale'], ['maponly', 'Map only'], ['undo', 'Undo']];
-  const VIEWS = [['zoc', 'Zones of control', 'Red hexes: where enemy units stop your moves.'], ['sup', 'Supply', 'Green dots: hexes your supply reaches.'], ['last', 'Moves', 'Every move from the last turn, hex by hex.']];
+  const VIEWS = [['zoc', 'Zones of control', 'Red hexes: where enemy units stop your moves.'], ['sup', 'Supply', 'Green dots: hexes your supply reaches.'], ['esight', 'Enemy sight', 'Orange outline: how far the enemy units you can see are able to see.'], ['esup', 'Enemy supply', 'Red dots: where the enemy supply reaches, judged from the units and cities you can see.'], ['last', 'Moves', 'Every move from the last turn, hex by hex.']];
   const TRAYS = [['unit', 'Unit'], ['battle', 'Battle'], ['obj', 'Objectives'], ['forces', 'Forces'], ['log', 'Log'], ['charts', 'Charts']];
   $('toolbar').innerHTML = TOOLS.map(([k, l]) => `<button type="button" data-tool="${k}" aria-label="${l}"${k === 'undo' ? ' class="big"' : ''}${k === 'view' ? ' aria-haspopup="true"' : ''}>${ICONS[k]}<span>${l}</span></button>`).join('');
   $('bnav').innerHTML = TRAYS.map(([k, l]) => `<button type="button" data-tray="${k}" aria-label="${l}"${k === 'unit' ? ' class="desk"' : ''}>${ICONS[k]}<span>${l}</span></button>`).join('');
@@ -9084,6 +9117,11 @@ const TerrainArt = (() => {
         const wet = E.supplyNet(v, who || state.active, { wx: 'mud' });
         for (const k of net.keys()) if (!wet.has(k)) { const [x, y] = center(...P(k)); o += `<circle cx="${x}" cy="${(y + S * 0.52).toFixed(1)}" r="4.6" fill="#d88a2a" stroke="#fff3dc" stroke-width="1.2"/>`; }
       }
+    }
+    if ((showESight || showESup) && who) {
+      const foe = E.other(who);
+      if (showESight) for (const k of E.groundSight(v, foe)) { if (E.hexInfo(m, k).impass) continue; const [x, y] = center(...P(k)); o += `<polygon points="${hexPts(x, y, S - 3)}" fill="rgba(230,140,40,.12)" stroke="rgba(230,140,40,.65)" stroke-width="1.4" pointer-events="none"/>`; }
+      if (showESup) for (const k of E.supplyNet(v, foe).keys()) { const [x, y] = center(...P(k)); o += `<circle cx="${x}" cy="${(y + S * 0.52).toFixed(1)}" r="4.6" fill="#c0392b" stroke="#fde3df" stroke-width="1.2" opacity=".85" pointer-events="none"/>`; }
     }
     if (state.phase === 'setup' && !isAI(state.active) && sc().zone) {
       // set-up view: your area tinted, the front line marked, the hexes you can pick lit
@@ -9763,7 +9801,7 @@ const TerrainArt = (() => {
     if (state.af && afMine() && E.afSorties(state, state.active)) tb('air').dataset.badge = E.afSorties(state, state.active); else delete tb('air').dataset.badge;
     tb('intel').hidden = !intelAvail(); tb('intel').setAttribute('aria-pressed', showIntel || intelOpen);
     if (flightsLeft() > 0 && !isAI(state.active) && !state.winner) tb('intel').dataset.badge = flightsLeft(); else delete tb('intel').dataset.badge;
-    const nv = (showZoc ? 1 : 0) + (showSup ? 1 : 0) + (showLast ? 1 : 0);
+    const nv = (showZoc ? 1 : 0) + (showSup ? 1 : 0) + (showLast ? 1 : 0) + (showESight ? 1 : 0) + (showESup ? 1 : 0);
     tb('view').setAttribute('aria-pressed', viewOpen || nv > 0); if (nv) tb('view').dataset.badge = nv; else delete tb('view').dataset.badge;
     const has = ringAvail();
     for (const k of ['xp', 'fat', 'mor']) { tb(k).hidden = !has[k]; tb(k).setAttribute('aria-pressed', ringView === k); }
@@ -10954,15 +10992,27 @@ const TerrainArt = (() => {
     const c = carryCtx, sd = c.humans[c.at];
     if (!sd) { const entries = {}; for (const x of ['A', 'B']) entries[x] = (c.entries[x] || []).map(it => ({ units: E.carrySnapshot(state, it.units) })); nextBattle(entries, c.met); return; }
     const lim = E.carryLimit(state, sd, c.met[sd]), list = E.carryList(state, sd), n = c.ids[sd].size;
-    const C = E.CAMP, xpOf = u => `${C.xpName[u.lvl ?? 1] || ''}${u.lvl < C.xpMax ? ` ${u.xp || 0}/${C.xpNeed[u.lvl ?? 1]}` : ''}`;
-    const rows = list.map(it => {
+    const C = E.CAMP, xpOf = u => { const l = u.lvl ?? 1; return l >= C.xpMax ? `${C.xpName[l]} · top rank` : `${C.xpName[l]} · ${C.xpNeed[l] - (u.xp || 0)} to ${C.xpName[l + 1]}`; };
+    const clean = u => { const q = { ...u, steps: E.TYPES[u.type].steps || 2, dig: null, work: null, oos: false, oosT: 0, fat: 0, moved: false, attacked: false, camo: false }; delete q.mor; delete q.shaken; return q; };
+    const rank = it => it.kind === 'plane' ? (() => { const p = E.afPlane(state, sd, it.id.slice(2)); return p ? E.afLvl(p) * 100 + (p.xp || 0) : 0; })() : it.units.map(id => E.byId(state, id)).filter(Boolean).reduce((t, q) => t + (q.lvl ?? 1) * 100 + (q.xp || 0), 0) / Math.max(1, it.units.length);
+    list.sort((a, b) => rank(b) - rank(a));
+    const picked = c.ids[sd];
+    const card = (it, inList) => {
       const pl = it.kind === 'plane' ? E.afPlane(state, sd, it.id.slice(2)) : null;
       const us = it.units.map(id => E.byId(state, id)).filter(Boolean);
-      const tiles = pl ? `<span style="display:inline-flex;flex-direction:column;align-items:center;gap:1px;font:600 11px/1.1 var(--ui);color:var(--muted,#a9a89a);text-transform:none">${intelTile(sd, pl.type, pl.name, 52)}<span>${E.AF_LVL[E.afLvl(pl)]} ${pl.xp || 0} xp</span></span>` : us.map(u => `<span style="display:inline-flex;flex-direction:column;align-items:center;gap:1px;font:600 11px/1.1 var(--ui);color:var(--muted,#a9a89a);text-transform:none">${miniCounter(u, 52)}<span>${esc(xpOf(u))}</span></span>`).join('');
-      return `<button type="button" data-cv="ctog" data-id="${esc(it.id)}" style="display:flex;align-items:center;gap:12px;width:100%;margin:4px 0;padding:8px 12px;text-align:left;${c.ids[sd].has(it.id) ? 'background:#3b3a22;border-color:#e0a526' : ''}"><span style="display:flex;gap:6px;flex:none">${tiles}</span><span style="flex:1;min-width:0"><b style="display:block">${it.kind === 'div' ? '★ ' : ''}${esc(it.label)}</b><small>${it.kind === 'div' ? 'whole division, 4 units, one pick' : pl ? esc(E.AF_TYPES[pl.type].name + ' · ' + pl.steps + ' of 2 steps') : esc((E.TYPES[(us[0] || {}).type] || {}).name || '')}</small></span></button>`;
-    }).join('');
+      const sm = 'display:inline-flex;flex-direction:column;align-items:center;gap:1px;font:600 11px/1.1 var(--ui);color:var(--muted,#a9a89a);text-transform:none;text-align:center';
+      const lvl = pl ? `${E.AF_LVL[E.afLvl(pl)]}${E.afLvl(pl) < E.AF_LVL.length - 1 ? ` · ${[0, 3, 7, 12][E.afLvl(pl) + 1] - (pl.xp || 0)} to ${E.AF_LVL[E.afLvl(pl) + 1]}` : ' · top rank'}` : null;
+      const tiles = pl ? `<span style="${sm}">${intelTile(sd, pl.type, pl.name, inList ? 52 : 40)}</span>` : (it.kind === 'div' ? us.slice(0, 4) : us).map(q => `<span style="${sm}">${miniCounter(clean(q), inList ? 52 : 40)}</span>`).join('');
+      const sub = it.kind === 'div' ? `whole division, 4 units, one pick · ${us.map(q => (C.xpName[q.lvl ?? 1] || '')[0]).join('')}` : pl ? lvl : xpOf(us[0] || {});
+      if (!inList) return `<button type="button" data-cv="ctog" data-id="${esc(it.id)}" title="Click to put back" style="display:flex;align-items:center;gap:6px;margin:3px;padding:4px 8px;text-align:left;background:#3b3a22;border-color:#e0a526"><span style="display:flex;gap:3px;flex:none">${tiles}</span><span style="min-width:0;max-width:130px"><b style="display:block;font-size:12px;line-height:1.15">${it.kind === 'div' ? '★ ' : ''}${esc(it.label)}</b></span><span aria-hidden="true">✕</span></button>`;
+      const on = picked.has(it.id);
+      return `<button type="button" data-cv="ctog" data-id="${esc(it.id)}" style="display:flex;align-items:center;gap:12px;width:100%;margin:4px 0;padding:8px 12px;text-align:left;${on ? 'opacity:.4;filter:grayscale(1);' : ''}"><span style="display:flex;gap:6px;flex:none">${tiles}</span><span style="flex:1;min-width:0"><b style="display:block">${it.kind === 'div' ? '★ ' : ''}${esc(it.label)}</b><small>${esc(sub)}</small></span>${on ? '<span aria-hidden="true">✓</span>' : ''}</button>`;
+    };
+    const rows = list.map(it => card(it, true)).join('');
+    const chosen = list.filter(it => picked.has(it.id)).map(it => card(it, false)).join('');
     cover(`<div class="kicker">${esc(sideOf(sd).name)} · veterans</div><h2>Choose units to carry over</h2><p>Pick up to ${lim}${c.met[sd] ? ' (your secret objective earned one extra)' : ''}. They join the next battle at full strength, a rank higher, in place of base units of the same kind. A division counts as one pick while all four of its units survive. Picked: ${n} of ${lim}.</p>
-      <div class="srows" style="max-height:44vh;overflow:auto;text-align:left">${rows || '<p class="empty">No units survived to carry over.</p>'}</div>
+      <div style="width:100%;text-align:left;border:1px dashed #6a6648;border-radius:6px;padding:4px;min-height:44px;display:flex;flex-wrap:wrap;align-items:center">${chosen || '<small style="color:var(--muted);padding:6px">Selected units appear here. Tap one to put it back.</small>'}</div>
+      <div class="srows" style="overflow:auto;text-align:left;width:100%">${rows || '<p class="empty">No units survived to carry over.</p>'}</div>
       <div class="row"><button type="button" class="primary" data-cv="cdone">Continue</button></div>`, true);
   }
   function nextBattle(carry, met) {
@@ -11350,6 +11400,18 @@ const TerrainArt = (() => {
     if (c < 0 || r < 0 || c >= m.W || r >= m.H) { hoverEl.setAttribute('visibility', 'hidden'); return; }
     const [x, y] = center(c, r);
     hoverEl.setAttribute('transform', `translate(${x},${y})`); hoverEl.setAttribute('visibility', 'visible');
+    // v0.57: while placing a patrol, outline every hex the circle will cover
+    let rg = $('capRing');
+    if (mode === 'afcap' && afMine()) {
+      if (!rg) { rg = document.createElementNS('http://www.w3.org/2000/svg', 'g'); rg.id = 'capRing'; rg.setAttribute('pointer-events', 'none'); gDyn.appendChild(rg); }
+      let o = '';
+      for (let rr = Math.max(0, r - E.AF.capR - 1); rr <= Math.min(m.H - 1, r + E.AF.capR + 1); rr++) for (let cc = Math.max(0, c - E.AF.capR - 1); cc <= Math.min(m.W - 1, c + E.AF.capR + 1); cc++) {
+        if (E.dist([c, r], [cc, rr]) > E.AF.capR) continue;
+        const [hx, hy] = center(cc, rr);
+        o += `<polygon points="${hexPts(hx, hy, S - 2)}" fill="${cc === c && rr === r ? 'rgba(44,111,192,.30)' : 'rgba(44,111,192,.14)'}" stroke="#2c6fc0" stroke-width="2"/>`;
+      }
+      rg.innerHTML = o;
+    } else if (rg) rg.innerHTML = '';
   });
   svg.addEventListener('pointerup', e => {
     clearTimeout(lpT);
@@ -11373,7 +11435,7 @@ const TerrainArt = (() => {
   let lastTouchEnd = 0;
   document.addEventListener('touchend', e => { const now = Date.now(); if (now - lastTouchEnd < 320) e.preventDefault(); lastTouchEnd = now; }, { passive: false });
   svg.addEventListener('contextmenu', e => e.preventDefault());
-  svg.addEventListener('pointerleave', () => { if (hoverEl) hoverEl.setAttribute('visibility', 'hidden'); });
+  svg.addEventListener('pointerleave', () => { if (hoverEl) hoverEl.setAttribute('visibility', 'hidden'); const rg = $('capRing'); if (rg) rg.innerHTML = ''; });
 
   // ---------- wiring ----------
   $('mainBtn').addEventListener('click', mainButton);
@@ -11458,10 +11520,10 @@ const TerrainArt = (() => {
       const bo = tu && tu.side !== side && tu.type !== 'unk' ? E.bombOdds(V(), [c, r], side, q) : null;
       const path = [E.afBase(state, side), ...E.legHexes(E.afBase(state, side), [c, r])].filter(Boolean);
       const guns = E.flakAt(V(), side, [c, r]), capHit = E.capHit(V(), side, [c, r], kc);
-      if (bo) odds = `<div class="cf-odds"><div class="cf-row">${miniCounter(tu, 40)}<div><b>${E.COLS[bo.col]}</b><small>Bombs ${fmtN(bo.att)} against defense ${fmtN(bo.def)}${bo.parts.length ? ` (${bo.parts.map(p => `${esc(p.what)} +${p.pct}%`).join(', ')})` : ''}. A hit costs a step; entrenchment is destroyed either way.</small></div></div>${crtCells(E.BOMBARD, bo.col)}</div>`;
+      if (bo && !capHit) odds = `<div class="cf-odds"><div class="cf-row">${miniCounter(tu, 40)}<div><b>${E.COLS[bo.col]}</b><small>Bombs ${fmtN(bo.att)} against defense ${fmtN(bo.def)}${bo.parts.length ? ` (${bo.parts.map(p => `${esc(p.what)} +${p.pct}%`).join(', ')})` : ''}. A hit costs a step; entrenchment is destroyed either way.</small></div></div>${crtCells(E.BOMBARD, bo.col)}</div>`;
       else if (tu && tu.type === 'unk') odds += '<p class="why">Unidentified unit: the odds are unknown.</p>';
       if (guns.length) odds += '<p class="why">Enemy anti-aircraft guns cover the target: the plane will lose a step.</p>';
-      if (capHit) odds += `<p class="why">The target is under an enemy air patrol${capHit.cap.type ? ` (${E.AF_TYPES[capHit.cap.type].name})` : ''}: an air battle, and the bombs are not dropped.</p>`;
+      if (capHit) odds += `<p class="why">The target is under an enemy air patrol${capHit.cap.type ? ` (${E.AF_TYPES[capHit.cap.type].name})` : ''}: an air battle, and the bombs are not dropped. The outcome depends on planes you cannot see, so there are no odds.</p>`;
     }
     el.innerHTML = `<h3>${kind === 'afcap' ? 'Fly combat air patrol?' : kind === 'afbase' ? 'Bomb the airbase?' : 'Launch bombing run?'}</h3><p>${what}</p>${odds}<div class="ibtns"><button type="button" class="dbtn" data-cf="no">Cancel</button><button type="button" class="primary" data-cf="yes">Launch</button></div>`;
     el.classList.add('show');
@@ -11683,7 +11745,7 @@ const TerrainArt = (() => {
     let m = $('viewMenu');
     if (!m) { m = document.createElement('div'); m.id = 'viewMenu'; m.className = 'viewmenu'; m.setAttribute('role', 'menu'); document.body.appendChild(m);
       m.addEventListener('click', e => { const it = e.target.closest('[data-view]'); if (!it) return; const k = it.dataset.view;
-        if (k === 'zoc') showZoc = !showZoc; else if (k === 'sup') showSup = !showSup; else if (k === 'last') showLast = !showLast;
+        if (k === 'zoc') showZoc = !showZoc; else if (k === 'sup') showSup = !showSup; else if (k === 'last') showLast = !showLast; else if (k === 'esight') showESight = !showESight; else if (k === 'esup') showESup = !showESup;
         renderViewMenu(); render(); }); }
     viewOpen = true; renderViewMenu();
     const r = btn.getBoundingClientRect(), w = 250;
@@ -11693,7 +11755,7 @@ const TerrainArt = (() => {
   }
   function renderViewMenu() {
     const m = $('viewMenu'); if (!m) return;
-    const on = { zoc: showZoc, sup: showSup, last: showLast };
+    const on = { zoc: showZoc, sup: showSup, last: showLast, esight: showESight, esup: showESup };
     m.innerHTML = `<b class="vmh">View</b>` + VIEWS.map(([k, l, d]) => `<button type="button" role="menuitemcheckbox" aria-checked="${on[k]}" data-view="${k}"><span class="vtick">${on[k] ? '✓' : ''}</span><span><b>${l}</b><small>${d}</small></span></button>`).join('');
   }
   function closeViewMenu() { viewOpen = false; const m = $('viewMenu'); if (m) m.hidden = true; }
