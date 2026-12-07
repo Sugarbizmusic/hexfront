@@ -4618,7 +4618,7 @@ const Engine = (() => {
   // picks for the next battle: the winner 3, the loser 2 (a draw: 2 each), plus one for a met secret objective
   const carryLimit = (s, side, bonus) => (s.winner && s.winner.side === side ? 3 : 2) + (bonus ? 1 : 0);
   function carrySnapshot(s, ids) {
-    return ids.map(id => { if (typeof id === 'string' && id.startsWith('a:')) { const p = afPlane(s, s.active, id.slice(2)) || afPlane(s, 'A', id.slice(2)) || afPlane(s, 'B', id.slice(2)); return p ? { air: true, type: p.type, af: p.af, name: p.name, full: p.full, xp: p.xp || 0, steps: p.steps, lvl: afLvl(p) } : null; } const u = byId(s, id); if (!u) return null; const dv = u.div && ((s.divX && s.divX[u.div]) || (SCEN[s.scen].divisions || {})[u.div]); return { type: u.type, name: u.name, full: u.full, div: u.div || null, role: u.role || null, lvl: u.lvl ?? null, from: s.scen, dname: dv ? dv.name : null, dkind: dv ? dv.kind : null }; }).filter(Boolean);
+    return ids.map(id => { if (typeof id === 'string' && id.startsWith('a:')) { const p = afPlane(s, s.active, id.slice(2)) || afPlane(s, 'A', id.slice(2)) || afPlane(s, 'B', id.slice(2)); return p ? { air: true, hist: p.hist ? JSON.parse(JSON.stringify(p.hist)) : null, type: p.type, af: p.af, name: p.name, full: p.full, xp: p.xp || 0, steps: p.steps, lvl: afLvl(p) } : null; } const u = byId(s, id); if (!u) return null; const dv = u.div && ((s.divX && s.divX[u.div]) || (SCEN[s.scen].divisions || {})[u.div]); return { type: u.type, name: u.name, full: u.full, div: u.div || null, role: u.role || null, lvl: u.lvl ?? null, from: s.scen, dname: dv ? dv.name : null, dkind: dv ? dv.kind : null, hist: u.hist ? JSON.parse(JSON.stringify(u.hist)) : null }; }).filter(Boolean);
   }
   // veterans join the next battle in place of base units of the same kind; they come back at full strength, a rank higher
   function applyCarry(g, side, entries) {
@@ -4637,7 +4637,7 @@ const Engine = (() => {
           us.forEach(sn => {
             const pick = left.find(u => u.type === sn.type) || left[0]; left.splice(left.indexOf(pick), 1);
             pick.type = sn.type; pick.steps = TYPES[sn.type].steps || 2; pick.vet = true; pick.name = sn.name || pick.name; pick.full = sn.full || pick.full;
-            pick.lvl = Math.min(4, Math.max(2, (sn.lvl ?? 2) + 1)); pick.xp = 0; pick.div = us[0].div; used.add(pick.id);
+            pick.lvl = Math.min(4, Math.max(2, (sn.lvl ?? 2) + 1)); pick.xp = 0; pick.div = us[0].div; used.add(pick.id); if (sn.hist) pick.hist = sn.hist;
           });
           (g.divUsed = g.divUsed || {})[bid] = 1;   // the slot's own division is gone; the carried one keeps its own id, badge and name
           taken[us[0].div] = { ...((sc.divisions || {})[bid] || {}), id: us[0].div, side, name: us[0].dname || (sc.divisions[bid] || {}).name, kind: us[0].dkind || (sc.divisions[bid] || {}).kind, color: ((sc.divisions || {})[us[0].div] || (sc.divisions || {})[bid] || {}).color };
@@ -4648,8 +4648,8 @@ const Engine = (() => {
         if (sn.air) {   // v0.56: a carried plane replaces the fresh plane of its type, or is the third plane (no pick then)
           const F = g.af && g.af[side]; if (!F) return;
           let pl = F.planes.find(x => x.type === sn.type && !x.vet);
-          if (pl) { pl.vet = true; pl.name = sn.name; pl.full = sn.full; pl.xp = sn.xp || 0; pl.steps = 2; if (sn.af && AIRFRAMES[sn.af] && AF_ROSTER[afRosterKey(g, side)].includes(sn.af)) { pl.af = sn.af; pl.type = AIRFRAMES[sn.af].cls; } }
-          else if (F.planes.length < 3) { pl = afNewPlane(g, side, (sn.af && AF_ROSTER[afRosterKey(g, side)].includes(sn.af)) ? sn.af : sn.type, { name: sn.name, full: sn.full, xp: sn.xp || 0, vet: true }); if (F.pend.third) { F.pend.n = Math.max(0, F.pend.n - 1); F.pend.third = false; } }
+          if (pl) { pl.vet = true; if (sn.hist) pl.hist = sn.hist; pl.name = sn.name; pl.full = sn.full; pl.xp = sn.xp || 0; pl.steps = 2; if (sn.af && AIRFRAMES[sn.af] && AF_ROSTER[afRosterKey(g, side)].includes(sn.af)) { pl.af = sn.af; pl.type = AIRFRAMES[sn.af].cls; } }
+          else if (F.planes.length < 3) { pl = afNewPlane(g, side, (sn.af && AF_ROSTER[afRosterKey(g, side)].includes(sn.af)) ? sn.af : sn.type, { name: sn.name, full: sn.full, xp: sn.xp || 0, vet: true }); if (sn.hist && pl) pl.hist = sn.hist; if (F.pend.third) { F.pend.n = Math.max(0, F.pend.n - 1); F.pend.third = false; } }
           else return;
           used.add(pl.id); return;
         }
@@ -4662,7 +4662,7 @@ const Engine = (() => {
         if (!pick) return;
         used.add(pick.id); pick.vet = true;
         pick.name = sn.name || pick.name; pick.full = sn.full || pick.full;
-        pick.lvl = Math.min(4, Math.max(2, (sn.lvl ?? 2) + 1)); pick.xp = 0;
+        pick.lvl = Math.min(4, Math.max(2, (sn.lvl ?? 2) + 1)); pick.xp = 0; if (sn.hist) pick.hist = sn.hist;
       });
     }
     return used.size;
@@ -5398,6 +5398,7 @@ const Engine = (() => {
   }
   // a plane loses n steps; at none it is gone for good (and so is its patrol circle)
   function afHurt(s, side, p, n, why) {
+    { const c = cow(s, side), fr = AIRFRAMES[p.af]; c.planes += n; c.crew += Math.round(n * 0.5); c.killed += Math.round(n * 0.5); c.equip += n * (fr && fr.cls === 'bmb' ? 110 : 70); }
     p.steps -= n;
     const gone = p.steps <= 0;
     if (gone) { s.af[side].planes = s.af[side].planes.filter(x => x !== p); s.af.cap[side] = s.af.cap[side].filter(c => c.plane !== p.id); }
@@ -5405,6 +5406,12 @@ const Engine = (() => {
     return gone;
   }
   const afXp = (p, n = 1) => { if (p) p.xp = (p.xp || 0) + n; };
+  // ---------- v0.60 accolades: every unit and plane keeps a service record (u.hist) that medals are worked out from ----------
+  function histOf(s, u) {
+    const h = u.hist || (u.hist = { f: 0, held: 0, dealt: 0, lost: 0, kills: 0, maps: [], sorties: 0, bombs: 0, repl: 0 });
+    if (s && s.scen && !h.maps.includes(s.scen)) h.maps.push(s.scen);
+    return h;
+  }
   // v0.56.1: only the TARGET hex matters, never the flight path: the first enemy patrol (in the order placed) whose circle covers the target hex, or null
   function capHit(s, side, hex, caps = s.af && s.af.cap[other(side)]) {
     for (const c of caps || []) if (dist([c.c, c.r], hex) <= c.R) return { cap: c, at: hex.slice() };
@@ -5451,8 +5458,9 @@ const Engine = (() => {
     if (f === 'W') res.theirLoss = n; else if (f === 'L') res.mineLoss = n; else if (f === 'T') { res.mineLoss = 1; res.theirLoss = 1; }
     afXp(p); afXp(d);
     log(s, 'combat', `Air battle: ${p.name} meets ${d.name} (rolled ${die}: ${f === 'W' ? 'the patrol is hit' : f === 'L' ? 'the attacker is hit' : f === 'T' ? 'both are hit' : 'no damage'})`);
-    if (res.mineLoss) res.mineDead = afHurt(s, side, p, res.mineLoss, 'lost steps in the air battle');
-    if (res.theirLoss) res.theirDead = afHurt(s, foe, d, res.theirLoss, 'lost steps in the air battle');
+    if (res.mineLoss) { res.mineDead = afHurt(s, side, p, res.mineLoss, 'lost steps in the air battle'); histOf(s, d).dealt += res.mineLoss; if (res.mineDead) histOf(s, d).kills++; }
+    if (res.theirLoss) { res.theirDead = afHurt(s, foe, d, res.theirLoss, 'lost steps in the air battle'); histOf(s, p).dealt += res.theirLoss; if (res.theirDead) histOf(s, p).kills++; }
+    histOf(s, p).f++; histOf(s, d).f++;
     return res;
   }
   // tactical bombing strength against troops, strategic against a city (steps hurt both)
@@ -5490,7 +5498,7 @@ const Engine = (() => {
       const ov = cap && capOverlap(s, side, hex);
       if (!ov) return { error: 'Every airbase of yours is under an enemy air patrol. Fly a fighter patrol over it to break the patrol up first.' };
     }
-    s.af[side].left--; p.used = true; p.fat = (p.fat || 0) + 1;
+    s.af[side].left--; p.used = true; p.fat = (p.fat || 0) + 1; histOf(s, p).sorties++;
     const org = from || afBase(s, side) || airfieldHexes(s, side)[0], path = [org, ...legHexes(org, hex)], out = { ok: true, from: org, to: hex.slice(), path, type: p.type, plane: { id: p.id, type: p.type, af: p.af, name: p.name, full: p.full } };
     const ci = cap ? (() => { const c = capOverlap(s, side, hex); return c ? { cap: c, at: [c.c, c.r] } : null; })() : capHit(s, side, hex);
     if (ci) {   // a sweep (or an interception): the air battle, then both go home
@@ -5524,12 +5532,13 @@ const Engine = (() => {
       if (res === 'B1') {
         s.cdmg[k] = Math.min(Math.max(0, ct.vp - 1), (s.cdmg[k] || 0) + 1);
         s.bombed = s.bombed || { A: 0, B: 0 }; s.bombed[side]++;
+        { const own = s.owner[k], c = own ? cow(s, own) : null; if (c) { c.civK += 450 * Math.max(1, ct.vp); c.civI += 1500 * Math.max(1, ct.vp); c.infra += 220 * Math.max(1, ct.vp); } }
         if (ct.vp > 1 && !ct.cap && !(W && W.noAF && W.noAF[k])) {
-          (W.noAF = W.noAF || {})[k] = s.turn + AF.baseDown; out.strike.airbase = ct.name;
+          (W.noAF = W.noAF || {})[k] = s.turn + AF.baseDown; out.strike.airbase = ct.name; { const own = s.owner[k]; if (own) cow(s, own).infra += 120; }
           log(s, 'combat', `The airbase at ${ct.name} is out of action until turn ${s.turn + AF.baseDown} or until engineers repair it`);
           for (const h of s.units.filter(x => x.side !== side && x.type === 'hel' && x.c === hex[0] && x.r === hex[1])) retreat(s, h);
         }
-        afXp(p);
+        afXp(p); histOf(s, p).bombs++;
       }
       checkWin(s);
       return out;
@@ -5647,7 +5656,26 @@ const Engine = (() => {
     u.mor = Math.min(2, was + 1);
     if (u.mor > was) log(s, 'loss', `${unitLabel(s, u)} ${u.mor === 2 ? 'breaks' : 'is shaken'}`);
   }
+  // ---------- v0.60 cost of war: a running tally per side (people, civilians, infrastructure, money) ----------
+  const COW_MEN = { inf: 2500, mech: 1500, arm: 700, art: 600, hq: 300, eng: 700, par: 900, hel: 40, drn: 20, rdu: 20, aaa: 300, sam: 300 };   // people in one step
+  const COW_EQ = { inf: 8, mech: 70, arm: 160, art: 55, hq: 30, eng: 25, par: 4, hel: 90, drn: 30, rdu: 20, aaa: 40, sam: 60 };           // $M of kit in one step
+  const blankCow = () => ({ killed: 0, wounded: 0, civK: 0, civI: 0, infra: 0, equip: 0, planes: 0, crew: 0 });
+  function cow(s, side) { if (!s.cost) s.cost = { A: blankCow(), B: blankCow() }; return s.cost[side]; }
+  function cowCivil(s, hex, step) {   // fighting in or beside a city costs its owner's civilians and buildings (in the city itself twice as much)
+    for (const ct of SCEN[s.scen].cities || []) {
+      const d = dist(hex, [ct.c, ct.r]); if (d > 1) continue;
+      const own = s.owner[K(ct.c, ct.r)]; if (!own) continue;
+      const f = (d === 0 ? 2 : 1) * Math.max(1, ct.vp || 1) * step, c = cow(s, own);
+      c.civK += Math.round(70 * f); c.civI += Math.round(240 * f); c.infra += Math.round(18 * f);
+    }
+  }
+  function cowLoss(s, u) {
+    const c = cow(s, u.side), men = COW_MEN[u.type] || (TYPES[u.type] && TYPES[u.type].range ? 600 : 1500);
+    c.killed += Math.round(men * 0.22); c.wounded += Math.round(men * 0.48); c.equip += COW_EQ[u.type] || 40;
+    cowCivil(s, [u.c, u.r], 1);
+  }
   function loseStep(s, u) {
+    cowLoss(s, u);
     u.steps -= 1;
     if (s.camp) s.camp.lost[u.side]++;
     if (u.steps <= 0) {
@@ -5788,7 +5816,7 @@ const Engine = (() => {
       if ((wk.task === 'fortify' || wk.task === 'seize') && --wk.left > 0) { u.moved = true; u.mvd = true; return; }   // v0.52.6: still at work: it stays put this turn
       if (wk.task === 'demolish' && --wk.left > 0) { u.moved = true; u.mvd = true; return; }
       if (wk.task === 'demolish') {
-        W.blown[k] = 1; delete W.bridges[k]; log(s, 'move', `${unitLabel(s, u)} blows the bridge in hex ${hexName(wk.hex)}`);
+        W.blown[k] = 1; delete W.bridges[k]; cow(s, u.side).infra += 15; log(s, 'move', `${unitLabel(s, u)} blows the bridge in hex ${hexName(wk.hex)}`);
         for (const x of s.units.filter(o => K(o.c, o.r) === k)) { s.units = s.units.filter(o => o !== x); log(s, 'loss', `${unitLabel(s, x)} was on the bridge when it blew: lost`); }
       }
       if (wk.task === 'helobase') { s.air = s.air || []; s.air.push({ id: Math.max(0, ...s.air.map(x => x.id || 0)) + 1, c: u.c, r: u.r, k: 'H', side, name: 'Helo base' }); log(s, 'move', `${unitLabel(s, u)} completes a forward helo base`); }
@@ -6610,6 +6638,11 @@ const Engine = (() => {
           if (res === 'A1' || res === 'AE') us.filter(u => u.lvl === 0).forEach(u => shake(s, u, 'repulsed')); // green troops lose heart when an attack fails
         }
         const vacated = !alive(s, tgt) || tgt.c !== from[0] || tgt.r !== from[1];
+        {   // v0.60: service records
+          const lo = x => stepsBefore.get(x.id) - (alive(s, x) ? x.steps : 0), took = lo(tgt), gave = us.reduce((t, x) => t + lo(x), 0), dead = !alive(s, tgt);
+          for (const x of us) if (alive(s, x) || true) { const h = histOf(s, x); h.f++; h.dealt += took; h.lost += lo(x); if (dead) h.kills++; }
+          if (!dead) { const h = histOf(s, tgt); h.f++; h.dealt += gave; h.lost += took; if (!vacated) h.held++; }
+        }
         {
           const lostOf = u => stepsBefore.get(u.id) - (alive(s, u) ? u.steps : 0);
           event(s, { k: 'atk', side: s.active, at: from, res, attLost: us.reduce((t, u) => t + lostOf(u), 0), defLost: lostOf(tgt), vacated, city: cityName || null, def: tgt.name || TYPES[tgt.type].name, destroyed: !alive(s, tgt), retreated: alive(s, tgt) && vacated, advanced: false });
@@ -6746,7 +6779,7 @@ const Engine = (() => {
     return out;
   }
 
-  return { AIRFRAMES, AF_ROSTER, afRoster, afRosterKey, afNum, afCur, afCan, afChart, afAirNum, afStratA, afMakeOffer, afStart, groundSight, carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
+  return { histOf, cow, AIRFRAMES, AF_ROSTER, afRoster, afRosterKey, afNum, afCur, afCan, afChart, afAirNum, afStratA, afMakeOffer, afStart, groundSight, carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -8589,7 +8622,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.59.4', BUILD = '2026-12-03';
+  const VERSION = '0.60.0', BUILD = '2026-12-03';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -9677,12 +9710,45 @@ const TerrainArt = (() => {
     const rank = r => { const i = ROW_ORDER.indexOf(r[0]); return i < 0 ? 99 : i; };
     return `<ul class="uc-rows">${rows.map((r, i) => [r, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([[a, b]]) => `<li><span>${esc(a)}</span><span>${b && b.html ? b.html : esc(b)}</span></li>`).join('')}</ul>`;
   }
+  // ---------- v0.60 accolades: ribbons and medals earned from a unit's service record, and its History page ----------
+  // each medal: id, name, ribbon stripes, what it is for, and whether this record has earned it
+  const MEDALS = [
+    ['svc', 'Campaign Ribbon', ['#2f5d8a', '#e8e2c8', '#2f5d8a'], 'Fought in a battle.', (h, u) => h.f >= 1],
+    ['act', 'Combat Action Ribbon', ['#7a1f1f', '#e0a526', '#7a1f1f'], 'Fought in 4 engagements.', h => h.f >= 4],
+    ['cross', 'Valor Cross', ['#e0a526', '#7a1f1f', '#e0a526'], 'Inflicted 8 steps of damage on the enemy.', h => h.dealt >= 8],
+    ['slayer', 'Unit Destroyer', ['#1c1c1c', '#c0392b', '#1c1c1c'], 'Took part in destroying 3 enemy units.', h => h.kills >= 3],
+    ['wall', 'Iron Wall', ['#556b2f', '#d0d0d0', '#556b2f'], 'Stood its ground 4 times when attacked.', h => h.held >= 4],
+    ['heart', 'Purple Heart', ['#6a3d9a', '#e8e2c8', '#6a3d9a'], 'Lost steps in battle and fought on.', (h, u) => h.lost >= 1 && (u.steps || 0) >= 1],
+    ['star', 'Veteran Star', ['#3a7d44', '#e8e2c8', '#3a7d44'], 'Reached the rank of Veteran.', (h, u) => (u.lvl || 0) >= 2],
+    ['elite', 'Distinguished Unit', ['#e0a526', '#2f5d8a', '#e0a526'], 'Reached the rank of Elite.', (h, u) => (u.lvl || 0) >= 4],
+    ['tour', 'Theater Service', ['#2f5d8a', '#c0392b', '#e8e2c8'], 'Fought on 3 different maps.', h => h.maps.length >= 3],
+    ['vict', 'Air Victory', ['#5b8fd0', '#e8e2c8', '#5b8fd0'], 'Shot down an enemy aircraft.', (h, u, pl) => pl && h.kills >= 1],
+    ['ace', 'Ace', ['#e0a526', '#5b8fd0', '#e0a526'], 'Shot down 5 enemy aircraft.', (h, u, pl) => pl && h.kills >= 5],
+    ['sortie', 'Air Medal', ['#5b8fd0', '#d0d0d0', '#5b8fd0'], 'Flew 6 sorties.', (h, u, pl) => pl && h.sorties >= 6],
+    ['bomb', 'Bombardier Cross', ['#7a1f1f', '#1c1c1c', '#7a1f1f'], 'Delivered 5 successful bombing runs.', (h, u, pl) => pl && h.bombs >= 5]
+  ];
+  const medalsOf = (u, pl) => { const h = E.histOf(null, u); return MEDALS.filter(m => m[4](h, u, pl)); };
+  const ribbonSVG = (m, w = 30, h = 12) => `<svg viewBox="0 0 30 12" width="${w}" height="${h}" role="img" aria-label="${esc(m[1])}" style="border-radius:2px;display:block"><title>${esc(m[1])}</title><rect width="30" height="12" fill="${m[2][1]}"/><rect width="9" height="12" fill="${m[2][0]}"/><rect x="21" width="9" height="12" fill="${m[2][2]}"/><rect x="9" width="1.2" height="12" fill="#0003"/><rect x="19.8" width="1.2" height="12" fill="#0003"/></svg>`;
+  function histHTML(u, pl) {
+    const h = E.histOf(null, u), ms = medalsOf(u, pl), name = id => (E.SCEN[id] && E.SCEN[id].name) || id;
+    const rack = ms.length ? `<div class="rack" style="display:flex;flex-wrap:wrap;gap:3px;margin:8px 0">${ms.map(m => ribbonSVG(m, 36, 14)).join('')}</div>
+      <ul class="uc-rows">${ms.map(m => `<li><span style="display:flex;gap:8px;align-items:center">${ribbonSVG(m, 26, 10)}${esc(m[1])}</span><span style="text-align:right">${esc(m[3])}</span></li>`).join('')}</ul>` : '<p class="note">No ribbons yet. They are earned in battle.</p>';
+    const next = MEDALS.filter(m => !ms.includes(m) && (pl ? true : !['vict', 'ace', 'sortie', 'bomb'].includes(m[0]))).slice(0, 3);
+    const marks = pl ? `<div style="display:flex;flex-wrap:wrap;gap:3px;margin:6px 0"><span style="font-size:11px;opacity:.7;width:100%">Kill marks and bombing missions</span>${Array.from({ length: Math.min(h.kills, 20) }, () => `<span title="Enemy aircraft shot down" style="color:#e0a526;font-size:15px;line-height:1">✈</span>`).join('')}${Array.from({ length: Math.min(h.bombs, 20) }, () => `<span title="Bombing mission" style="color:#c0392b;font-size:15px;line-height:1">●</span>`).join('') || ''}${h.kills || h.bombs ? '' : '<span style="font-size:12px;opacity:.6">none yet</span>'}</div>` : '';
+    const rows = pl
+      ? [['Sorties flown', h.sorties], ['Air battles', h.f], ['Enemy aircraft shot down', h.kills], ['Successful bombing runs', h.bombs], ['Steps inflicted', h.dealt], ['Maps flown', h.maps.length ? h.maps.map(name).join(', ') : '—']]
+      : [['Engagements', h.f], ['Held when attacked', h.held], ['Steps inflicted', h.dealt], ['Steps lost', h.lost], ['Enemy units destroyed', h.kills], ['Maps fought', h.maps.length ? h.maps.map(name).join(', ') : '—']];
+    return `<h3 class="otitle" style="margin:8px 0 2px">Service record</h3><ul class="uc-rows">${rows.map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(String(b))}</span></li>`).join('')}</ul>${marks}
+      <h3 class="otitle" style="margin:10px 0 2px">Ribbons and medals</h3>${rack}
+      ${next.length ? `<p class="note">Next: ${next.map(m => `${esc(m[1])} (${esc(m[3].replace(/\.$/, '').toLowerCase())})`).join('; ')}.</p>` : ''}`;
+  }
   // view: 'main' | 'info' | 'order:<id>'
   function cardHTML(u, view, where) {
     const { t, rows } = unitFacts(u), list = orderList(u);
     const mine = u.side === state.active && !isAI(u.side) && !aiBusy && !state.winner;
     let h = `<div class="ucard">${cardTop(u, where)}`;
     const back = '<button type="button" class="dbtn back" data-dv="main">‹ Go back</button>';
+    if (view === 'hist') return h + back + histHTML(u, false) + '</div>';
     if (view === 'info') return h + back + infoRows(rows) + (t.note ? `<p class="note">${esc(t.note)}</p>` : '') + '</div>';
     if (view.startsWith('order:')) {
       const cur = list.find(o => o.id === view.slice(6));
@@ -9693,7 +9759,8 @@ const TerrainArt = (() => {
       return h + back + `<div class="order"><h3 class="otitle">${esc(cur.title)}</h3><p>${cur.text}</p>${btn}${cur.why ? `<p class="why">${esc(cur.why)}</p>` : ''}</div></div>`;
     }
     const canMove = mine && state.phase === 'move' && !state.pending && !u.moved && !u.fixed && u.type !== 'hel';
-    h += `<div class="ucbtns"><button type="button" class="dbtn" data-dv="info">Full info</button>${canMove ? '<button type="button" class="dbtn" data-dv="act:route">Plan a route</button>' : ''}</div>`;
+    { const ms = medalsOf(u, false); if (ms.length) h += `<div class="rack" style="display:flex;flex-wrap:wrap;gap:3px;margin:6px 0">${ms.map(m => ribbonSVG(m, 30, 12)).join('')}</div>`; }
+    h += `<div class="ucbtns"><button type="button" class="dbtn" data-dv="info">Full info</button><button type="button" class="dbtn" data-dv="hist">History</button>${canMove ? '<button type="button" class="dbtn" data-dv="act:route">Plan a route</button>' : ''}</div>`;
     if (mine) h += list.map(o => `<button type="button" class="dbtn go${o.why ? ' dim' : ''}" data-dv="order:${o.id}">${esc(o.title)}</button>`).join('');
     else h += `<p class="note">${u.side === state.active && isAI(u.side) ? 'The computer commands this unit.' : u.side === state.active ? '' : 'Orders can only be given to your own units on your turn.'}</p>`;
     return h + '</div>';
@@ -9941,12 +10008,21 @@ const TerrainArt = (() => {
       ${!mine.length && !ghosts.length ? '<li class="lost" style="grid-template-columns:1fr"><small>No enemy units in sight.</small></li>' : ''}</ul>
       ${lost.length ? `<h3 style="margin:14px 0 8px;font:600 13px/1 var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)">Destroyed · ${lost.length}</h3><ul class="forces">${lost.map(d => `<li class="lost">${miniCounter({ side: d.side, type: d.type, steps: 1, name: d.name, nat: d.nat }, 36)}<div><b>${esc(d.full || E.fullName(d.name) || E.TYPES[d.type].name)}</b><small>${esc(E.TYPES[d.type].name)} · lost on turn ${d.turn}</small></div><span class="st">Destroyed</span></li>`).join('')}</ul>` : ''}`;
   }
+  function cowHTML() {
+    const fm = n => Math.round(n).toLocaleString('en-US'), usd = m => m >= 1000 ? `$${(m / 1000).toFixed(1)} billion` : `$${fm(m)} million`;
+    const A = E.cow(state, 'A'), B = E.cow(state, 'B'), tot = c => c.equip + c.infra, row = (l, f) => `<tr><td style="text-align:left">${l}</td><td>${f(A)}</td><td>${f(B)}</td></tr>`;
+    const cowH = `<div class="tblwrap"><h3>Cost of war</h3><p class="empty" style="margin:0 0 6px">Running tally for this battle. Civilian and building losses count against whoever owns the city; fighting in a city costs twice as much as fighting beside it, and strategic bombing costs the most.</p>
+      <table class="crt"><tr><th style="text-align:left"></th><th>${esc(sideOf('A').name)}</th><th>${esc(sideOf('B').name)}</th></tr>
+      ${row('Troops killed', c => fm(c.killed))}${row('Troops wounded', c => fm(c.wounded))}${row('Aircraft lost', c => fm(c.planes))}${row('Civilians killed', c => fm(c.civK))}${row('Civilians injured', c => fm(c.civI))}${row('Infrastructure destroyed', c => usd(c.infra))}${row('Equipment lost', c => usd(c.equip))}${row('<b>Total cost</b>', c => `<b>${usd(tot(c))}</b>`)}</table>
+      <p class="empty" style="margin-top:6px"><b>Both sides together:</b> ${fm(A.killed + B.killed)} killed, ${fm(A.wounded + B.wounded)} wounded, ${fm(A.civK + B.civK)} civilians killed, ${usd(tot(A) + tot(B))}.</p></div>`;
+    return cowH;
+  }
   function chartsHTML() {
     const pc = x => x ? `+${Math.round(x * 100)}%` : '—';
     const tr = Object.entries(E.TERRAIN).map(([ch, t]) => `<tr><td style="text-align:left">${esc(E.terrainName(state.scen, ch))}</td><td>${t.impass ? 'Impassable' : t.stop ? 'Stop (road: ½)' : '1 (road: ½)'}</td><td>${t.impass ? '—' : pc(t.def)}</td><td>${t.sight ? '+' + t.sight : '—'}</td></tr>`).join('');
     const tbl = (T, f = r => r) => `<tr><th>Die</th>${E.COLS.map(c => `<th>${c}</th>`).join('')}</tr>` + [0, 1, 2, 3, 4, 5].map(d => `<tr><th>${d + 1}</th>${T.map(col => `<td>${f(col[d])}</td>`).join('')}</tr>`).join('');
     const units = Object.entries(E.TYPES).filter(([k]) => k !== 'unk').map(([k, t]) => `<tr><td style="text-align:left">${t.name}</td><td>${t.a}-${t.d}-${t.m}</td><td style="text-align:left">${t.note || ''}</td></tr>`).join('');
-    return `<div class="tblwrap"><h3>Terrain</h3><table class="crt"><tr><th style="text-align:left">Terrain</th><th>Movement</th><th>Defense</th><th>Sight</th></tr>${tr}<tr><td style="text-align:left">City / capital</td><td>1 (never a stop)</td><td>${pc(E.DEF.city)} / ${pc(E.DEF.capital)}</td><td>—</td></tr><tr><td style="text-align:left">River hex</td><td>Stop (bridge: ½)</td><td>${pc(E.DEF.river)} more</td><td>—</td></tr><tr><td style="text-align:left">Entrenched unit</td><td>—</td><td>${pc(E.DEF.dug)} more</td><td>—</td></tr></table><p class="empty" style="margin-top:6px">Defense bonuses add up: infantry (4) entrenched in forest defends at 4 × 2 = 8. A city uses its own bonus or the terrain’s, whichever is better.</p></div>
+    return '<div id="cowbox">' + cowHTML() + '</div>' + `<div class="tblwrap"><h3>Terrain</h3><table class="crt"><tr><th style="text-align:left">Terrain</th><th>Movement</th><th>Defense</th><th>Sight</th></tr>${tr}<tr><td style="text-align:left">City / capital</td><td>1 (never a stop)</td><td>${pc(E.DEF.city)} / ${pc(E.DEF.capital)}</td><td>—</td></tr><tr><td style="text-align:left">River hex</td><td>Stop (bridge: ½)</td><td>${pc(E.DEF.river)} more</td><td>—</td></tr><tr><td style="text-align:left">Entrenched unit</td><td>—</td><td>${pc(E.DEF.dug)} more</td><td>—</td></tr></table><p class="empty" style="margin-top:6px">Defense bonuses add up: infantry (4) entrenched in forest defends at 4 × 2 = 8. A city uses its own bonus or the terrain’s, whichever is better.</p></div>
     <div class="tblwrap"><h3>Combat results</h3><table class="crt">${tbl(E.CRT)}</table><p class="empty" style="margin-top:6px">AE all adjacent attackers lose a step · A1 strongest attacker loses a step · EX both lose a step · DR defender retreats · D1 defender loses a step and retreats · DE defender eliminated.</p></div>
     <div class="tblwrap"><h3>Bombardment (artillery only)</h3><table class="crt">${tbl(E.BOMBARD, r => (r === '-' ? '—' : 'Hit'))}</table><p class="empty" style="margin-top:6px">A hit costs the defender one step. Artillery is never hurt; the defender never retreats.</p></div>
     <div class="tblwrap"><h3>Units</h3><table class="crt"><tr><th style="text-align:left">Unit</th><th>Attack-Defense-Move</th><th style="text-align:left">Notes</th></tr>${units}</table></div>`;
@@ -10024,6 +10100,7 @@ const TerrainArt = (() => {
   function render() {
     if (!staticFor || staticFor.split('|')[0] !== state.scen) { renderStatic(); smartFit(); $('charts').innerHTML = chartsHTML(); }
     else if (!(staticFor || '').startsWith(state.scen + '|' + themeKey() + '|' + useTex + '|')) renderStatic();
+    { const cb = $('cowbox'); if (cb && state) cb.innerHTML = cowHTML(); }
     renderDyn(); renderStatus(); renderObjectives(); renderDetail(); renderCombat(); renderForces();
     if (pop) renderPop();
     layPanel(); setupPanel(); if (afOpen) renderAf();
@@ -11711,6 +11788,7 @@ const TerrainArt = (() => {
         <div class="si big" title="${FAT_TXT[fat]}">${dots}<small>${['Fresh', 'Rested', 'Tired', 'Worn out'][fat]}</small></div></div>
       <div class="sirow">${cell(rank, E.AF_LVL[lvl], `${E.AF_LVL[lvl]}: ${p.xp || 0} xp${nx ? `, ${nx} for the next rank` : ''}. Each rank adds 10% to the numbers.`)}${cell(GLYPH.fuel(why ? ST.grey : ST.green), why ? 'Busy' : 'Ready', why || 'Ready to fly')}</div>`;
     const back = '<button type="button" class="dbtn back" data-af="view:main">‹ Go back</button>';
+    if (afView === 'hist') return `<div class="ucard">${top}${back}${histHTML(p, true)}</div>`;
     if (afView === 'info') {
       const rows = [['Airframe', fr.name], ['Squadron', p.full || p.name], ['Class', cls], ['Air', `${fmtN(E.afCur(p, 'a'))}${E.afCur(p, 'a') !== fr.a ? ` (base ${fr.a})` : ''}`], ['Tactical', `${fmtN(E.afCur(p, 't'))} (bombs troops)`], ['Strategic', `${fmtN(E.afCur(p, 's'))} (bombs cities and airbases)`], ['Steps', `${p.steps} of 2${rest ? '' : ': flying at half numbers'}`], ['Fatigue', FAT_TXT[fat]], ['Experience', `${E.AF_LVL[lvl]} · ${p.xp || 0} xp${nx ? ` (${nx} for the next rank)` : ''}`], ['Can fly', [E.afCan(p, 'cap') ? 'patrols' : '', E.afCan(p, 'tac') ? 'troop bombing' : '', E.afCan(p, 's') ? 'city bombing' : ''].filter(Boolean).join(', ') || 'nothing']];
       return `<div class="ucard">${top}${back}<ul class="uc-rows">${rows.map(([x, y]) => `<li><span>${esc(x)}</span><span>${esc(y)}</span></li>`).join('')}</ul><p class="note">The three numbers are Air - Tactical - Strategic. Air decides dogfights and patrols; Tactical hits troops; Strategic hits cities. A rested plane flies a sortie, tires, and is grounded when exhausted.</p></div>`;
@@ -11720,7 +11798,8 @@ const TerrainArt = (() => {
       const ok = E.afCan(p, m[2]);
       return `<div class="ucard">${top}${back}<div class="order"><h3 class="otitle">${esc(m[0])}</h3><p>${esc(m[1])}</p><button type="button" class="primary wide" data-af="${k}:${p.id}" ${why || !ok ? 'disabled' : ''}>${esc(m[0])}: choose target</button>${why ? `<p class="why">${esc(why)}</p>` : !ok ? `<p class="why">This airframe cannot fly that mission.</p>` : ''}</div></div>`;
     }
-    return `<div class="ucard">${top}<div class="ucbtns"><button type="button" class="dbtn" data-af="view:info">Full info</button></div>${Object.entries(MISSIONS).map(([k, m]) => `<button type="button" class="dbtn go${why || !E.afCan(p, m[2]) ? ' dim' : ''}" data-af="view:order:${k}">${esc(m[0])}</button>`).join('')}${why ? `<p class="note">${esc(why)}</p>` : ''}</div>`;
+    const rk = medalsOf(p, true).map(m => ribbonSVG(m, 30, 12)).join('');
+    return `<div class="ucard">${top}${rk ? `<div class="rack" style="display:flex;flex-wrap:wrap;gap:3px;margin:6px 0">${rk}</div>` : ''}<div class="ucbtns"><button type="button" class="dbtn" data-af="view:info">Full info</button><button type="button" class="dbtn" data-af="view:hist">History</button></div>${Object.entries(MISSIONS).map(([k, m]) => `<button type="button" class="dbtn go${why || !E.afCan(p, m[2]) ? ' dim' : ''}" data-af="view:order:${k}">${esc(m[0])}</button>`).join('')}${why ? `<p class="note">${esc(why)}</p>` : ''}</div>`;
   }
   function afHTML() {
     const side = state.active, F = state.af[side], base = E.afBase(state, side), baseCt = base && E.getMap(state.scen).cities[K(...base)];
