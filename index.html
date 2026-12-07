@@ -469,9 +469,9 @@ button.wide { width: 100%; padding: 13px 12px; border-radius: 8px; }
 .sorties b { display: block; font: 30px/1.05 var(--display); color: #4ea0d8; }
 .afsum { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: baseline; gap: 2px 10px; padding: 2px 44px 12px 0; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .aftiles { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0 10px; }
-.aftile { display: grid; justify-items: center; gap: 3px; width: 82px; padding: 6px 4px 7px; background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 8px; color: var(--text, #e8e3d0); font: 600 11px/1.15 var(--ui); cursor: pointer; text-align: center; }
-.aftile b { font: 700 14px/1 var(--ui); letter-spacing: .06em; color: #e0a526; }
-.aftile span { font: 500 10.5px/1.15 var(--ui); color: var(--muted); }
+.aftile { display: grid; justify-items: center; gap: 4px; width: 92px; padding: 6px 4px 7px; background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 8px; color: var(--text, #e8e3d0); font: 600 11px/1.15 var(--ui); cursor: pointer; text-align: center; }
+.aftile b { font: 700 19px/1 var(--ui); letter-spacing: .06em; color: #e0a526; }
+.aftile span { font: 600 13px/1.15 var(--ui); color: var(--muted); }
 .aftile.sel { border-color: #e0a526; background: rgba(224,165,38,.14); }
 .aftile.off:not(.sel) { opacity: .6; }
 .aftile.offer { width: 96px; }
@@ -5343,6 +5343,8 @@ const Engine = (() => {
   }
   // a plane's numbers rise a little with rank
   const afNum = (p, k) => { const a = AIRFRAMES[p.af] || AIRFRAMES.f16c; return Math.round(a[k] * (a[k] ? 1 + 0.1 * afLvl(p) : 1) * 10) / 10; };
+  // current strength: a plane down to its last step flies at half its numbers, like a ground unit
+  const afCur = (p, k) => Math.round(afNum(p, k) * (p.steps < 2 ? 0.5 : 1) * 10) / 10;
   const afCan = (p, mission) => mission === 'cap' ? afNum(p, 'a') > 0 : mission === 'tac' ? afNum(p, 't') > 0 : afNum(p, 's') > 0;
   const AF_XP = [0, 3, 7, 12], AF_LVL = ['Green', 'Regular', 'Veteran', 'Elite'];
   const afLvl = p => AF_XP.reduce((l, x, i) => (p.xp || 0) >= x ? i : l, 0);
@@ -5428,7 +5430,7 @@ const Engine = (() => {
   // v0.58 air battle chart. The attacker rolls a d6 against the defender: W = the defender loses a step, T = both lose a step, L = the attacker loses a step.
   // Even planes: W T T T T L. Every 1.2 points of Air number the stronger plane gains a face from the ties; the underdog always keeps one winning face.
   // A plane with no Air number cannot fight back: the other side gets 2 / 2 / 2 / 1 / 1 / 0 steps of damage on it.
-  const afAirNum = p => afNum(p, 'a') * (p.steps < 2 ? 0.8 : 1);
+  const afAirNum = p => afCur(p, 'a');
   function afChart(ea, ed) {
     if (ea <= 0 && ed <= 0) return { faces: ['T', 'T', 'T', 'T', 'T', 'T'], mag: [1, 1, 1, 1, 1, 1] };
     if (ed <= 0) return { faces: ['W', 'W', 'W', 'W', 'W', 'N'], mag: [2, 2, 2, 1, 1, 0], helpless: 'def' };
@@ -5445,6 +5447,7 @@ const Engine = (() => {
     if (!d) return res;
     const ch = afChart(afAirNum(p), afAirNum(d)), die = roll(s), f = ch.faces[die - 1], n = ch.mag[die - 1];
     res.die = die; res.chart = ch.faces.join(''); res.face = f;
+    s.lastAir = { kind: 'air', die, chart: res.chart, face: f, side, mine: p.name, theirs: d.name, a: afAirNum(p), d: afAirNum(d) };
     if (f === 'W') res.theirLoss = n; else if (f === 'L') res.mineLoss = n; else if (f === 'T') { res.mineLoss = 1; res.theirLoss = 1; }
     afXp(p); afXp(d);
     log(s, 'combat', `Air battle: ${p.name} meets ${d.name} (rolled ${die}: ${f === 'W' ? 'the patrol is hit' : f === 'L' ? 'the attacker is hit' : f === 'T' ? 'both are hit' : 'no damage'})`);
@@ -5453,8 +5456,8 @@ const Engine = (() => {
     return res;
   }
   // tactical bombing strength against troops, strategic against a city (steps hurt both)
-  const afBombA = p => Math.round(afNum(p, 't') * 1.3 * (p.steps < 2 ? 0.75 : 1) * 10) / 10;
-  const afStratA = p => Math.round(afNum(p, 's') * 1.2 * (p.steps < 2 ? 0.75 : 1) * 10) / 10;
+  const afBombA = p => Math.round(afCur(p, 't') * 1.3 * 10) / 10;
+  const afStratA = p => Math.round(afCur(p, 's') * 1.2 * 10) / 10;
   // preview of a bomber strike on a hex for the confirm window
   function bombOdds(s, hex, side, p) {
     const tgt = occMap(s).get(K(...hex)); if (!tgt || tgt.side === side) return null;
@@ -5516,6 +5519,7 @@ const Engine = (() => {
       let col = 0; for (let i = 0; i < THR.length; i++) if (ratio >= THR[i]) col = i;
       const die = roll(s), res = BOMBARD[col][die - 1];
       out.strike = { ...out.strike, die, res, col, att: sa, def, city: ct.name, hit: res === 'B1' };
+      s.lastAir = { kind: 'bomb', die, res, col, att: sa, def, side, mine: p.name, city: ct.name };
       log(s, 'combat', `${p.name} bombs ${ct.name} at ${COLS[col]} odds: rolled ${die}, ${res === 'B1' ? 'a hit' : 'a miss'}`);
       if (res === 'B1') {
         s.cdmg[k] = Math.min(Math.max(0, ct.vp - 1), (s.cdmg[k] || 0) + 1);
@@ -5535,6 +5539,7 @@ const Engine = (() => {
       let col = 0; for (let i = 0; i < THR.length; i++) if (ratio >= THR[i]) col = i;
       const die = roll(s), res = BOMBARD[col][die - 1];
       out.strike = { ...out.strike, unit: tgt.id, die, res, col, att, def: dv.d };
+      s.lastAir = { kind: 'bomb', die, res, col, att, def: dv.d, side, mine: p.name };
       if (s.camp || s.fatigue) tgt.exert = true;   // v0.54.3: a bombing run tires its target, hit or miss
       if (tgt.dig) { tgt.dig = null; log(s, 'loss', `${unitLabel(s, tgt)}: entrenchment destroyed by bombing`); }
       log(s, 'combat', `${p.name} bombs ${unitLabel(s, tgt)} at ${COLS[col]} odds: rolled ${die}, ${res === 'B1' ? 'a hit' : 'a miss'}`);
@@ -6713,7 +6718,7 @@ const Engine = (() => {
         }
         neutralFire(s);
         s.units.forEach(u => { u.moved = false; u.attacked = false; u.struck = 0; });
-        s.prevTrails = s.trails; s.trails = []; s.attacked = []; s.bombarded = []; s.lastCombat = null;
+        s.prevTrails = s.trails; s.trails = []; s.attacked = []; s.bombarded = []; s.lastCombat = null; s.lastAir = null;
         if (s.active === 'B') {
           if (s.turn >= turnsOf(s)) { endOfGame(s); return { ok: true }; }
           s.turn++;
@@ -6741,7 +6746,7 @@ const Engine = (() => {
     return out;
   }
 
-  return { AIRFRAMES, AF_ROSTER, afRoster, afRosterKey, afNum, afCan, afChart, afAirNum, afStratA, afMakeOffer, afStart, groundSight, carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
+  return { AIRFRAMES, AF_ROSTER, afRoster, afRosterKey, afNum, afCur, afCan, afChart, afAirNum, afStratA, afMakeOffer, afStart, groundSight, carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -8584,7 +8589,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.59.2', BUILD = '2026-12-03';
+  const VERSION = '0.59.4', BUILD = '2026-12-03';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -9792,7 +9797,12 @@ const TerrainArt = (() => {
     return `<ol class="dielist">${table[col].map((res, i) => `<li class="${tone(res)}${hitDie === i + 1 ? ' hit' : ''}">${dieFace(i + 1)}<span>${esc(SHORT[res])}</span></li>`).join('')}</ol>`;
   }
   function lastResultHTML() {
-    const lc = state.lastCombat;
+    const lc = state.lastCombat, la = state.lastAir;
+    if (la && (!lc || la.side === state.active)) {
+      if (la.kind === 'bomb') return `<div class="result">Air strike: ${esc(la.mine)} rolled <b>${la.die}</b> at ${E.COLS[la.col]} odds (${fmtN(la.att)} against ${fmtN(la.def)}): <b>${esc(SHORT[la.res])}</b>.</div>${crtCells(E.BOMBARD, la.col, la.die)}`;
+      const AL = { W: ['good', 'Patrol hit'], T: ['mid', 'Both hit'], L: ['bad', 'Attacker hit'], N: ['none', 'No damage'] };
+      return `<div class="result">Air battle: ${esc(la.mine)} (${fmtN(la.a)}) met ${esc(la.theirs)} (${fmtN(la.d)}): rolled <b>${la.die}</b>.</div><ol class="dielist">${la.chart.split('').map((f, i) => `<li class="${AL[f][0]}${la.die === i + 1 ? ' hit' : ''}">${dieFace(i + 1)}<span>${AL[f][1]}</span></li>`).join('')}</ol>`;
+    }
     if (!lc) return '';
     const tb = lc.bombard ? E.BOMBARD : E.CRT;
     return `<div class="result">${lc.bombard ? 'Bombardment: rolled' : 'Rolled'} <b>${lc.die}</b> at ${E.COLS[lc.col]} odds (${lc.att} against ${lc.def}): <b>${esc(SHORT[lc.res])}</b>.</div>${crtCells(tb, lc.col, lc.die)}`;
@@ -10244,7 +10254,7 @@ const TerrainArt = (() => {
     const how = phone ? 'Tap a tile, then tap a lit hex on the map.' : 'Drag a tile onto the map, or click it and click a lit hex. Drag a placed unit to move it, or back here to take it off.';
     return `<div class="suh"><b>Set-up · ${esc(sideOf(side).name)}</b>${phone ? '<button type="button" class="sumin" data-su="close" aria-label="Close">×</button>' : ''}</div>
       <p class="sun">Your basic layout is on the map. Deploy these units to set your defense. ${how}</p>
-      ${(() => { const sp = state.spec && state.spec[side]; if (!sp) return ''; if (sp.carried) return '<p class="sun"><b>Specialists:</b> your carried-over specialist takes the place of this map\'s pick.</p>'; if (sp.left < 1) return ''; return `<h4 class="suo">Specialists: pick ${sp.left}</h4><div class="sutl">${sp.offer.map(t => `<button type="button" class="sut" data-su="spec:${t}" title="${esc(E.TYPES[t].note || '')}"><span class="sutc">${stackSVG([{ side, type: t, steps: 2, name: '' }], phone ? 40 : 46)}</span><b>${esc(E.TYPES[t].name)}</b><small>Take</small></button>`).join('')}</div><p class="sun">An extra unit for this battle, chosen to suit the ground. It joins your set-up tiles below.</p>`; })()}
+      ${(() => { const sp = state.spec && state.spec[side]; if (!sp) return ''; if (sp.carried) return '<p class="sun"><b>Specialists:</b> your carried-over specialist takes the place of this map\'s pick.</p>'; if (sp.left < 1) return ''; return `<div class="sub"><button type="button" class="primary" data-su="specwin">Choose your specialist${sp.left > 1 ? 's' : ''} (${sp.left})</button></div>`; })()}
       <div class="sutl">${items.map(tile).join('')}</div>
       <p class="sun">${left ? `${left} still to place. Anything you leave takes its suggested spot when the battle starts.` : 'Everything is placed.'}</p>
       <div class="sub"><button type="button" data-su="auto" ${left ? '' : 'disabled'}>Place the rest</button><button type="button" data-su="dig">Entrench all</button></div>
@@ -10264,11 +10274,54 @@ const TerrainArt = (() => {
     return `<div class="suunit"><div class="suuh">${miniCounter(u, 40)}<span><b>${esc(fname(u))}</b><small>${hexId(u.c, u.r)} · ${st}</small></span><button type="button" class="sui" data-su="info">${suInfo ? 'Hide info' : 'Full info'}</button></div>
       <div class="suob">${os.map(btn).join('') || '<small>No pre-battle orders for this unit.</small>'}</div></div>`;
   }
+  // v0.59.4: the specialist pick is its own window, shown before set-up. Click a choice for its full info, then take it.
+  const SPEC_HOW = {
+    ran: 'Place them near rivers, forests or hills on your front line: they attack and defend best there. Weak in the open.',
+    mtn: 'Worth taking when the map has mountains or hills. Put them on or beside high ground, where they get their bonus.',
+    tdr: 'A mobile anti-armor reserve. Keep them 1 to 3 hexes behind the line so they can hit enemy armor that breaks through; strong in cities.',
+    ati: 'Slow but cheap anti-armor. Dig them in on the approaches armor will use; they defend very well against tanks.',
+    rad: 'Not a fighting unit. It reveals enemy fighter patrol circles across the whole map, so keep it well back and safe. Needs an air force on the map.',
+    mp: 'Rear-area security. Put them where partisans could appear (your rear and supply lines). They see partisans from farther away and beat them in a fight.',
+    fhq: 'Slow. Park it behind your main force: units within 2 hexes (not touching the enemy) tire less and recover faster.',
+    sup: 'Acts like an extra supply source. Place it behind a part of the line that is far from your supply edge or cities.',
+    alc: 'Must be next to a friendly airbase. Lets you move ground units by air from one airfield to another.',
+    sof: 'Strong, fast, ignores zones of control. Can be flown up to 8 hexes once per game, so keep it in reserve for a deep strike.',
+    acv: 'Helicopter-borne infantry. Fly up to 10 hexes, take an empty enemy city, or plug a gap. Vulnerable to AA and fighters on the way.',
+    mar: 'Assault troops that ignore enemy entrenchment when they join an attack. Put them where you plan to push.'
+  };
+  let specOpen = false, specSel = null;
+  function specWin() {
+    const side = state.active, sp = state.spec && state.spec[side];
+    let el = $('specBox');
+    if (!sp || sp.carried || sp.left < 1 || !specOpen || !setupOn()) { if (el) el.classList.remove('show'); specOpen = false; return; }
+    if (!el) { el = document.createElement('div'); el.id = 'specBox'; el.className = 'pop cpop ibox'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Choose a specialist'); el.style.width = 'min(520px, calc(100% - 24px))'; el.style.maxHeight = 'calc(100% - 24px)'; el.style.overflow = 'auto'; $('mapwrap').appendChild(el); el.addEventListener('click', specClick); }
+    if (!specSel || !sp.offer.includes(specSel)) specSel = sp.offer[0];
+    const t = E.TYPES[specSel], st = (l, v) => `<div class="sbox"><small>${l}</small><b>${v}</b></div>`;
+    const tiles = sp.offer.map(k => `<button type="button" class="sut" data-spec="pick:${k}" aria-pressed="${k === specSel}" style="${k === specSel ? 'outline:2px solid #e0a526' : ''}"><span class="sutc">${stackSVG([{ side, type: k, steps: 2, name: '' }], 46)}</span><b>${esc(E.TYPES[k].name)}</b></button>`).join('');
+    const flags = [t.steps === 1 ? 'One step: it dies in one loss' : 'Two steps', t.ignoresZoc ? 'Ignores zones of control' : '', t.airdrop ? `Air-drop up to ${t.airdrop} hexes, once per game` : '', t.airmove ? `Air move up to ${t.airmove} hexes` : '', t.breach ? 'Ignores entrenchment when attacking' : '', t.range ? `Range ${t.range}` : ''].filter(Boolean);
+    el.innerHTML = `<h3 style="margin:0 0 4px">Choose your specialist${sp.left > 1 ? 's' : ''}</h3><p class="small" style="margin:0 0 10px">Pick ${sp.left} more. It joins your set-up tiles and you place it on the next screen. Click a choice to read about it.</p>
+      <div class="sutl">${tiles}</div>
+      <div class="ucard" style="margin-top:10px"><div class="uc-h"><div class="uc-tile">${stackSVG([{ side, type: specSel, steps: 2, name: '' }], 46)}</div><div class="uc-nm"><b>${esc(t.name)}</b><small>${esc(sideOf(side).name)}</small></div></div>
+        <div class="strow" style="grid-template-columns:repeat(3,1fr)">${st('Attack', t.a)}${st('Defense', t.d)}${st('Move', t.m)}</div>
+        <p style="margin:10px 0 4px">${esc(t.note || '')}</p>
+        <p class="small" style="margin:0 0 4px"><b>How to use it:</b> ${esc(SPEC_HOW[specSel] || '')}</p>
+        <p class="small" style="margin:0">${esc(flags.join(' · '))}</p></div>
+      <div class="ibtns" style="margin-top:12px"><button type="button" class="primary wide" data-spec="take:${specSel}">Take ${esc(t.name)}</button><button type="button" class="dbtn" data-spec="later">Decide later</button></div>`;
+    el.classList.add('show');
+  }
+  function specClick(e) {
+    const b = e.target.closest('[data-spec]'); if (!b) return;
+    const w = b.dataset.spec;
+    if (w === 'later') { specOpen = false; specWin(); return; }
+    if (w.startsWith('pick:')) { specSel = w.slice(5); specWin(); return; }
+    if (w.startsWith('take:')) { const r = act({ t: 'spec_take', type: w.slice(5) }); if (r.error) { toast(r.error); return; } toast2(`${E.TYPES[w.slice(5)].name} join your force. Place them with the tiles.`); specSel = null; specWin(); }
+  }
   function setupPanel() {
     const on = setupOn();
-    if (!on) { if (setupEl) setupEl.hidden = true; if (suPill) suPill.hidden = true; if (setupPick) setupPick = null; suGhostOff(); suKeyOn = ''; return; }
+    if (!on) { specOpen = false; { const sb = $('specBox'); if (sb) sb.classList.remove('show'); } if (setupEl) setupEl.hidden = true; if (suPill) suPill.hidden = true; if (setupPick) setupPick = null; suGhostOff(); suKeyOn = ''; return; }
     const key = `${state.scen}|${state.active}|${state.turn}`;
-    if (key !== suKeyOn) { suKeyOn = key; suOpen = true; if (!PHONE.matches) openTray('unit'); }
+    if (key !== suKeyOn) { suKeyOn = key; suOpen = true; specOpen = true; specSel = null; if (!PHONE.matches) openTray('unit'); }
+    specWin();
     if (!setupEl) {
       setupEl = document.createElement('div'); setupEl.id = 'setupp'; setupEl.className = 'setupp';
       $('mapwrap').appendChild(setupEl);
@@ -10290,7 +10343,7 @@ const TerrainArt = (() => {
     const w = b.dataset.su;
     if (w === 'auto') { setupPick = null; const r = act({ t: 'setup_auto' }); if (!r.error) toast2(`${r.n} units took their suggested positions. Undo to put them back.`); return; }
     if (w === 'dig') { const r = act({ t: 'setup_dig' }); if (!r.error) toast2(`${r.n} units dig in before the battle.`); return; }
-    if (w.startsWith('spec:')) { const r = act({ t: 'spec_take', type: w.slice(5) }); if (!r.error) toast2(`${E.TYPES[w.slice(5)].name} join your force. Place them with the tiles below.`); return; }
+    if (w === 'specwin') { specOpen = true; specWin(); return; }
     if (w === 'done') { mainButton(); return; }
     if (w === 'close') { suOpen = false; render(); }
     if (w === 'info') { suInfo = !suInfo; renderDetail(); }
@@ -11630,26 +11683,44 @@ const TerrainArt = (() => {
     if (state.af[side].left < 1) return 'No sorties left this turn.';
     return '';
   }
-  const afNums = p => `${E.afNum(p, 'a')}-${E.afNum(p, 't')}-${E.afNum(p, 's')}`;
+  const afNums = p => `${fmtN(E.afCur(p, 'a'))}-${fmtN(E.afCur(p, 't'))}-${fmtN(E.afCur(p, 's'))}`;
   const fatDots = p => { const fat = Math.min(3, p.fat || 0); return [0, 1, 2].map(i => `<i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px;background:${i < fat ? FAT_COL[fat] : 'rgba(255,255,255,.16)'}"></i>`).join(''); };
   const stepBoxes = p => [0, 1].map(i => `<i style="display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:3px;background:${i < p.steps ? '#e0a526' : 'rgba(255,255,255,.14)'}"></i>`).join('');
   function planeTile(side, p, sel) {
     const why = planeWhy(p, side);
-    return `<button type="button" class="aftile${sel ? ' sel' : ''}${why ? ' off' : ''}" data-af="sel:${p.id}" title="${esc(p.full || p.name)}">${intelTile(side, 'af:' + p.af, afShort(p.af), 56)}<b>${afNums(p)}</b><span>${fatDots(p)}</span></button>`;
+    return `<button type="button" class="aftile${sel ? ' sel' : ''}${why ? ' off' : ''}" data-af="sel:${p.id}" title="${esc(p.full || p.name)}">${intelTile(side, 'af:' + p.af, afShort(p.af), 40)}<b>${afNums(p)}</b><span>${fatDots(p)}</span></button>`;
   }
-  // orders for the picked plane: its numbers, what it can do, and the three missions
+  // v0.59.3: a plane gets the same card as a ground unit: stat boxes, status icons, Full info, and an order page per mission
+  let afView = 'main';
+  const MISSIONS = {
+    cap: ['Patrol (CAP)', 'Fly a combat air patrol. Pick a hex: the plane circles it until your next turn and fights any enemy plane that tries to bomb inside the circle (or sweeps into it). Fighters are best at this.', 'cap'],
+    bomb: ['Tactical bombing', 'Bomb enemy troops. Pick an enemy unit: the bombs roll on the same chart as artillery, using the plane’s Tactical number. An enemy patrol over the target fights the plane first, and anti-aircraft guns shoot at it on the way in.', 'tac'],
+    strat: ['Strategic bombing', 'Bomb an enemy city or airbase. A hit costs the city a victory point; an airfield (not the capital) goes out of action for a few turns. Pick a city. Patrols and anti-aircraft guns defend it.', 's']
+  };
   function planeOrders(side, p) {
     const fr = E.AIRFRAMES[p.af], why = planeWhy(p, side), lvl = E.afLvl(p), nx = E.AF_LVL[lvl + 1] ? [3, 7, 12][lvl] : null, fat = Math.min(3, p.fat || 0);
+    const sd = sideOf(side), rest = p.steps >= 2, cls = fr.cls === 'fgt' ? 'Fighter' : fr.cls === 'fbm' ? 'Fighter-bomber' : 'Bomber';
+    const st = (lbl, k) => { const v = E.afCur(p, k), b = fr[k]; return `<div class="sbox"><small>${lbl}</small><b class="${v < b ? 'down' : v > b ? 'up' : ''}">${fmtN(v)}</b></div>`; };
+    const cell = (svgI, label, title) => `<div class="si" title="${esc(title || label)}">${svgI}<small>${esc(label)}</small></div>`;
+    const dots = `<svg viewBox="0 0 24 24" aria-hidden="true">${[0, 1, 2].map(i => `<circle cx="12" cy="${5 + i * 7}" r="2.6" fill="${i < fat ? FATC[Math.max(1, fat)] : '#3c423a'}" stroke="#1a1e18" stroke-width=".8"/>`).join('')}</svg>`;
+    const rank = `<svg viewBox="0 0 24 24" aria-hidden="true">${lvl ? rankMarks(lvl, 9.4, lvl >= 4 ? 10 : lvl === 3 ? 9.5 : lvl === 2 ? 11 : 13.5, 1.75) : '<path d="M7.5 14l4.5-4 4.5 4" fill="none" stroke="#6b706a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'}</svg>`;
     const a = typeof artFor === 'function' ? artFor(p.type, side, p) : null;
-    const mb = (k, lbl, ok, tip) => `<button type="button" class="dbtn go" style="flex:1" data-af="${k}:${p.id}" title="${esc(tip)}" ${why || !ok ? 'disabled' : ''}>${lbl}</button>`;
-    const sub = [];
-    if (!E.afCan(p, 'cap')) sub.push('cannot fly patrols'); if (!E.afCan(p, 'tac')) sub.push('cannot bomb troops'); if (!E.afCan(p, 's')) sub.push('cannot bomb cities');
-    return `<section class="isec"><div class="ihead">${intelTile(side, 'af:' + p.af, afShort(p.af))}<h3>${esc(fr.name)}</h3>${a ? `<img class="iart" src="${a.img}" alt="" width="56" height="56">` : ''}</div>
-      <p class="sqn"><b>${esc(p.full || p.name)}</b></p>
-      <p class="small numrow"><span title="Air: strength in dogfights and patrols">Air <b>${E.afNum(p, 'a')}</b></span> <span title="Tactical: bombing enemy troops">Tactical <b>${E.afNum(p, 't')}</b></span> <span title="Strategic: bombing cities and airbases">Strategic <b>${E.afNum(p, 's')}</b></span></p>
-      <p class="small">Steps ${stepBoxes(p)} &nbsp; Fatigue ${fatDots(p)} <span>${FAT_TXT[fat]}</span><br>${E.AF_LVL[lvl]} · ${p.xp || 0} xp${nx ? ` (${nx} for the next rank)` : ''}${sub.length ? `<br><i>${sub.join(', ')}</i>` : ''}</p>
-      ${why ? `<p class="small why">${esc(why)}</p>` : ''}
-      <div class="ibtns" style="flex-direction:row">${mb('cap', 'Patrol (CAP)', E.afCan(p, 'cap'), 'Fly a combat air patrol over a hex')}${mb('bomb', 'Tactical bombing', E.afCan(p, 'tac'), 'Bomb enemy troops')}${mb('strat', 'Strategic bombing', E.afCan(p, 's'), 'Bomb an enemy city or airbase')}</div></section>`;
+    const top = `<div class="uc-h"><div class="uc-tile">${intelTile(side, 'af:' + p.af, afShort(p.af), 46)}${flagSVG(side).replace('class="flag"', 'class="cflag"')}</div><div class="uc-nm"><b>${esc(p.full || p.name)}</b><small>${esc(sd.name)} • ${esc(fr.name)} • ${cls}</small></div>${a ? `<img class="iart" src="${a.img}" alt="" width="56" height="56">` : ''}</div>
+      <div class="strow">${st('Air', 'a')}${st('Tactical', 't')}${st('Strategic', 's')}
+        <div class="si big" title="${rest ? 'Full strength' : 'One step left: half the numbers; one more loss and it is gone'}">${GLYPH.fist(rest ? ST.green : ST.yellow)}<small>${rest ? 'Full' : 'Reduced'}</small></div>
+        <div class="si big" title="${FAT_TXT[fat]}">${dots}<small>${['Fresh', 'Rested', 'Tired', 'Worn out'][fat]}</small></div></div>
+      <div class="sirow">${cell(rank, E.AF_LVL[lvl], `${E.AF_LVL[lvl]}: ${p.xp || 0} xp${nx ? `, ${nx} for the next rank` : ''}. Each rank adds 10% to the numbers.`)}${cell(GLYPH.fuel(why ? ST.grey : ST.green), why ? 'Busy' : 'Ready', why || 'Ready to fly')}</div>`;
+    const back = '<button type="button" class="dbtn back" data-af="view:main">‹ Go back</button>';
+    if (afView === 'info') {
+      const rows = [['Airframe', fr.name], ['Squadron', p.full || p.name], ['Class', cls], ['Air', `${fmtN(E.afCur(p, 'a'))}${E.afCur(p, 'a') !== fr.a ? ` (base ${fr.a})` : ''}`], ['Tactical', `${fmtN(E.afCur(p, 't'))} (bombs troops)`], ['Strategic', `${fmtN(E.afCur(p, 's'))} (bombs cities and airbases)`], ['Steps', `${p.steps} of 2${rest ? '' : ': flying at half numbers'}`], ['Fatigue', FAT_TXT[fat]], ['Experience', `${E.AF_LVL[lvl]} · ${p.xp || 0} xp${nx ? ` (${nx} for the next rank)` : ''}`], ['Can fly', [E.afCan(p, 'cap') ? 'patrols' : '', E.afCan(p, 'tac') ? 'troop bombing' : '', E.afCan(p, 's') ? 'city bombing' : ''].filter(Boolean).join(', ') || 'nothing']];
+      return `<div class="ucard">${top}${back}<ul class="uc-rows">${rows.map(([x, y]) => `<li><span>${esc(x)}</span><span>${esc(y)}</span></li>`).join('')}</ul><p class="note">The three numbers are Air - Tactical - Strategic. Air decides dogfights and patrols; Tactical hits troops; Strategic hits cities. A rested plane flies a sortie, tires, and is grounded when exhausted.</p></div>`;
+    }
+    if (afView.startsWith('order:')) {
+      const k = afView.slice(6), m = MISSIONS[k]; if (!m) { afView = 'main'; return planeOrders(side, p); }
+      const ok = E.afCan(p, m[2]);
+      return `<div class="ucard">${top}${back}<div class="order"><h3 class="otitle">${esc(m[0])}</h3><p>${esc(m[1])}</p><button type="button" class="primary wide" data-af="${k}:${p.id}" ${why || !ok ? 'disabled' : ''}>${esc(m[0])}: choose target</button>${why ? `<p class="why">${esc(why)}</p>` : !ok ? `<p class="why">This airframe cannot fly that mission.</p>` : ''}</div></div>`;
+    }
+    return `<div class="ucard">${top}<div class="ucbtns"><button type="button" class="dbtn" data-af="view:info">Full info</button></div>${Object.entries(MISSIONS).map(([k, m]) => `<button type="button" class="dbtn go${why || !E.afCan(p, m[2]) ? ' dim' : ''}" data-af="view:order:${k}">${esc(m[0])}</button>`).join('')}${why ? `<p class="note">${esc(why)}</p>` : ''}</div>`;
   }
   function afHTML() {
     const side = state.active, F = state.af[side], base = E.afBase(state, side), baseCt = base && E.getMap(state.scen).cities[K(...base)];
@@ -11684,7 +11755,8 @@ const TerrainArt = (() => {
     const b = e.target.closest('[data-af]'); if (!b || b.disabled) return;
     const w = b.dataset.af;
     if (w === 'close') closeAf();
-    else if (w.startsWith('sel:')) { afPlaneSel = w.slice(4); const el = sidePanel === 'af' ? null : $('afBox'); if (el) el.innerHTML = afHTML(); render(); return; }
+    else if (w.startsWith('view:')) { afView = w.slice(5); const el = sidePanel === 'af' ? null : $('afBox'); if (el) el.innerHTML = afHTML(); render(); return; }
+    else if (w.startsWith('sel:')) { afPlaneSel = w.slice(4); afView = 'main'; const el = sidePanel === 'af' ? null : $('afBox'); if (el) el.innerHTML = afHTML(); render(); return; }
     else if (w.startsWith('repl:')) { const [, ch0, id] = w.split(':'); const ch = ch0.startsWith('air-') ? 'air:' + ch0.slice(4) : ch0; const r = act({ t: 'af_repl', choice: ch, plane: id }); if (r.error) toast(r.error); else toast2(ch === 'steps' ? 'Plane repaired to full strength.' : 'A new plane joins your air force.'); if (PHONE.matches) { const el = $('afBox'); if (el) el.innerHTML = afHTML(); } return; }
     else { const [k, id] = w.split(':'); closeAf(); afPlaneSel = id; mode = k === 'cap' ? 'afcap' : k === 'strat' ? 'afstrat' : 'afbomb'; sel = null; target = null; atk.clear(); }
     render();
@@ -11761,7 +11833,7 @@ const TerrainArt = (() => {
         tn = I.mineLoss && !I.theirLoss ? 'bad' : I.theirLoss && !I.mineLoss ? 'good' : 'mid';
         mine = row(sqTile(side, 'af:' + P.af, afShort(P.af)), P.full || P.name, fate(I.mineLoss, I.mineDead, pl ? pl.steps : 0), I.mineDead ? 'destroyed' : I.mineLoss ? 'reduced' : 'unharmed');
         theirs = f ? row(sqTile(foe, 'af:' + f.af, afShort(f.af)), f.full || f.name, fate(I.theirLoss, I.theirDead, fp ? fp.steps : 0), I.theirDead ? 'destroyed' : I.theirLoss ? 'reduced' : 'unharmed') : '';
-        if (I.die) roll = `<div class="bm-roll">${dieFace(I.die, 46)}<span>Air battle: rolled <b>${I.die}</b> on the chart <b>${esc((I.chart || '').split('').join(' '))}</b> (W patrol hit, T both hit, L attacker hit).</span></div>`;
+        if (I.die) roll = `<div class="bm-roll">${dieFace(I.die, 46)}<span>Air battle: rolled <b>${I.die}</b> on the chart <b>${esc((I.chart || '').split('').join(' '))}</b> (W patrol hit, T both hit, L attacker hit).</span></div><ol class="dielist" style="margin:6px 0 10px">${I.chart.split('').map((f, i) => `<li class="${{ W: 'good', T: 'mid', L: 'bad', N: 'none' }[f]}${I.die === i + 1 ? ' hit' : ''}">${dieFace(i + 1)}<span>${{ W: 'Patrol hit', T: 'Both hit', L: 'Attacker hit', N: 'No damage' }[f]}</span></li>`).join('')}</ol>`;
         note = I.sweep ? 'The two patrol circles overlapped. Both circles are gone and both planes went home.' : `The target was under an enemy combat air patrol; the bombs were not dropped.`;
       } else if (r.cap) {
         head = 'Combat air patrol in place'; tn = 'none';
@@ -11777,10 +11849,10 @@ const TerrainArt = (() => {
             const now = E.byId(state, st.unit), out = !now ? 'destroyed' : now.steps < pre.u.steps ? 'reduced' : 'unharmed';
             head = SHORT[st.res]; tn = tone(st.res);
             theirs = row(miniCounter(pre.u, 34), pre.u.full || E.fullName(pre.u.name) || E.TYPES[pre.u.type].name, OUTCOME[out], out);
-            roll = `<div class="bm-roll">${dieFace(st.die, 46)}<span>Rolled <b>${st.die}</b> at <b>${E.COLS[st.col]}</b> odds: bombs ${fmtN(st.att)} against defense ${fmtN(st.def)}.</span></div>`;
+            roll = `<div class="bm-roll">${dieFace(st.die, 46)}<span>Rolled <b>${st.die}</b> at <b>${E.COLS[st.col]}</b> odds: bombs ${fmtN(st.att)} against defense ${fmtN(st.def)}.</span></div>${crtCells(E.BOMBARD, st.col, st.die)}`;
           } else if (st.mission === 'strat') {
             head = st.hit ? (st.airbase ? `${st.city} airbase out of action` : `${st.city} bombed: 1 VP less`) : `Bombs missed ${st.city}`; tn = st.hit ? 'good' : 'bad'; theirs = '';
-            roll = `<div class="bm-roll">${dieFace(st.die, 46)}<span>Rolled <b>${st.die}</b> at <b>${E.COLS[st.col]}</b> odds: bombs ${fmtN(st.att)} against defense ${fmtN(st.def)}.</span></div>`;
+            roll = `<div class="bm-roll">${dieFace(st.die, 46)}<span>Rolled <b>${st.die}</b> at <b>${E.COLS[st.col]}</b> odds: bombs ${fmtN(st.att)} against defense ${fmtN(st.def)}.</span></div>${crtCells(E.BOMBARD, st.col, st.die)}`;
             if (st.airbase) note += `It stays out of action for ${E.AF.baseDown} turns unless engineers repair it. `;
           }
           else { head = 'Bombs fell on an empty hex'; tn = 'none'; theirs = ''; }
