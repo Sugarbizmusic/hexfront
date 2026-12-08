@@ -6067,7 +6067,12 @@ const Engine = (() => {
       if (u) { u.moved = false; u.mvd = false; }
     }
     if (!r.error) updateSeen(s);
-    if (!r.error) replayTrack(s);
+    if (!r.error) {
+      // v0.62: remember where battles were fought, for the replay's explosions
+      if (a.t === 'attack' && a.target && !(r.flak && r.die === undefined && !r.intercepted) && !r.intercepted) (s.rpEv = s.rpEv || []).push([a.target[0], a.target[1], 'g']);
+      else if ((a.t === 'af_bomb' || a.t === 'af_strat') && a.hex) (s.rpEv = s.rpEv || []).push([a.hex[0], a.hex[1], 'a']);
+      replayTrack(s);
+    }
     return r;
   }
   // ---------- v0.61 replay: a frame of unit positions at the start of every turn, plus a last one when the battle ends ----------
@@ -6076,7 +6081,8 @@ const Engine = (() => {
     if (s.phase === 'setup' || !s.units) return;
     const rp = s.rp || (s.rp = { frames: [], info: {} });
     const last = rp.frames[rp.frames.length - 1];
-    const startOfTurn = s.active === 'A' && s.phase === 'move' && !s.winner && (!last || last.t !== s.turn || last.end);
+    // v0.62: a frame at the start of each side's move (A then B), so the replay shows both sides' movement
+    const startOfTurn = s.phase === 'move' && !s.winner && (s.active === 'A' ? (!last || last.t !== s.turn || last.end) : (s.active === 'B' && last && !last.end && !(last.t === s.turn && last.a === 'B')));
     if (!startOfTurn && !(s.winner && !(last && last.end))) return;
     let vA = null, vB = null;
     if (s.fog) { vA = visibleHexes(s, 'A'); vB = visibleHexes(s, 'B'); }
@@ -6087,7 +6093,7 @@ const Engine = (() => {
       us.push([u.id, u.c, u.r, u.steps, (seen('A', vA, u) ? 1 : 0) | (seen('B', vB, u) ? 2 : 0)]);
       if (!rp.info[u.id] || rp.info[u.id].steps !== u.steps || rp.info[u.id].lvl !== u.lvl) { const { hist, ...rest } = u; rp.info[u.id] = JSON.parse(JSON.stringify(rest)); }
     }
-    rp.frames.push({ t: s.turn, end: !!s.winner, u: us, own: { ...s.owner } });
+    rp.frames.push({ t: s.turn, a: s.active, end: !!s.winner, u: us, own: { ...s.owner }, ev: s.rpEv || [] }); s.rpEv = [];
   }
   // ---------- set-up phase (v0.52, theater maps) ----------
   // Each human side places its divisions (one click: the 4 units fill the best defensive hexes round it, 3+ hexes behind the front),
@@ -8665,7 +8671,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.61.0', BUILD = '2026-12-03';
+  const VERSION = '0.62.0', BUILD = '2026-12-03';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -10181,7 +10187,16 @@ const TerrainArt = (() => {
   // ---------- actions ----------
   function toast(msg) { const t = $('toast'); t.style.background = ''; t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2400); }
   function toast2(msg) { const t = $('toast'); t.style.background = 'var(--panel-2)'; t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => { t.classList.remove('show'); t.style.background = ''; }, 2600); }
-  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ } }
+  // v0.61.1: never save the replay clone; if the browser refuses (quota), free space and retry without the replay data
+  function persist() {
+    const st = (typeof rp !== 'undefined' && rp) ? rp.live : state; if (!st) return;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); return; } catch (e) { /* try to make room */ }
+    try { localStorage.removeItem(SAVE_KEY + '.broken'); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); return; } catch (e) { /* still full */ }
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(st, (k, v) => k === 'rp' ? undefined : v)); } catch (e) { if (!persist.warned) { persist.warned = true; setTimeout(() => { try { toast('Could not save the game: device storage is full. Delete old save slots.'); } catch (x) { /* ignore */ } }, 0); } }
+  }
+  window.addEventListener('pagehide', () => persist());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
 
   // ---------- air force: wing panel, missions, flight animation ----------
   const planeSVG = (k, col) => `<g transform="scale(${k})"><path d="M0 -9L2 -2L9 3V5L2 3L1.5 7L4 9V10L0 9L-4 10V9L-1.5 7L-2 3L-9 5V3L-2 -2Z" fill="${col}" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/></g>`;
@@ -10833,6 +10848,9 @@ const TerrainArt = (() => {
   // v0.54.1: the recon drone is the Reaper sprite; it circles the six hexes around the target hex (the hex it sees), then flies off
   async function scoutDrone(hex) {
     if (REDUCED) return;
+    try { await scoutDrone0(hex); } catch (e) { console.warn('recon flight failed', e); }
+  }
+  async function scoutDrone0(hex) {
     const [cx, cy] = center(...hex), nb = E.nbrs(E.getMap(state.scen), hex[0], hex[1])[0], R = nb ? Math.hypot(center(...nb)[0] - cx, center(...nb)[1] - cy) : S * 1.7;
     const ring = fxEl('circle', { cx, cy, r: R, fill: 'none', stroke: 'rgba(255,251,224,.55)', 'stroke-width': 2, 'stroke-dasharray': '6 6' });
     const rpk = reconPlane(state.active), c = craft('uav', state.active, sideOf(state.active).color, typeof AIR_ART !== 'undefined' && AIR_ART[rpk || 'reaper'] ? { img: AIR_ART[rpk || 'reaper'] } : null, 56);
@@ -11404,7 +11422,7 @@ const TerrainArt = (() => {
     const L = rp.live, f = L.rp.frames[i], bit = rp.who === 'A' ? 1 : rp.who === 'B' ? 2 : 3, hide = L.fog && !L.winner && rp.who;
     const units = [];
     for (const [id, c, r, steps, mask] of f.u) { if (hide && !(mask & bit)) continue; const inf = L.rp.info[id]; if (inf) units.push({ ...inf, c, r, steps, moved: false, attacked: false, dropped: false }); }
-    return { ...L, units, owner: f.own, fog: false, winner: null, phase: 'combat', pending: null, trails: [], prevTrails: [], attacked: [], bombarded: [], lastCombat: null, lastAir: null, seen: { A: [], B: [] }, spot: { A: {}, B: {} }, turn: f.t, replayLabel: f.end ? 'Final position' : `Start of turn ${f.t}` };
+    return { ...L, units, owner: f.own, fog: false, winner: null, phase: 'combat', pending: null, trails: [], prevTrails: [], attacked: [], bombarded: [], lastCombat: null, lastAir: null, seen: { A: [], B: [] }, spot: { A: {}, B: {} }, turn: f.t, replayLabel: rpTitle(i) };
   }
   function startReplay(auto) {
     if (!state || !state.rp || state.rp.frames.length < 2 || aiBusy || rp) return;
@@ -11416,14 +11434,49 @@ const TerrainArt = (() => {
   }
   function rpShow(i) {
     const n = rp.live.rp.frames.length; rp.i = Math.max(0, Math.min(n - 1, i));
-    state = rpClone(rp.i); render(); rpBar();
+    state = rpClone(rp.i); render(); rpOverlay(); rpBar();
+  }
+  // v0.62: each step is one side's move. Title says who just moved; arrows show where units went; blasts mark every battle
+  function rpTitle(i) {
+    const fr = rp.live.rp.frames, f = fr[i], pv = fr[i - 1];
+    if (i === 0) return 'Opening positions';
+    const sd = pv.a || 'A', nm = sideOf(sd).short || sideOf(sd).name;
+    return `Turn ${pv.t} · ${nm} move${f.end ? ' · final position' : ''}`;
+  }
+  function rpOverlay() {
+    const old = document.getElementById('rpOv'); if (old) old.remove();
+    const g = document.createElementNS(NS, 'g'); g.id = 'rpOv'; $('gFx').appendChild(g);
+    const fr = rp.live.rp.frames, f = fr[rp.i], pv = fr[rp.i - 1]; if (!pv) return;
+    if (rp.arrows !== false) {
+      const was = {}; for (const [id, c, r] of pv.u) was[id] = [c, r];
+      const mover = pv.a || 'A';
+      for (const [id, c, r] of f.u) {
+        const w = was[id]; if (!w || (w[0] === c && w[1] === r)) continue;
+        const inf = rp.live.rp.info[id]; if (!inf || inf.side !== mover) continue;
+        const [x1, y1] = center(w[0], w[1]), [x2, y2] = center(c, r), col = sideOf(mover).color || '#fff';
+        const ln = document.createElementNS(NS, 'line');
+        for (const [k, v] of Object.entries({ x1, y1, x2, y2, stroke: col, 'stroke-width': 3, 'stroke-linecap': 'round', opacity: 0.85 })) ln.setAttribute(k, v);
+        g.appendChild(ln);
+        const a = Math.atan2(y2 - y1, x2 - x1), hd = document.createElementNS(NS, 'polygon'), L = 9;
+        hd.setAttribute('points', `${x2},${y2} ${x2 - L * Math.cos(a - 0.45)},${y2 - L * Math.sin(a - 0.45)} ${x2 - L * Math.cos(a + 0.45)},${y2 - L * Math.sin(a + 0.45)}`); hd.setAttribute('fill', col); hd.setAttribute('opacity', 0.9);
+        g.appendChild(hd);
+      }
+    }
+    for (const [c, r, kind] of f.ev || []) {
+      const [x, y] = center(c, r), e = document.createElementNS(NS, 'g');
+      e.setAttribute('transform', `translate(${x} ${y})`); e.setAttribute('class', 'rpBlast');
+      const R = kind === 'a' ? 15 : 17, pts = [];
+      for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, rr = k % 2 ? R * 0.55 : R; pts.push((Math.cos(a) * rr).toFixed(1) + ',' + (Math.sin(a) * rr).toFixed(1)); }
+      e.innerHTML = `<polygon points="${pts.join(' ')}" fill="#ff8a1f" fill-opacity=".45" stroke="#ffd36b" stroke-opacity=".6" stroke-width="2"/><circle r="${R * 0.4}" fill="#fff3b0" fill-opacity=".55"/>`;
+      g.appendChild(e);
+    }
   }
   function rpBar() {
     const n = rp.live.rp.frames.length, f = rp.live.rp.frames[rp.i], el = $('rpBar'), playing = !!rp.timer, A = E.vp(state, 'A'), B = E.vp(state, 'B');
-    el.innerHTML = `<div class="rptop"><b>${f.end ? 'Final position' : 'Turn ' + f.t}</b><span>${esc(sideOf('A').short || sideOf('A').name)} ${A} VP · ${esc(sideOf('B').short || sideOf('B').name)} ${B} VP</span></div>
+    el.innerHTML = `<div class="rptop"><b>${esc(rpTitle(rp.i))}</b><span>${esc(sideOf('A').short || sideOf('A').name)} ${A} VP · ${esc(sideOf('B').short || sideOf('B').name)} ${B} VP</span></div>
       <input type="range" min="0" max="${n - 1}" value="${rp.i}" data-rp="seek" aria-label="Turn">
       <div class="rpbtns"><button type="button" data-rp="first" aria-label="First turn">⏮</button><button type="button" data-rp="back" aria-label="Back one turn">◀</button><button type="button" class="primary" data-rp="play">${playing ? '⏸ Pause' : rp.i >= n - 1 ? '↻ Again' : '▶ Play'}</button><button type="button" data-rp="fwd" aria-label="Forward one turn">▶</button><button type="button" data-rp="last" aria-label="Last turn">⏭</button>
-      <select data-rp="speed" aria-label="Speed"><option value="2000"${rp.ms === 2000 ? ' selected' : ''}>Slow</option><option value="1000"${rp.ms === 1000 ? ' selected' : ''}>1 s a turn</option><option value="400"${rp.ms === 400 ? ' selected' : ''}>Fast</option></select><button type="button" data-rp="exit">Back to the game</button></div>`;
+      <select data-rp="speed" aria-label="Speed"><option value="2000"${rp.ms === 2000 ? ' selected' : ''}>Slow</option><option value="1000"${rp.ms === 1000 ? ' selected' : ''}>1 s a move</option><option value="400"${rp.ms === 400 ? ' selected' : ''}>Fast</option></select><button type="button" data-rp="arrows" aria-pressed="${rp.arrows !== false}">Arrows: ${rp.arrows !== false ? 'on' : 'off'}</button><button type="button" data-rp="exit">Back to the game</button></div>`;
   }
   function rpPlay(on) {
     if (rp.timer) { clearInterval(rp.timer); rp.timer = null; }
@@ -11439,16 +11492,42 @@ const TerrainArt = (() => {
     if (w === 'speed') { rp.ms = Number(b.value); if (rp.timer) rpPlay(true); return; }
     if (e.type === 'input') return;
     if (w === 'play') { rpPlay(!rp.timer); return; }
+    if (w === 'arrows') { rp.arrows = rp.arrows === false; rpOverlay(); rpBar(); return; }
     rpPlay(false);
     if (w === 'first') rpShow(0); else if (w === 'last') rpShow(n - 1); else if (w === 'back') rpShow(rp.i - 1); else if (w === 'fwd') rpShow(rp.i + 1);
     else if (w === 'exit') endReplay();
   }
   function endReplay() {
     if (!rp) return; if (rp.timer) clearInterval(rp.timer);
-    state = rp.live; rp = null; document.body.classList.remove('replaying'); const el = $('rpBar'); if (el) el.hidden = true;
+    state = rp.live; rp = null; document.body.classList.remove('replaying'); const el = $('rpBar'); if (el) el.hidden = true; { const ov = document.getElementById('rpOv'); if (ov) ov.remove(); }
     sel = null; render();
   }
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#rpOpen')) startReplay(false); });
+  // v0.62: end-of-theater report: a news-style paragraph, the cost of war and the top units
+  function newsStory(nx) {
+    const w = state.winner.side, W = w ? sideOf(w) : null, foe = w ? E.other(w) : null, sc2 = E.SCEN[state.scen];
+    if (!w) return `Fighting ended without a decision: neither side held more of the country when the battle closed.`;
+    const was = c => c.owner, nowOwn = c => state.owner[K(c.c, c.r)];
+    const took = sc2.cities.filter(c => was(c) === foe && nowOwn(c) === w), lost = sc2.cities.filter(c => was(c) === w && nowOwn(c) === foe);
+    const list = a => a.length < 3 ? a.map(c => c.name).join(' and ') : a.slice(0, -1).map(c => c.name).join(', ') + ' and ' + a[a.length - 1].name;
+    const margin = E.vp(state, w) - E.vp(state, foe), capFell = sc2.cities.find(c => c.cap && was(c) === foe && nowOwn(c) === w), capLost = sc2.cities.find(c => c.cap && was(c) === w && nowOwn(c) === foe);
+    const kind = capFell ? 'a decisive victory' : nx && nx.decisive ? 'a major victory' : margin >= 4 ? 'a clear victory' : 'a narrow, minor victory';
+    let t = `${W.name} forces won ${kind} on turn ${state.turn}, ${E.vp(state, w)} VP to ${E.vp(state, foe)}. `;
+    t += took.length ? `They captured ${list(took)}${lost.length ? `, while giving up ${list(lost)}` : ' without losing a city'}. ` : lost.length ? `No enemy city was taken, and ${list(lost)} changed hands the other way. ` : `No city changed hands; the lead came from holding the ground they had. `;
+    if (capFell) t += `The enemy capital, ${capFell.name}, fell. `; else if (capLost) t += `Their own capital, ${capLost.name}, was lost, but it was not enough to turn the result. `;
+    if (state.secret) { const ok = ['A', 'B'].filter(sd => E.secretMet(state, sd)); t += ok.length === 2 ? 'Both commands also met their secret orders.' : ok.length ? `${sideOf(ok[0]).name} also achieved their secret objective.` : 'Neither command achieved its secret objective.'; }
+    return t.trim();
+  }
+  function showCowReport() {
+    cover(`<div class="kicker">Cost of war</div>${cowHTML()}<div class="row"><button type="button" class="primary" data-cv="wback">‹ Back</button></div>`, true);
+  }
+  function showTopUnits() {
+    const sd = viewer() || (state.winner && state.winner.side) || 'A';
+    const us = state.units.filter(u => u.side === sd && u.c != null && u.c >= -1).map(u => ({ u, ms: medalsOf(u, false), h: E.histOf(null, u) }))
+      .sort((a, b) => b.ms.length - a.ms.length || b.h.dealt - a.h.dealt || b.h.f - a.h.f).slice(0, 5);
+    const rows = us.map(({ u, ms, h }) => `<details style="margin:6px 0;text-align:left"><summary style="cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>${esc(u.full || u.name || E.TYPES[u.type].name)}</b><span style="opacity:.7">${esc(E.TYPES[u.type].name)} · ${h.f} engagements · ${h.kills} kills</span><span style="display:flex;gap:3px">${ms.map(m => ribbonSVG(m, 30, 12)).join('')}</span></summary>${histHTML(u, false)}</details>`).join('');
+    cover(`<div class="kicker">${esc(sideOf(sd).name)}</div><h2>Your top units</h2>${rows || '<p>No units to show.</p>'}<p class="small">Tap a unit to see its awards.</p><div class="row"><button type="button" class="primary" data-cv="wback">‹ Back</button></div>`, true);
+  }
   function showWinner() {
     const w = state.winner, side = w.side ? sideOf(w.side) : null;
     const nx = theaterNext(state);
@@ -11456,8 +11535,9 @@ const TerrainArt = (() => {
       const warWon = nx.over ? `<p><b>${esc(side.name)} win the war.</b> This was the final battle of the ${esc(nx.t.name)}.</p>` :
         `<p>${w.side ? `The war moves on to <b>${esc(E.SCEN[nx.t.maps[nx.i]].name.replace(/^.*?: /, ''))}</b>.` : 'A draw: the battle will be fought again.'}${nx.decisive ? ` <b>Decisive victory:</b> the ${esc(side.name)} start the next battle with +${bonusVP(state)} VP and one of the enemy’s front-line cities.` : ''}</p>`;
       cover(`<div class="kicker">${esc(nx.t.name)}</div>${side ? `<div class="flagbig">${flagSVG(w.side, true)}</div>` : ''}<h2>${side ? esc(side.name) + ' win' : 'Draw'}</h2><p>${esc(w.reason)}. Final score ${E.vp(state, 'A')}–${E.vp(state, 'B')}.</p>
-        ${theaterLadder(nx.t, nx.over ? state.theater.i : nx.i)}${warWon}${state.secret ? '<p class="small">' + ['A', 'B'].map(sd => { const r = secretResult(sd); return `<b>${esc(sideOf(sd).short || sideOf(sd).name)} secret orders:</b> ${esc(r.text)} <b>${r.met ? 'Achieved.' : 'Not achieved.'}</b>`; }).join('<br>') + '</p>' : ''}${w.surrender ? '<p class="small">The government surrendered; the war moves on without further fighting.</p>' : ''}
-        <div class="row">${nx.over ? '' : '<button type="button" class="primary" data-cv="carry">Choose veterans</button>'}<button type="button"${nx.over ? ' class="primary"' : ''} data-cv="new">New game</button><button type="button" data-cv="start">View the map</button>${rpFrames() > 1 ? '<button type="button" data-cv="rewatch">Rewatch the battle</button>' : ''}</div>`);
+        ${theaterLadder(nx.t, nx.over ? state.theater.i : nx.i)}<p class="news" style="text-align:left">${esc(newsStory(nx))}</p>${warWon}${state.secret ? '<p class="small">' + ['A', 'B'].map(sd => { const r = secretResult(sd); return `<b>${esc(sideOf(sd).short || sideOf(sd).name)} secret orders:</b> ${esc(r.text)} <b>${r.met ? 'Achieved.' : 'Not achieved.'}</b>`; }).join('<br>') + '</p>' : ''}${w.surrender ? '<p class="small">The government surrendered; the war moves on without further fighting.</p>' : ''}
+        <div class="row">${nx.over ? '' : '<button type="button" class="primary" data-cv="carry">Choose veterans</button>'}<button type="button"${nx.over ? ' class="primary"' : ''} data-cv="new">New game</button><button type="button" data-cv="start">View the map</button>${rpFrames() > 1 ? '<button type="button" data-cv="rewatch">Rewatch the battle</button>' : ''}</div>
+        <div class="row"><button type="button" data-cv="cowrev">Review cost of war</button><button type="button" data-cv="toprev">Review your top units</button></div>`);
       return;
     }
     cover(`<div class="kicker">Game over</div>${side ? `<div class="flagbig">${flagSVG(w.side, true)}</div>` : ''}<h2>${side ? esc(side.name) + ' win' : 'Draw'}</h2><p>${esc(w.reason)}. Final score ${E.vp(state, 'A')}–${E.vp(state, 'B')} VP.</p>
@@ -11712,6 +11792,7 @@ const TerrainArt = (() => {
   });
   function seed() { try { return crypto.getRandomValues(new Int32Array(1))[0]; } catch (e) { return (Math.random() * 2 ** 31) | 0; } }
   function setState(s) {
+    if (rp) { if (rp.timer) clearInterval(rp.timer); rp = null; document.body.classList.remove('replaying'); const rb = $('rpBar'); if (rb) rb.hidden = true; }
     aiToken++; aiBusy = false; E.migrate(s); closeIntel(); closeAf(); closeViewMenu(); sideView = { unit: null, view: 'main' };
     state = s; sel = null; target = null; atk.clear(); info = null; undo = []; mode = null; pop = null; $('pop').classList.remove('show');
     staticFor = null; render();
@@ -12358,6 +12439,9 @@ const TerrainArt = (() => {
     if (b.dataset.cv === 'surrender' || b.dataset.cv === 'fight') { hideCover(); act({ t: 'collapse', fight: b.dataset.cv === 'fight' }); }
     if (b.dataset.cv === 'start') setTimeout(() => openBrief(), 60);
     if (b.dataset.cv === 'rewatch') startReplay(true);
+    if (b.dataset.cv === 'cowrev') showCowReport();
+    if (b.dataset.cv === 'toprev') showTopUnits();
+    if (b.dataset.cv === 'wback') showWinner();
     if (b.dataset.cv === 'load') { $('loadErr').textContent = ''; $('loadDlg').showModal(); $('loadDlg').addEventListener('close', () => { if (waiting()) showWaiting(); }, { once: true }); }
   });
   document.addEventListener('keydown', e => {
@@ -12431,6 +12515,7 @@ const TerrainArt = (() => {
   function openGuarded(s, raw) {
     try { localStorage.setItem(BOOT_KEY, String(Date.now())); } catch (e) { /* ignore */ }
     try { openState(s); } catch (e) { try { localStorage.removeItem(BOOT_KEY); } catch (x) { /* ignore */ } return bootFallback(raw, e); }
+    persist();
     if (state.winner) showWinner(); else if (waiting()) showWaiting();
     // the start counts as finished once the page has stayed responsive for a moment
     setTimeout(() => { try { localStorage.removeItem(BOOT_KEY); } catch (e) { /* ignore */ } }, 4000);
