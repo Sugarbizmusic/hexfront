@@ -596,6 +596,14 @@ button.wide { width: 100%; padding: 13px 12px; border-radius: 8px; }
   .cover h2 { font-size: 36px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.rpbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: min(560px, calc(100% - 20px)); background: #23271fee; border: 1px solid #5a5f4d; border-radius: 10px; padding: 8px 10px; z-index: 30; box-shadow: 0 4px 18px #0008; }
+.rpbar[hidden] { display: none; }
+.rpbar .rptop { display: flex; justify-content: space-between; gap: 10px; font: 600 14px var(--ui); margin-bottom: 4px; }
+.rpbar .rptop span { opacity: .75; font-weight: 500; }
+.rpbar input[type=range] { width: 100%; }
+.rpbar .rpbtns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: center; margin-top: 4px; }
+.rpbar button, .rpbar select { font: 600 14px var(--ui); padding: 7px 11px; min-height: 36px; }
+body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
 </style>
 </head>
 <body>
@@ -635,7 +643,7 @@ button.wide { width: 100%; padding: 13px 12px; border-radius: 8px; }
     <div class="pane" data-pane="battle" hidden><div id="combat"></div></div>
     <div class="pane" data-pane="obj" hidden><div class="score" id="score"></div><p class="objective" id="objective"></p><div id="objExtra"></div></div>
     <div class="pane" data-pane="forces" hidden><div id="forces"></div></div>
-    <div class="pane" data-pane="log" hidden><ol id="log"></ol></div>
+    <div class="pane" data-pane="log" hidden><button type="button" id="rpOpen" class="primary wide" disabled style="margin-bottom:8px">▶ Replay the battle</button><ol id="log"></ol></div>
     <div class="pane" data-pane="charts" hidden><div id="charts"></div></div>
   </div>
 </section>
@@ -5355,7 +5363,8 @@ const Engine = (() => {
   };
   function afNewPlane(s, side, key, o = {}) {
     const A = s.af, af = AIRFRAMES[o.af] ? o.af : AIRFRAMES[key] ? key : afByClass(s, side, key), fr = AIRFRAMES[af];
-    const used = new Set(A[side].planes.map(p => p.name));
+    const used = new Set([...A.A.planes, ...A.B.planes].map(p => p.name));   // v0.60.1: no two squadrons share a name, even across the lines
+    if (o.name && used.has(o.name)) { o = { ...o, name: null, full: null }; }
     const nm = o.name || fr.sq.find(x => !used.has(x)) || `${(SCEN[s.scen].sides[side].short || SCEN[s.scen].sides[side].name)} ${fr.name.split(' ')[0]} Sqn ${A[side].planes.filter(p => p.af === af).length + 1}`;
     const p = { id: 'p' + (A.n = (A.n || 0) + 1), type: fr.cls, af, name: nm, full: o.full || nm, steps: 2, xp: o.xp || 0, fat: 0, used: false };
     if (o.vet) p.vet = true;
@@ -6058,7 +6067,27 @@ const Engine = (() => {
       if (u) { u.moved = false; u.mvd = false; }
     }
     if (!r.error) updateSeen(s);
+    if (!r.error) replayTrack(s);
     return r;
+  }
+  // ---------- v0.61 replay: a frame of unit positions at the start of every turn, plus a last one when the battle ends ----------
+  // u: [id, c, r, steps, seenBy] (seenBy: bit 1 = side A could see it, bit 2 = side B), own: city hex -> side
+  function replayTrack(s) {
+    if (s.phase === 'setup' || !s.units) return;
+    const rp = s.rp || (s.rp = { frames: [], info: {} });
+    const last = rp.frames[rp.frames.length - 1];
+    const startOfTurn = s.active === 'A' && s.phase === 'move' && !s.winner && (!last || last.t !== s.turn || last.end);
+    if (!startOfTurn && !(s.winner && !(last && last.end))) return;
+    let vA = null, vB = null;
+    if (s.fog) { vA = visibleHexes(s, 'A'); vB = visibleHexes(s, 'B'); }
+    const seen = (side, vh, u) => u.side === side || (!s.fog ? !(TYPES[u.type].hides && lurks(s, side, u)) : vh.has(K(u.c, u.r)) && !lurks(s, side, u));
+    const us = [];
+    for (const u of s.units) {
+      if (u.c == null || u.c < 0) continue;
+      us.push([u.id, u.c, u.r, u.steps, (seen('A', vA, u) ? 1 : 0) | (seen('B', vB, u) ? 2 : 0)]);
+      if (!rp.info[u.id] || rp.info[u.id].steps !== u.steps || rp.info[u.id].lvl !== u.lvl) { const { hist, ...rest } = u; rp.info[u.id] = JSON.parse(JSON.stringify(rest)); }
+    }
+    rp.frames.push({ t: s.turn, end: !!s.winner, u: us, own: { ...s.owner } });
   }
   // ---------- set-up phase (v0.52, theater maps) ----------
   // Each human side places its divisions (one click: the 4 units fill the best defensive hexes round it, 3+ hexes behind the front),
@@ -6067,7 +6096,7 @@ const Engine = (() => {
   const SETUP_ROLES = ['div', 'eng', 'par', 'spec'];
   // v0.52.2: the units a side deploys itself (divisions, engineers, partisans) wait off the map in s.pool[side] until placed.
   // Each remembers its suggested spot (u.home, from autoPlace); anything not placed by Set-up done takes it.
-  const setupUnit = u => !u.fixed && (u.role === 'div' || u.role === 'spec' || u.type === 'eng' || u.type === 'par');
+  const setupUnit = u => !u.fixed && (u.role === 'div' || u.role === 'spec' || u.type === 'eng' || u.type === 'par' || u.type === 'hq' || u.type === 'drn' || u.type === 'aaa' || u.type === 'adu');   // v0.60.1: HQs, attack drones and anti-air are placed by the player too
   function poolOf(s, side) { if (!s.pool) s.pool = { A: [], B: [] }; if (!s.pool[side]) s.pool[side] = []; return s.pool[side]; }
   // ---------- v0.55 specialists: a random, terrain-tuned offer at set-up ----------
   const SPEC_ALL = ['ran', 'mtn', 'tdr', 'ati', 'rad', 'mp', 'fhq', 'sup', 'alc', 'sof', 'acv', 'mar'];
@@ -6105,8 +6134,16 @@ const Engine = (() => {
     }
     s.spec[side] = { offer, left: s.density === 'light' ? 1 : 2 };
   }
+  // v0.60.1: drones sit in the back area on a road, so they can move quickly; pick among the deepest road hexes of the allowed ones
+  function rearSpot(s, sc, side, tg) {
+    const m = getMap(s.scen), dep = frontInfo(s, sc, side), road = new Set(); for (const ed of m.roadEdges) for (const kk of ed.split('|')) road.add(kk);
+    const sc2 = k => (dep.get(k) || 0) + (road.has(k) ? 4 : 0) + (m.cities[k] ? -3 : 0);
+    const top = tg.slice().sort((a, b) => sc2(b) - sc2(a)).slice(0, 5);
+    return top.length ? top[Math.floor(rnd(s) * top.length)] : null;
+  }
   function setupPool(s, side) {
     specInit(s, side);
+    { const sc = SCEN[s.scen]; for (const u of s.units.filter(x => x.side === side && x.type === 'rdu' && !x.fixed)) { const k = rearSpot(s, sc, side, setupTargets(s, side, 'unit', u.id)); if (k) [u.c, u.r] = P(k); } }
     const pool = poolOf(s, side);
     for (const u of s.units.filter(x => x.side === side && setupUnit(x))) { u.home = [u.c, u.r]; u.dig = null; u.work = null; pool.push(u); }
     s.units = s.units.filter(x => !(x.side === side && setupUnit(x)));
@@ -6160,7 +6197,7 @@ const Engine = (() => {
     for (const u of [...poolOf(s, side)]) {
       const tg = setupTargets(s, side, 'unit', u.id).filter(k => !s.units.some(o => o.side !== side && K(o.c, o.r) === k)); if (!tg.length) continue;   // never auto-drop a partisan onto the enemy
       const hk = u.home && K(...u.home);
-      const k = tg.includes(hk) ? hk : hk ? tg.sort((a, b) => dist(P(a), u.home) - dist(P(b), u.home))[0] : tg[Math.floor(rnd(s) * tg.length)];
+      const k = u.type === 'drn' ? rearSpot(s, sc, side, tg) : tg.includes(hk) ? hk : hk ? tg.sort((a, b) => dist(P(a), u.home) - dist(P(b), u.home))[0] : tg[Math.floor(rnd(s) * tg.length)];
       unpool(s, new Set([u.id])); [u.c, u.r] = P(k);
       u.behind = u.type === 'par' && zoneOf(sc, u.c, u.r) !== side ? true : undefined;
     }
@@ -6779,7 +6816,7 @@ const Engine = (() => {
     return out;
   }
 
-  return { histOf, cow, AIRFRAMES, AF_ROSTER, afRoster, afRosterKey, afNum, afCur, afCan, afChart, afAirNum, afStratA, afMakeOffer, afStart, groundSight, carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
+  return { replayTrack, anyUnit, histOf, cow, AIRFRAMES, AF_ROSTER, afRoster, afRosterKey, afNum, afCur, afCan, afChart, afAirNum, afStratA, afMakeOffer, afStart, groundSight, carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -7046,6 +7083,12 @@ const AI = (() => {
     if (SUPPORT) {
       const de = minEnemyDist(ctx, [c, r]), soft = u.type === 'art' || t.range ? 1 : 1.7;
       if (de <= 1) sc -= 11 * soft; else if (de === 2) sc -= (friends >= 2 ? 1.5 : 5) * soft; else if (de === 3 && t.range) sc += 1.5;
+    }
+    {   // v0.60.1: drones hide in the rear (attack drones strike from 3 hexes out; recon drones keep well back); AA guns stay inside the main body, never leading it
+      const de = (u.type === 'drn' || u.type === 'rdu' || u.type === 'aaa') ? minEnemyDist(ctx, [c, r]) : 99;
+      if (u.type === 'drn') { if (de <= 2) sc -= 26; else if (de === 3 && friends < 2) sc -= 4; sc -= ctx.objW * (ctx.pot.get(k) || 0) * 2.2 * 0.8; }
+      else if (u.type === 'rdu') { if (de <= 5) sc -= (6 - de) * 4; sc -= ctx.objW * (ctx.pot.get(k) || 0) * 2.2 * 0.9; }
+      else if (u.type === 'aaa') { if (de <= 1) sc -= 14; else if (de === 2) sc -= friends >= 3 ? 1 : 6; sc -= ctx.objW * (ctx.pot.get(k) || 0) * 2.2 * 0.6; }
     }
     sc += E.hexInfo(ctx.m, k).def * 2 * PR.terrW * ((ctx.threat.get(k) || 0) > 0 ? 1 : 0);
     return sc;
@@ -8622,7 +8665,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.60.0', BUILD = '2026-12-03';
+  const VERSION = '0.61.0', BUILD = '2026-12-03';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -9612,7 +9655,7 @@ const TerrainArt = (() => {
     return `${pills}<div class="order" role="tabpanel"><b class="otitle">${esc(cur.title)}</b><p>${cur.text}</p>${btn}${cur.why ? `<p style="color:var(--signal)">${esc(cur.why)}</p>` : ''}</div>`;
   }
   // Would this order be accepted? Tried on a copy of the game; returns the refusal, or ''.
-  function tryAct(a) { const c = JSON.parse(JSON.stringify(state)); const r = E.apply(c, a); return r.error || ''; }
+  function tryAct(a) { const c = JSON.parse(JSON.stringify(state, (k, v) => k === 'rp' ? undefined : v)); const r = E.apply(c, a); return r.error || ''; }
   const fmtN = n => (Math.round(n * 10) / 10).toString();
   function statsHTML(f, base, dv) {
     const st = (lbl, val, b) => `<div><small>${lbl}</small><b class="${val < b ? 'down' : val > b ? 'up' : ''}">${fmtN(val)}</b></div>`;
@@ -10047,7 +10090,8 @@ const TerrainArt = (() => {
     document.querySelectorAll('#phases span').forEach(sp => sp.classList.toggle('on', sp.dataset.p === state.phase && !state.winner));
     const mb = $('mainBtn');
     mb.disabled = false;
-    if (state.winner) mb.textContent = 'New game';
+    if (rp) { mb.textContent = 'Replaying'; mb.disabled = true; }
+    else if (state.winner) mb.textContent = 'New game';
     else if (aiBusy || isAI(state.active)) { mb.textContent = 'Computer playing'; mb.disabled = true; }
     else if (state.pending) { mb.textContent = 'Advance or stay'; mb.disabled = true; }
     else mb.textContent = state.phase === 'setup' ? (state.active === 'A' && !isAI('B') ? 'Set-up done' : 'Start battle') : state.phase === 'move' ? 'Go to combat' : 'End turn';
@@ -10065,6 +10109,7 @@ const TerrainArt = (() => {
     const rb = $('routeBtn'); rb.hidden = !(sel != null && state.phase === 'move' && !aiBusy && !isAI(state.active) && E.byId(state, sel)?.type !== 'hel'); rb.setAttribute('aria-pressed', !!route);
     if (mode === 'layout' && !layoutAvail()) mode = null;
     tb('maponly').setAttribute('aria-pressed', mapOnly);
+    { const nf = state.rp ? state.rp.frames.length : 0, rb = $('rpOpen'); if (rb) { rb.disabled = nf < 2 || aiBusy || !!rp; rb.textContent = nf < 2 ? 'Replay (available after turn 1)' : state.winner ? '▶ Rewatch the battle' : '▶ Replay the battle so far'; } }
     $('log').innerHTML = state.log.slice(-80).map(l => {
       const c = l.side ? sideOf(l.side).color : '#8a8572';
       return l.kind === 'turn'
@@ -10073,9 +10118,11 @@ const TerrainArt = (() => {
     }).join('');
     svg.classList.toggle('aim', (mode === 'aim' && reconWhy() === '') || ((mode === 'afcap' || mode === 'afbomb' || mode === 'afstrat') && afMine()) || !!(pickOrder && pickOrder.task === 'rebase'));
     let hint;
-    if (pickOrder) hint = `Click a lit hex to ${pickOrder.verb} it. Click anywhere else to cancel.`;
+    if (rp) hint = `Replay: ${state.replayLabel}. Use the bar to step through the battle.`;
+    else if (pickOrder) hint = `Click a lit hex to ${pickOrder.verb} it. Click anywhere else to cancel.`;
     else if (state.phase === 'setup' && !isAI(state.active)) hint = setupPick ? (setupPick.what === 'div' ? `${tapWord('Click')} a lit hex: the division deploys round it on the best defensive ground (at least 3 hexes behind the front).` : `${tapWord('Click')} a lit hex to place the unit there.`) : `Set-up: your area is shaded, the front line is red. Deploy the units in the Set-up panel, ${tapWord('click')} a unit for pre-battle orders (Entrench), then press ${state.active === 'A' && !isAI('B') ? 'Set-up done' : 'Start battle'}.`;
     else if (mapOnly) hint = 'Map only: units are hidden; tinted hexes show where they stand. Tap Map only again to bring them back.';
+    else if (rp) hint = `Replay: ${state.replayLabel}. Use the bar to step through the battle.`;
     else if (state.winner) hint = `Game over. ${state.winner.reason}.`;
     else if (aiBusy || isAI(state.active)) hint = `${side.name} (computer) is ${state.phase === 'move' ? 'moving' : 'attacking'}…`;
     else if (mode === 'afcap') hint = 'Combat air patrol: click the hex to patrol over (a circle that overlaps an enemy patrol is a sweep). Click Airforce to cancel.';
@@ -10315,6 +10362,8 @@ const TerrainArt = (() => {
     const out = divs.map(d => { const us = all.filter(u => u.div === d.id).sort((a, b) => a.id - b.id); return { key: `div:${d.id}`, what: 'div', id: d.id, us, placed: !us.some(u => inPool.has(u.id)), name: d.name.replace(/ \(.*\)$/, ''), sub: `${d.kind === 'arm' ? 'Armored' : d.kind === 'mech' ? 'Mechanized' : 'Infantry'} division · 3+ hexes behind the front`, div: d.id }; });
     for (const u of all.filter(u => u.type === 'eng')) out.push({ key: `unit:${u.id}`, what: 'unit', id: u.id, us: [u], placed: !inPool.has(u.id), name: u.name || fname(u), sub: 'Engineers · 2+ hexes behind the front' });
     for (const u of all.filter(u => u.type === 'par')) out.push({ key: `unit:${u.id}`, what: 'unit', id: u.id, us: [u], placed: !inPool.has(u.id), name: u.name || fname(u), sub: 'Partisans · your area, or enemy land away from towns' });
+    const SUP = { hq: ['Headquarters', 'support, 2+ hexes behind the front'], drn: ['Attack drones', 'safe in the rear, in range of the front'], aaa: ['Anti-aircraft', 'with your troop concentrations, covering them'], adu: ['Anti-drone', 'with your troops, covering them'] };
+    for (const t of ['hq', 'drn', 'aaa', 'adu']) for (const u of all.filter(u => u.type === t && u.role !== 'spec')) out.push({ key: `unit:${u.id}`, what: 'unit', id: u.id, us: [u], placed: !inPool.has(u.id), name: u.name || fname(u), sub: `${SUP[t][0]} · ${SUP[t][1]}` });
     for (const u of all.filter(u => u.role === 'spec')) out.push({ key: `unit:${u.id}`, what: 'unit', id: u.id, us: [u], placed: !inPool.has(u.id), name: u.name || fname(u), sub: `Specialist · ${u.type === 'alc' ? 'next to an airbase' : '2+ hexes behind the front'}` });
     return out;
   }
@@ -10469,7 +10518,19 @@ const TerrainArt = (() => {
     }
     render();
   }
-  function suPlace(sp, c, r) {
+  // v0.60.1: dropping a partisan band onto enemy troops destroys it, so ask first
+  function suPlace(sp, c, r, ok) {
+    if (!ok && sp.what === 'unit') {
+      const pu = E.anyUnit ? E.anyUnit(state, sp.id) : null, foe = pu && pu.type === 'par' && state.units.find(x => x.side !== pu.side && x.c === c && x.r === r);
+      if (foe) {
+        let el = $('parBox'); if (!el) { el = document.createElement('div'); el.id = 'parBox'; el.className = 'pop cpop cbox'; el.setAttribute('role', 'alertdialog'); $('mapwrap').appendChild(el); }
+        el.innerHTML = `<h3>Drop the partisans here?</h3><p>There are enemy troops on this hex (${esc(fname(foe))}). Partisans dropped onto enemy troops are caught and destroyed. Pick a different hex to send them behind the lines safely.</p><div class="ibtns"><button type="button" class="primary" id="parYes">Drop them anyway</button><button type="button" class="dbtn" id="parNo">Choose another hex</button></div>`;
+        el.classList.add('show'); setupPick = sp; render();
+        $('parYes').onclick = () => { el.classList.remove('show'); setupPick = null; suPlace(sp, c, r, true); };
+        $('parNo').onclick = () => { el.classList.remove('show'); };
+        return;
+      }
+    }
     const res = act(sp.what === 'div' ? { t: 'setup_place', what: 'div', div: sp.id, hex: [c, r] } : { t: 'setup_place', what: 'unit', unit: sp.id, hex: [c, r] });
     if (res.error) return;
     const u = sp.what === 'div' ? state.units.find(x => x.div === sp.id && x.side === state.active) : E.byId(state, sp.id);
@@ -10529,7 +10590,8 @@ const TerrainArt = (() => {
   }
 
   function act(a) {
-    const before = JSON.stringify(state);
+    if (rp) { toast('You are watching a replay: go back to the game first.'); return { error: 'replay' }; }
+    const before = JSON.stringify(state, (k, v) => k === 'rp' ? undefined : v);
     const r = E.apply(state, a);
     if (r.error) {
       toast(state.fog && a.t === 'move' && /cannot reach/.test(r.error) ? 'Blocked: an unseen enemy unit is in the way.' : r.error);
@@ -10590,6 +10652,7 @@ const TerrainArt = (() => {
       return;
     }
     closePop();
+    if (rp) return;
     if (!state || state.winner || aiBusy || isAI(state.active)) { info = k; render(); return; }
     if (state.pending) {
       if (u && state.pending.units.includes(u.id)) act({ t: 'advance', unit: u.id });
@@ -11334,6 +11397,58 @@ const TerrainArt = (() => {
       <p>The enemy holds your capital. <b>Surrender</b> and the battle ends now with the enemy's decisive victory. <b>Fight on</b> and you have 6 more turns on this map to retake it, with partisan cells rising behind the enemy lines every 2 turns (three at most). If you do not, you surrender anyway.</p>
       <div class="row"><button type="button" data-cv="surrender">Surrender</button><button type="button" class="primary" data-cv="fight">Fight on</button></div>`, true);
   }
+  // ---------- v0.61 replay: watch the battle again, turn by turn ----------
+  let rp = null;   // { live, i, timer, who }
+  const rpFrames = () => (state && state.rp ? state.rp.frames.length : 0);
+  function rpClone(i) {
+    const L = rp.live, f = L.rp.frames[i], bit = rp.who === 'A' ? 1 : rp.who === 'B' ? 2 : 3, hide = L.fog && !L.winner && rp.who;
+    const units = [];
+    for (const [id, c, r, steps, mask] of f.u) { if (hide && !(mask & bit)) continue; const inf = L.rp.info[id]; if (inf) units.push({ ...inf, c, r, steps, moved: false, attacked: false, dropped: false }); }
+    return { ...L, units, owner: f.own, fog: false, winner: null, phase: 'combat', pending: null, trails: [], prevTrails: [], attacked: [], bombarded: [], lastCombat: null, lastAir: null, seen: { A: [], B: [] }, spot: { A: {}, B: {} }, turn: f.t, replayLabel: f.end ? 'Final position' : `Start of turn ${f.t}` };
+  }
+  function startReplay(auto) {
+    if (!state || !state.rp || state.rp.frames.length < 2 || aiBusy || rp) return;
+    rp = { live: state, i: 0, timer: null, who: viewer(), ms: 1000 };
+    sel = null; target = null; atk.clear(); mode = null; closePop(); closeTray();
+    let el = $('rpBar'); if (!el) { el = document.createElement('div'); el.id = 'rpBar'; el.className = 'rpbar'; $('mapwrap').appendChild(el); el.addEventListener('click', rpClick); el.addEventListener('input', rpClick); }
+    document.body.classList.add('replaying'); el.hidden = false;
+    rpShow(0); if (auto) rpPlay(true);
+  }
+  function rpShow(i) {
+    const n = rp.live.rp.frames.length; rp.i = Math.max(0, Math.min(n - 1, i));
+    state = rpClone(rp.i); render(); rpBar();
+  }
+  function rpBar() {
+    const n = rp.live.rp.frames.length, f = rp.live.rp.frames[rp.i], el = $('rpBar'), playing = !!rp.timer, A = E.vp(state, 'A'), B = E.vp(state, 'B');
+    el.innerHTML = `<div class="rptop"><b>${f.end ? 'Final position' : 'Turn ' + f.t}</b><span>${esc(sideOf('A').short || sideOf('A').name)} ${A} VP · ${esc(sideOf('B').short || sideOf('B').name)} ${B} VP</span></div>
+      <input type="range" min="0" max="${n - 1}" value="${rp.i}" data-rp="seek" aria-label="Turn">
+      <div class="rpbtns"><button type="button" data-rp="first" aria-label="First turn">⏮</button><button type="button" data-rp="back" aria-label="Back one turn">◀</button><button type="button" class="primary" data-rp="play">${playing ? '⏸ Pause' : rp.i >= n - 1 ? '↻ Again' : '▶ Play'}</button><button type="button" data-rp="fwd" aria-label="Forward one turn">▶</button><button type="button" data-rp="last" aria-label="Last turn">⏭</button>
+      <select data-rp="speed" aria-label="Speed"><option value="2000"${rp.ms === 2000 ? ' selected' : ''}>Slow</option><option value="1000"${rp.ms === 1000 ? ' selected' : ''}>1 s a turn</option><option value="400"${rp.ms === 400 ? ' selected' : ''}>Fast</option></select><button type="button" data-rp="exit">Back to the game</button></div>`;
+  }
+  function rpPlay(on) {
+    if (rp.timer) { clearInterval(rp.timer); rp.timer = null; }
+    if (!on) { rpBar(); return; }
+    const n = rp.live.rp.frames.length; if (rp.i >= n - 1) rp.i = 0;
+    rp.timer = setInterval(() => { if (!rp) return; if (rp.i >= n - 1) { rpPlay(false); return; } rpShow(rp.i + 1); }, rp.ms);
+    rpShow(rp.i);
+  }
+  function rpClick(e) {
+    const b = e.target.closest('[data-rp]'); if (!b || !rp) return;
+    const w = b.dataset.rp, n = rp.live.rp.frames.length;
+    if (w === 'seek') { rpPlay(false); rpShow(Number(b.value)); return; }
+    if (w === 'speed') { rp.ms = Number(b.value); if (rp.timer) rpPlay(true); return; }
+    if (e.type === 'input') return;
+    if (w === 'play') { rpPlay(!rp.timer); return; }
+    rpPlay(false);
+    if (w === 'first') rpShow(0); else if (w === 'last') rpShow(n - 1); else if (w === 'back') rpShow(rp.i - 1); else if (w === 'fwd') rpShow(rp.i + 1);
+    else if (w === 'exit') endReplay();
+  }
+  function endReplay() {
+    if (!rp) return; if (rp.timer) clearInterval(rp.timer);
+    state = rp.live; rp = null; document.body.classList.remove('replaying'); const el = $('rpBar'); if (el) el.hidden = true;
+    sel = null; render();
+  }
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#rpOpen')) startReplay(false); });
   function showWinner() {
     const w = state.winner, side = w.side ? sideOf(w.side) : null;
     const nx = theaterNext(state);
@@ -11342,11 +11457,11 @@ const TerrainArt = (() => {
         `<p>${w.side ? `The war moves on to <b>${esc(E.SCEN[nx.t.maps[nx.i]].name.replace(/^.*?: /, ''))}</b>.` : 'A draw: the battle will be fought again.'}${nx.decisive ? ` <b>Decisive victory:</b> the ${esc(side.name)} start the next battle with +${bonusVP(state)} VP and one of the enemy’s front-line cities.` : ''}</p>`;
       cover(`<div class="kicker">${esc(nx.t.name)}</div>${side ? `<div class="flagbig">${flagSVG(w.side, true)}</div>` : ''}<h2>${side ? esc(side.name) + ' win' : 'Draw'}</h2><p>${esc(w.reason)}. Final score ${E.vp(state, 'A')}–${E.vp(state, 'B')}.</p>
         ${theaterLadder(nx.t, nx.over ? state.theater.i : nx.i)}${warWon}${state.secret ? '<p class="small">' + ['A', 'B'].map(sd => { const r = secretResult(sd); return `<b>${esc(sideOf(sd).short || sideOf(sd).name)} secret orders:</b> ${esc(r.text)} <b>${r.met ? 'Achieved.' : 'Not achieved.'}</b>`; }).join('<br>') + '</p>' : ''}${w.surrender ? '<p class="small">The government surrendered; the war moves on without further fighting.</p>' : ''}
-        <div class="row">${nx.over ? '' : '<button type="button" class="primary" data-cv="carry">Choose veterans</button>'}<button type="button"${nx.over ? ' class="primary"' : ''} data-cv="new">New game</button><button type="button" data-cv="start">View the map</button></div>`);
+        <div class="row">${nx.over ? '' : '<button type="button" class="primary" data-cv="carry">Choose veterans</button>'}<button type="button"${nx.over ? ' class="primary"' : ''} data-cv="new">New game</button><button type="button" data-cv="start">View the map</button>${rpFrames() > 1 ? '<button type="button" data-cv="rewatch">Rewatch the battle</button>' : ''}</div>`);
       return;
     }
     cover(`<div class="kicker">Game over</div>${side ? `<div class="flagbig">${flagSVG(w.side, true)}</div>` : ''}<h2>${side ? esc(side.name) + ' win' : 'Draw'}</h2><p>${esc(w.reason)}. Final score ${E.vp(state, 'A')}–${E.vp(state, 'B')} VP.</p>
-      <div class="row"><button type="button" class="primary" data-cv="new">New game</button><button type="button" data-cv="start">View the map</button></div>`);
+      <div class="row"><button type="button" class="primary" data-cv="new">New game</button><button type="button" data-cv="start">View the map</button>${rpFrames() > 1 ? '<button type="button" data-cv="rewatch">Rewatch the battle</button>' : ''}</div>`);
   }
 
   // ---------- PBEM codes ----------
@@ -12109,7 +12224,7 @@ const TerrainArt = (() => {
       if (showIntel || intelOpen) { closeIntel(); showIntel = false; if (mode === 'intel') mode = null; }
       else openIntel();
     }
-    else if (t === 'undo') { if (undo.length && !aiBusy) { state = JSON.parse(undo.pop()); sel = null; closePop(); persist(); } }
+    else if (t === 'undo') { if (undo.length && !aiBusy) { { const keep = state.rp; state = JSON.parse(undo.pop()); if (keep) state.rp = keep; } sel = null; closePop(); persist(); } }
     else if (t === 'air') { if (afOpen || mode === 'afcap' || mode === 'afbomb' || mode === 'afstrat') { closeAf(); if (mode === 'afcap' || mode === 'afbomb' || mode === 'afstrat') mode = null; } else openAf(); }
     else if (t === 'maponly') { mapOnly = !mapOnly; closePop(); }
     render();
@@ -12242,6 +12357,7 @@ const TerrainArt = (() => {
     if (b.dataset.cv === 'cdone' && carryCtx) { carryCtx.at++; carryStep(); }
     if (b.dataset.cv === 'surrender' || b.dataset.cv === 'fight') { hideCover(); act({ t: 'collapse', fight: b.dataset.cv === 'fight' }); }
     if (b.dataset.cv === 'start') setTimeout(() => openBrief(), 60);
+    if (b.dataset.cv === 'rewatch') startReplay(true);
     if (b.dataset.cv === 'load') { $('loadErr').textContent = ''; $('loadDlg').showModal(); $('loadDlg').addEventListener('close', () => { if (waiting()) showWaiting(); }, { once: true }); }
   });
   document.addEventListener('keydown', e => {
