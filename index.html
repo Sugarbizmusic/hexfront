@@ -399,7 +399,11 @@ table.crt th { color: var(--muted); font-weight: 600; }
 .cover.show { display: grid; }
 .cover .box { text-align: center; display: grid; gap: 14px; justify-items: center; max-width: 520px; margin: auto; }
 .cover .box .srows { max-height: 44vh; max-height: 40dvh; }
-.cover .box .row { position: sticky; bottom: 0; padding: 8px 0; }
+.cover .box .row { padding: 8px 0; justify-content: center; }
+/* v0.63: the main action of a modal stays pinned to the bottom while the content scrolls under it */
+.cover .box > .row:last-child { position: sticky; bottom: 0; width: 100%; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: rgba(20,23,18,.97); border-top: 1px solid var(--line); z-index: 3; }
+.dlg > .row:last-child { position: sticky; bottom: -20px; margin: 0 -22px -20px; padding: 12px 22px calc(12px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); z-index: 3; }
+.bm-card > .row:last-child { position: sticky; bottom: -16px; margin: 0 -18px -16px; padding: 12px 18px; background: var(--panel); border-top: 1px solid var(--line); z-index: 3; }
 .cover .flagbig svg { width: 96px; height: 66px; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
 .cover h2 { margin: 0; font: 44px/1 var(--display); letter-spacing: .03em; text-wrap: balance; }
 .cover p { margin: 0; color: var(--muted); }
@@ -4266,7 +4270,7 @@ const Engine = (() => {
     const blown = cp && cp.blown[b] && (hi.river || hi.ch === 'b');
     if (blown && hi.ch === 'b') return { cost: Infinity, stop: true };
     const road = m.roadEdges.has(a + '|' + b) && !blown;
-    const mined = cp && cp.mines[b] && cp.mines[b] !== u.side;
+    const mined = cp && ((cp.mines[b] && cp.mines[b] !== u.side) || (cp.rb && cp.rb[b] && cp.rb[b] !== u.side && t.hides));
     if (road) {
       const cost = w === 'mud' && !(cp.cord[b]) ? 1 : 0.5;
       return { cost, stop: !!mined };
@@ -5193,6 +5197,12 @@ const Engine = (() => {
     return v;
   }
   // Defense in place: strength x (1 + bonuses). parts lists each bonus for display.
+  // v0.63 Counter Battery: artillery given the order (in its own movement phase) stays on call through the enemy's next turn. If enemy
+  // troops attack a friendly unit within its range, it fires in support once: +25% to the defense (two batteries at most).
+  const cbActive = (s, x) => x.cb != null && tick(s) - x.cb <= 1 && tick(s) - x.cb >= 0;
+  function cbSupport(s, u) {
+    return s.units.filter(x => x.side === u.side && x.id !== u.id && TYPES[x.type].range && !TYPES[x.type].air && !['drn', 'msl'].includes(TYPES[x.type].sym) && cbActive(s, x) && x.cbUsed !== tick(s) && dist([x.c, x.r], [u.c, u.r]) <= TYPES[x.type].range && x.steps > 0).slice(0, 2);
+  }
   function defense(s, u, assault, atks) {
     const m = getMap(s.scen), hi = hexInfo(m, K(u.c, u.r)), base = factors(s, u).d, parts = [];
     const t = hi.t, city = hi.city;
@@ -5203,6 +5213,7 @@ const Engine = (() => {
     if ((s.camp || s.works) && (s.camp || s.works).forts[K(u.c, u.r)] && !assault) parts.push({ what: 'fortified', pct: Math.round(100 * CAMP.fort) });
     if (u.div && divBonus(s, u)) parts.push({ what: 'linked division', pct: Math.round(100 * divBonus(s, u)) });
     if (u.type) for (const e of defenseEdges(s, u, atks)) parts.push({ what: e.what, pct: e.pct });
+    if (atks && atks.length && s.active !== u.side) { const cb = cbSupport(s, u); if (cb.length) parts.push({ what: cb.length > 1 ? 'counter-battery fire (2 batteries)' : 'counter-battery fire', pct: 25 * cb.length }); }
     const mult = 1 + parts.reduce((t2, p) => t2 + p.pct, 0) / 100;
     return { base, mult, d: Math.round(base * mult * 10) / 10, parts };
   }
@@ -5396,6 +5407,9 @@ const Engine = (() => {
   }
   const afPlane = (s, side, id) => s.af && s.af[side].planes.find(p => p.id === id);
   // a plane that can fly: not already up this turn, not grounded (red), a sortie left
+  // v0.63: where a side's planes were hit (intercepted or shot at), so its air force can back off a hot target
+  function noteAirLoss(s, side, at) { const L = (s.airLoss = s.airLoss || { A: [], B: [] }); L[side] = (L[side] || []).filter(x => s.turn - x.t <= 3); L[side].push({ c: at[0], r: at[1], t: s.turn }); }
+  const airHot = (s, side, at) => ((s.airLoss || {})[side] || []).filter(x => s.turn - x.t <= 2 && dist([x.c, x.r], at) <= 2).length >= 2;
   function afReady(s, side, p) { if (typeof p === 'string') p = afPlane(s, side, p); return !!p && !p.used && (p.fat || 0) < AF.fatMax && s.af[side].left > 0; }
   const afFlyable = (s, side) => s.af ? s.af[side].planes.filter(p => !p.used && (p.fat || 0) < AF.fatMax) : [];
   function afSorties(s, side) { return s.af ? Math.min(s.af[side].left, afFlyable(s, side).length) : 0; }
@@ -5513,6 +5527,7 @@ const Engine = (() => {
     if (ci) {   // a sweep (or an interception): the air battle, then both go home
       const r = afClash(s, side, p, ci.cap);
       out.intercept = { at: ci.at, cap: [ci.cap.c, ci.cap.r], sweep: cap, foe: r.foe, die: r.die, chart: r.chart, mineLoss: r.mineLoss, theirLoss: r.theirLoss, mineDead: !!r.mineDead, theirDead: !!r.theirDead };
+      if (r.mineLoss) noteAirLoss(s, side, ci.at);
       return out;
     }
     afXp(p);
@@ -5527,6 +5542,7 @@ const Engine = (() => {
     const gun = flakAt(s, side, hex)[0];
     if (gun) {
       out.flak = { at: hex.slice(), by: [gun.c, gun.r], loss: 1 };
+      noteAirLoss(s, side, hex);
       if (afHurt(s, side, p, 1, `hit by ${unitLabel(s, gun)}`)) { out.flak.dead = true; return out; }
     }
     const k = K(...hex), tgt = occMap(s).get(k), W = s.camp || s.works, att = afBombA(p);
@@ -5558,7 +5574,7 @@ const Engine = (() => {
       const die = roll(s), res = BOMBARD[col][die - 1];
       out.strike = { ...out.strike, unit: tgt.id, die, res, col, att, def: dv.d };
       s.lastAir = { kind: 'bomb', die, res, col, att, def: dv.d, side, mine: p.name };
-      if (s.camp || s.fatigue) tgt.exert = true;   // v0.54.3: a bombing run tires its target, hit or miss
+      if (s.camp || s.fatigue) tire(s, tgt);   // v0.63: a bombing run tires its target at once, hit or miss, so ground troops can follow up the same turn
       if (tgt.dig) { tgt.dig = null; log(s, 'loss', `${unitLabel(s, tgt)}: entrenchment destroyed by bombing`); }
       log(s, 'combat', `${p.name} bombs ${unitLabel(s, tgt)} at ${COLS[col]} odds: rolled ${die}, ${res === 'B1' ? 'a hit' : 'a miss'}`);
       if (res === 'B1') loseStep(s, tgt);
@@ -5622,7 +5638,7 @@ const Engine = (() => {
     return s.units.filter(u => {
       if (u.side !== s.active || u.attacked || u.fixed || !(factors(s, u).a || (u.type === 'hq' && tgt.type === 'par'))) return false;
       const d = dist([u.c, u.r], [tgt.c, tgt.r]), t = TYPES[u.type];
-      if (u.hold || camoBusy(s, u) || (t.sym === 'hel' && enemyNext(s, u)) || (t.sym === 'drn' && (u.struck || 0) >= droneStrikes(s, u))) return false;   // attack drones on Hold fire stay out; none left this turn
+      if (u.hold || cbActive(s, u) || camoBusy(s, u) || (t.sym === 'hel' && enemyNext(s, u)) || (t.sym === 'drn' && (u.struck || 0) >= droneStrikes(s, u))) return false;   // attack drones on Hold fire stay out; none left this turn
       return t.sym === 'hel' ? d <= heloRange(s, u) : (d === 1 || (t.sym === 'drn' ? droneCan(s, u, [tgt.c, tgt.r]) : (t.range && d <= t.range)));
     }).map(u => u.id);
   }
@@ -5730,7 +5746,25 @@ const Engine = (() => {
     shake(s, u, 'retreat');
     return true;
   }
-  function enter(s, u, force) {
+  // v0.63: hidden traps. Any enemy ground unit entering a mined hex or an IED tires; an HE IED may also cost a step (1 in 6 for a 2-step
+  // unit, 2 in 6 for a 1-step unit) and is used up; a military-police roadblock stops and exposes partisans.
+  function trap(s, u) {
+    const W = s.camp || s.works; if (!W || !alive(s, u) || TYPES[u.type].air || ['hel', 'drn'].includes(TYPES[u.type].sym) || u.c < 0) return;
+    const k = K(u.c, u.r);
+    if (W.mines && W.mines[k] && W.mines[k] !== u.side) {
+      tire(s, u); log(s, 'move', `${unitLabel(s, u)} hits ${W.ied && W.ied[k] ? 'an IED' : 'mines'} and is shaken`);
+      if (W.ied && W.ied[k] && TYPES[u.type].hides) u.seenAt = k;
+      if (W.heied && W.heied[k]) {
+        const side = W.heied[k]; delete W.heied[k]; delete W.mines[k]; if (W.ied) delete W.ied[k];
+        const die = roll(s), hit = u.steps >= 2 ? die <= 1 : die <= 2;
+        log(s, hit ? 'loss' : 'move', `A high-explosive IED goes off under ${unitLabel(s, u)}: rolled ${die}, ${hit ? 'a step lost' : 'no step lost'}`);
+        if (hit) loseStep(s, u);
+      }
+    }
+    if (alive(s, u) && W.rb && W.rb[k] && W.rb[k] !== u.side && TYPES[u.type].hides) { u.seenAt = k; u.rbT = s.turn; log(s, 'move', `${unitLabel(s, u)} runs into a roadblock and is exposed`); }
+  }
+  function enter(s, u, force) { enter0(s, u, force); trap(s, u); }
+  function enter0(s, u, force) {
     const m = getMap(s.scen), k = K(u.c, u.r), ct = m.cities[k];
     // v0.52.6: an enemy forward helo base is wrecked the moment a unit moves onto it; partisans that do it stay in sight while they are there
     const pad = (s.air || []).find(f => f.c === u.c && f.r === u.r && f.side !== u.side);
@@ -5822,7 +5856,7 @@ const Engine = (() => {
     {
       const wk = u.work, k = K(...wk.hex);
       if (wk.from !== K(u.c, u.r)) { u.work = null; return; }
-      if ((wk.task === 'fortify' || wk.task === 'seize') && --wk.left > 0) { u.moved = true; u.mvd = true; return; }   // v0.52.6: still at work: it stays put this turn
+      if ((wk.task === 'fortify' || wk.task === 'seize' || wk.task === 'heied') && --wk.left > 0) { u.moved = true; u.mvd = true; return; }   // v0.52.6: still at work: it stays put this turn
       if (wk.task === 'demolish' && --wk.left > 0) { u.moved = true; u.mvd = true; return; }
       if (wk.task === 'demolish') {
         W.blown[k] = 1; delete W.bridges[k]; cow(s, u.side).infra += 15; log(s, 'move', `${unitLabel(s, u)} blows the bridge in hex ${hexName(wk.hex)}`);
@@ -5844,6 +5878,8 @@ const Engine = (() => {
         log(s, 'move', what.length ? `${unitLabel(s, u)} blows up the ${what.join(' and the ')}` : `${unitLabel(s, u)}'s explosives find nothing left to destroy`);
       }
       if (wk.task === 'ied') { W.mines[k] = side; (W.ied = W.ied || {})[k] = 1; log(s, 'move', `${unitLabel(s, u)} plants an IED`); }
+      if (wk.task === 'heied') { W.mines[k] = side; (W.ied = W.ied || {})[k] = 1; (W.heied = W.heied || {})[k] = side; log(s, 'move', `${unitLabel(s, u)} plants a high-explosive IED`); }
+      if (wk.task === 'roadblock') { (W.rb = W.rb || {})[k] = side; log(s, 'move', `${unitLabel(s, u)} sets up a roadblock`); }
       if (wk.task === 'mines') { W.mines[k] = side; log(s, 'move', `${unitLabel(s, u)} lays a minefield`); }
       if (wk.task === 'clear') { delete W.mines[k]; if (W.ied) delete W.ied[k]; log(s, 'move', `${unitLabel(s, u)} clears a minefield`); }
       if (wk.task === 'cord') { W.cord[k] = 1; log(s, 'move', `${unitLabel(s, u)} lays a corduroy road`); }
@@ -5890,6 +5926,8 @@ const Engine = (() => {
       if ((!u.oos && (inHQRange(s, u) || u.lvl >= 4)) || s.turn - (u.cmb ?? -9) >= 2) { u.mor--; log(s, 'move', `${unitLabel(s, u)} rallies`); }
     }
   }
+  // v0.63: immediate fatigue pip (air strikes, IEDs, mines)
+  function tire(s, u, n = 1) { if (u && (s.camp || s.fatigue)) u.fat = Math.min(inFH(s, u) ? 2 : 3, (u.fat || 0) + n); }
   // End of a side's turn: a unit that attacked or made a long move gains a fatigue pip; any other unit recovers,
   // faster if it stayed put in supply away from the enemy, and faster again near an HQ.
   function campEnd(s) {
@@ -6239,6 +6277,8 @@ const Engine = (() => {
     if (a.t === 'setup_unplace') {   // back to the panel
       const u = byId(s, a.unit); if (!u || u.side !== side || !setupUnit(u)) return { error: 'That unit cannot be taken off the map.' };
       const us = a.whole && u.div ? s.units.filter(x => x.side === side && x.div === u.div) : [u];
+      { const m0 = getMap(s.scen), oc = occMap(s);   // v0.63: once a unit sits next to the enemy it is committed
+        for (const x of us) if (nbrs(m0, x.c, x.r).some(([c, r]) => { const o = oc.get(K(c, r)); return o && o.side !== side; })) return { error: `${unitLabel(s, x)} is next to enemy troops: it can no longer be picked up.` }; }
       for (const x of us) { x.dig = null; x.work = null; delete x.behind; poolOf(s, side).push(x); }
       const ids = new Set(us.map(x => x.id)); s.units = s.units.filter(x => !ids.has(x.id));
       refreshSupply(s);
@@ -6502,6 +6542,17 @@ const Engine = (() => {
             if (!isPar || k !== here) return { error: 'Partisans plant an IED in the hex they stand in.' };
             if (hi.city) return { error: 'No IEDs in a city.' };
             return done('ied', 'starts planting an IED');
+          case 'heied':
+            if (!isPar || k !== here) return { error: 'Partisans plant an IED in the hex they stand in.' };
+            if (hi.city) return { error: 'No IEDs in a city.' };
+            if (W.mines[k]) return { error: 'There is already a minefield or IED here.' };
+            return done('heied', 'starts planting a high-explosive IED (2 turns)', { left: 2 });
+          case 'roadblock':
+            if (u.type !== 'mp' || k !== here) return { error: 'Military police set up a roadblock in the hex they stand in.' };
+            if (hi.city) return { error: 'No roadblocks in a city.' };
+            if (![...m.roadEdges].some(e => e.startsWith(k + '|') || e.endsWith('|' + k))) return { error: 'A roadblock needs a road hex.' };
+            if (W.rb && W.rb[k]) return { error: 'There is already a roadblock here.' };
+            return done('roadblock', 'starts setting up a roadblock');
           case 'explode': {   // v0.54.1: partisans blow up what is attached to their hex (airfield, forward helo base, fortress, small bridge); takes the turn on the hex
             if (!isPar || k !== here) return { error: 'Partisans plant explosives in the hex they stand in.' };
             if (!explodeTargets(s, k).length) return { error: 'Nothing here to blow up: an airfield, a forward helo base, a fortress or a small bridge.' };
@@ -6652,6 +6703,7 @@ const Engine = (() => {
           return { ok: true, die, res, flak: flk };
         }
         const die = roll(s), res = CRT[o.fin][die - 1];
+        cbSupport(s, tgt).forEach(x => { x.cbUsed = tick(s); log(s, 'combat', `${unitLabel(s, x)} fires in counter-battery support of ${unitLabel(s, tgt)}`); });
         const stepsBefore = new Map([...us, tgt].map(u => [u.id, u.steps]));
         if (s.camp) [...us, tgt].forEach(u => { u.cmb = s.turn; });
         if ((s.camp || s.fatigue) && (o.bombard || us.some(u => TYPES[u.type].range))) tgt.exert = true;   // v0.54.3: shelling and drone strikes tire the target, hit or miss
@@ -6760,6 +6812,16 @@ const Engine = (() => {
         log(s, 'move', `${unitLabel(s, u)} camouflaged`);
         return { ok: true };
       }
+      case 'cb': {
+        const u = byId(s, a.unit);
+        if (!u || u.side !== s.active || !TYPES[u.type].range || TYPES[u.type].air || ['drn', 'msl', 'hel'].includes(TYPES[u.type].sym)) return { error: 'Pick an artillery unit.' };
+        if (s.phase !== 'move') return { error: 'Set counter-battery in the movement phase.' };
+        if (u.cb != null && cbActive(s, u) && s.active === u.side && tick(s) === u.cb) { u.cb = null; u.moved = false; log(s, 'move', `${unitLabel(s, u)}: counter-battery cancelled`); return { ok: true }; }
+        if (u.moved || u.attacked) return { error: 'This unit has already moved or been given orders.' };
+        u.cb = tick(s); u.moved = true; u.mvd = true; u.dig = u.dig;
+        log(s, 'move', `${unitLabel(s, u)} stands by for counter-battery fire`);
+        return { ok: true };
+      }
       case 'hold': {
         const u = byId(s, a.unit);
         const holdable = u && (u.type === 'drn' || u.type === 'hel' || (TYPES[u.type].range && !TYPES[u.type].air));
@@ -6822,7 +6884,7 @@ const Engine = (() => {
     return out;
   }
 
-  return { replayTrack, anyUnit, histOf, cow, AIRFRAMES, AF_ROSTER, afRoster, afRosterKey, afNum, afCur, afCan, afChart, afAirNum, afStratA, afMakeOffer, afStart, groundSight, carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
+  return { airHot, cbSupport, replayTrack, anyUnit, histOf, cow, AIRFRAMES, AF_ROSTER, afRoster, afRosterKey, afNum, afCur, afCan, afChart, afAirNum, afStratA, afMakeOffer, afStart, groundSight, carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -7129,7 +7191,7 @@ const AI = (() => {
       const fb = oddsCol(att, defV, shift);
       if (fb < 0) return { ev: -Infinity };
       const p = E.BOMBARD[fb].filter(r => r === 'B1').length / 6;
-      return { ev: p * (lossVal(tgt) + (tgt.steps <= 1 ? bonus * 0.5 : 0)) + (tgt.dig === 'dug' ? 1.2 : 0), fin: fb, bombard: true };
+      return { ev: 0.5 * (p * (lossVal(tgt) + (tgt.steps <= 1 ? bonus * 0.5 : 0)) + (tgt.dig === 'dug' ? 1.2 : 0)), fin: fb, bombard: true };   // v0.63: guns are worth more joining an attack than firing alone
     }
     if (!adj.length) return { ev: -Infinity };
     const fin = oddsCol(att, defV, shift);
@@ -7376,12 +7438,12 @@ const AI = (() => {
         const cur = K(u.c, u.r), t = E.TYPES[u.type];
         const o = [];
         const dCur = E.dist([u.c, u.r], [tgt.c, tgt.r]);
-        if (dCur === 1) o.push({ k: cur, adj: true, stay: true });
+        if (dCur === 1 && !t.range) o.push({ k: cur, adj: true, stay: true });   // v0.63: guns never lead: they fire from range, not from the contact hex
         else if (t.range && dCur <= t.range) o.push({ k: cur, adj: false, stay: true });
         for (const [k, rr] of reach.get(u.id)) {
           if (taken.has(k) || extraTaken.has(k)) continue;
           const d = E.dist(P(k), [tgt.c, tgt.r]);
-          if (d === 1) o.push({ k, adj: true });
+          if (d === 1 && !t.range) o.push({ k, adj: true });
           else if (t.range && d === 2) o.push({ k, adj: false });
         }
         if (o.length) opts.push({ u, o, a: E.factors(s, u).a });
@@ -7781,7 +7843,7 @@ const AI = (() => {
       if (!pl) break;
       let best = null;
       for (const t of enemies) {
-        if (t.type === 'unk' || !clearPath([t.c, t.r])) continue;
+        if (t.type === 'unk' || !clearPath([t.c, t.r]) || E.airHot(s, side, [t.c, t.r])) continue;   // v0.63: back off a target that has cost two planes
         const near = mine.some(u => E.dist([u.c, u.r], [t.c, t.r]) <= 3);
         const sc2 = (E.afBombA(pl) / Math.max(0.5, E.defense(v, t).d)) * (near ? 1.5 : 1) * (t.dig === 'dug' ? 1.3 : 1) * (t.steps < 2 ? 1.3 : 1) * (['aaa', 'adu', 'drn', 'rdu', 'hq', 'hel'].includes(t.type) ? 1.4 : 1);
         if (!best || sc2 > best.v) best = { v: sc2, hex: [t.c, t.r] };
@@ -8671,7 +8733,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.62.0', BUILD = '2026-12-03';
+  const VERSION = '0.63.0', BUILD = '2026-12-03';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -9310,10 +9372,11 @@ const TerrainArt = (() => {
     for (const k of Object.keys(cp.bridges)) { const [x, y, a] = riverSpot(m, k); o += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${a.toFixed(0)})"><rect x="-5" y="-12" width="10" height="24" rx="1.5" fill="#7a5a36" stroke="#2a1e12" stroke-width="1.2"/><path d="M-5 -6h10M-5 0h10M-5 6h10" stroke="#2a1e12" stroke-width=".8"/><path d="M-7 -12v24M7 -12v24" stroke="#2a1e12" stroke-width="1.6" stroke-linecap="round"/></g>`; }
     for (const k of Object.keys(cp.blown)) { const [x, y, a] = riverSpot(m, k); o += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${a.toFixed(0)})"><rect x="-5" y="-12" width="10" height="7" fill="#7a5a36" stroke="#2a1e12" stroke-width="1"/><rect x="-5" y="5" width="10" height="7" fill="#7a5a36" stroke="#2a1e12" stroke-width="1"/><path d="M-7 -5l14 10M7 -5l-14 10" stroke="#c0392b" stroke-width="3" stroke-linecap="round"/></g>`; }
     for (const [k, sd] of Object.entries(cp.mines)) { if (cp.ied && cp.ied[k] && state.fog && sd !== who) continue; const [x, y] = at(k); o += `<g transform="translate(${x - 14},${y + 10})"><path d="M0 -6l6 10h-12z" fill="#e9c22e" stroke="#1a1e18" stroke-width="1"/><text y="3" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="7" fill="#1a1e18">${cp.ied && cp.ied[k] ? 'I' : 'M'}</text></g>`; }
+    for (const [k, sd] of Object.entries(cp.rb || {})) { if (state.fog && sd !== who) continue; const [x, y] = at(k); o += `<g transform="translate(${x + 14},${y + 10})"><rect x="-7" y="-4" width="14" height="8" rx="1.5" fill="#c0392b" stroke="#1a1e18" stroke-width="1"/><path d="M-4 -4l-3 8M0 -4l-3 8M4 -4l-3 8" stroke="#fff" stroke-width="1.6"/></g>`; }
     // v0.52.6: work in progress: a hard-hat badge on the hex being worked on, with the turns left (own units, or enemy ones in sight)
     for (const u of v.units) {
       if (!u.work || !u.work.hex || (who && u.side !== who && !(vis && vis.has(K(u.c, u.r))))) continue;
-      const wk = u.work, [x, y] = center(...wk.hex), left = wk.left || 1, nm = { refit: 'Refitting', fortify: 'Fortifying', bridge: 'Bridging', demolish: 'Rigging bridge', helobase: 'Helo base', mines: 'Mining', ied: 'Planting IED', explode: 'Explosives', clear: 'Clearing mines', cord: 'Corduroy', seize: 'Seizing city', ambush: 'Ambush', raze: 'Wrecking' }[wk.task] || 'Working';
+      const wk = u.work, [x, y] = center(...wk.hex), left = wk.left || 1, nm = { refit: 'Refitting', fortify: 'Fortifying', bridge: 'Bridging', demolish: 'Rigging bridge', helobase: 'Helo base', mines: 'Mining', ied: 'Planting IED', heied: 'Planting HE IED', roadblock: 'Roadblock', explode: 'Explosives', clear: 'Clearing mines', cord: 'Corduroy', seize: 'Seizing city', ambush: 'Ambush', raze: 'Wrecking' }[wk.task] || 'Working';
       if (wk.task === 'ambush') continue;
       const bx = x - S * 0.62, by = y - S * 0.5, col = sideOf(u.side).color;
       if (wk.hex[0] !== u.c || wk.hex[1] !== u.r) { const [ux, uy] = center(u.c, u.r); o += `<path d="M${ux} ${uy}L${x} ${y}" stroke="${col}" stroke-width="2" stroke-dasharray="4 3" opacity=".8" pointer-events="none"/>`; }
@@ -9604,7 +9667,10 @@ const TerrainArt = (() => {
     if (['drn', 'hel'].includes(u.type) || (E.TYPES[u.type].range && !E.TYPES[u.type].air)) { if (mine) {
       const isH = u.type === 'hel', isD = u.type === 'drn', on = !!u.hold, ttl = isD ? ['Hold fire', 'Weapons free'] : isH ? ['Ground flight ops', 'Flight ops'] : ['Cease fire', 'Weapons free'];
       out.push({ id: 'hold', title: on ? ttl[1] : ttl[0], text: on ? 'Make this unit available for attacks again.' : isH ? 'Keep the helicopters on the ground this turn: they cannot strike in the combat phase, so they are not used by accident when tired.' : isD ? 'Keep the strike drones out of attacks this turn (you can cancel it, even in the combat phase), so they are not committed by accident.' : 'Hold the guns back: this unit does not fire in the combat phase this turn, so it is not used by accident when tired. You can cancel it in the combat phase.', a: { t: 'hold', unit: u.id }, label: on ? ttl[1] : ttl[0], why: !isD && !on && state.phase === 'combat' ? 'Set this in the movement phase.' : '' }); } }
-    if (mine && real && state.phase === 'move' && u.type !== 'unk' && real.steps < 2 && !E.TYPES[real.type].steps) { const used = !state.camp && state.repT && state.repT[state.active] && state.repT[state.active].t === state.turn ? state.repT[state.active].n : 0; out.push({ id: 'replace', title: 'Replacements', text: state.camp ? `Bring it back to full strength for 1 replacement point (you have ${fmtN(state.camp.rp[state.active])}). Needs supply, an HQ right next to it, and no enemy next to it.` : `Bring it back to full strength now (${2 - used} of 2 left this turn). Needs supply, an HQ right next to it, and no enemy next to it. Uses its move.`, a: { t: 'replace', unit: u.id }, label: 'Replace', why: tryAct({ t: 'replace', unit: u.id }) }); }
+
+    if (mine && E.TYPES[u.type].range && !E.TYPES[u.type].air && !['drn', 'msl', 'hel'].includes(E.TYPES[u.type].sym)) {
+      out.push({ id: 'cb', title: u.cb != null && u.cb === (state.turn * 2 + (state.active === 'B' ? 1 : 0)) ? 'Cancel counter-battery' : 'Counter battery', text: 'Hold the guns on call through the enemy\'s next turn. If enemy troops attack a friendly unit within this unit\'s range, it fires in support for +25% on the defense (once per enemy turn; two batteries at most). The unit stays put and does not attack this turn.', a: { t: 'cb', unit: u.id }, label: 'Counter battery', why: state.phase !== 'move' ? 'Set this in the movement phase.' : '' });
+    }    if (mine && real && state.phase === 'move' && u.type !== 'unk' && real.steps < 2 && !E.TYPES[real.type].steps) { const used = !state.camp && state.repT && state.repT[state.active] && state.repT[state.active].t === state.turn ? state.repT[state.active].n : 0; out.push({ id: 'replace', title: 'Replacements', text: state.camp ? `Bring it back to full strength for 1 replacement point (you have ${fmtN(state.camp.rp[state.active])}). Needs supply, an HQ right next to it, and no enemy next to it.` : `Bring it back to full strength now (${2 - used} of 2 left this turn). Needs supply, an HQ right next to it, and no enemy next to it. Uses its move.`, a: { t: 'replace', unit: u.id }, label: 'Replace', why: tryAct({ t: 'replace', unit: u.id }) }); }
     if (!W || !mine || (state.phase !== 'move' && state.phase !== 'setup') || u.type === 'unk') return out;
     const m = E.getMap(state.scen), add = (id, title, text, a, label) => out.push({ id, title, text, a, label, why: tryAct(a) });
     // a hex-picking order: valid neighbouring hexes light up on the map
@@ -9638,10 +9704,12 @@ const TerrainArt = (() => {
     }
     if ((sc().ferries || []).some(f => f.some(h => h[0] === u.c && h[1] === u.r))) add('ferry', 'Take the ferry', 'Cross the water to the port at the other end of the ferry. The unit must begin its turn in the port, your side must hold both ports, and the crossing takes the whole turn. (Later, the navy will make this more interesting.)', { t: 'ferry', unit: u.id }, 'Take the ferry');
 
+    if (u.type === 'mp' && !m.cities[here] && ![...m.roadEdges].every(e => !e.startsWith(here + '|') && !e.endsWith('|' + here))) add('roadblock', 'Set up roadblock', 'Block the road in this hex. The enemy cannot see it. A partisan unit that runs into it stops, is exposed for the turn, and can be attacked. Other troops pass freely.', { t: 'work', unit: u.id, task: 'roadblock' }, 'Set up roadblock');
     if (u.type === 'eng') { /* engineer orders above */ } else if (u.type === 'par') {
       const nb = E.nbrs(m, u.c, u.r).map(([c, r]) => [c, r]), ct = m.cities[here];
       add('ambush', 'Set ambush', 'Only on a road. Lie in wait: any enemy unit that runs into these partisans is hit by a x3 attack and halted, and the partisans take no damage. An ambushed command unit is lost at once. Moving cancels it.', { t: 'work', unit: u.id, task: 'ambush' }, 'Set ambush');
       if (!ct && !m.terr[here].match(/[wb]/)) add('ied', 'Plant IED', 'Spend the turn planting an IED in this hex. It works like a minefield, but the enemy cannot see it: the first enemy unit to enter it stops at once for the rest of that turn.', { t: 'work', unit: u.id, task: 'ied' }, 'Plant IED');
+      if (!ct && !m.terr[here].match(/[wb]/)) add('heied', 'Plant HE IED', 'Spend two turns planting a high-explosive IED in this hex. The first enemy unit to enter it stops, tires, and has a 1 in 6 chance of losing a step (2 in 6 for a one-step unit). The charge is used up.', { t: 'work', unit: u.id, task: 'heied' }, 'Plant HE IED');
       { const xt = E.explodeTargets(state, here); if (xt.length) add('explode', 'Plant explosives', `Spend a full turn on this hex rigging it, and at the start of your next turn it blows: the ${xt.join(' and the ')} here ${xt.length > 1 ? 'are' : 'is'} destroyed. Moving away or being driven off cancels it. Works on airfields, forward helo bases, fortresses and small bridges, not causeways.`, { t: 'work', unit: u.id, task: 'explode' }, 'Plant explosives'); }
       if (ct) add('seize', 'Seize city', `Stay put for two turns to take ${esc(ct.name)} for your side. Partisans in a city cannot hide, and moving away or being driven out cancels it.`, { t: 'work', unit: u.id, task: 'seize' }, 'Seize city');
       const blow = nb.filter(h => hasBridge(K(...h)) && m.terr[K(...h)] !== 'b'); if (hasBridge(here) && m.terr[here] !== 'b') blow.unshift([u.c, u.r]);
@@ -10607,13 +10675,19 @@ const TerrainArt = (() => {
   function act(a) {
     if (rp) { toast('You are watching a replay: go back to the game first.'); return { error: 'replay' }; }
     const before = JSON.stringify(state, (k, v) => k === 'rp' ? undefined : v);
+    const seenFoe = () => { if (!state.fog || a.t !== 'move') return null; const vh = E.visibleHexes(state, state.active); return new Set(state.units.filter(x => x.side !== state.active && vh.has(K(x.c, x.r))).map(x => x.id)); };
+    const foe0 = seenFoe();
     const r = E.apply(state, a);
     if (r.error) {
       toast(state.fog && a.t === 'move' && /cannot reach/.test(r.error) ? 'Blocked: an unseen enemy unit is in the way.' : r.error);
       if (state.fog && a.t === 'move') { sel = null; render(); }
       return r;
     }
+    const foe1 = foe0 && !r.error ? seenFoe() : null;
+    const revealed = !!(foe1 && [...foe1].some(id => !foe0.has(id)));
+    if (revealed && !r.bumped) { undo = []; toast2('Your unit has made contact with the enemy. That move cannot be undone.'); }
     if (a.t === 'move' && r.bumped) undo = [];
+    else if (revealed) { /* locked */ }
     else if (['move', 'entrench', 'work', 'replace', 'rebuild', 'ferry', 'airlift', 'spec_take', 'setup_place', 'setup_auto', 'setup_dig', 'setup_unplace'].includes(a.t)) undo.push(before); else undo = [];
     if (a.t === 'move' && r.bumped) toast2('Your unit ran into unseen enemy troops and halted. That move cannot be undone.');
     if (a.t === 'attack' || a.t === 'phase' || a.t === 'endTurn' || a.t === 'setupDone' || a.t === 'collapse') { target = null; atk.clear(); sel = null; }
@@ -11521,13 +11595,16 @@ const TerrainArt = (() => {
   function showCowReport() {
     cover(`<div class="kicker">Cost of war</div>${cowHTML()}<div class="row"><button type="button" class="primary" data-cv="wback">‹ Back</button></div>`, true);
   }
+  let topUnits = [], topSel = null;
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-top]'); if (!b) return; e.stopPropagation(); const x = topUnits.find(t => String(t.u.id) === b.dataset.top), d = $('topDetail'); if (!x || !d) return; d.innerHTML = `<h3 class="otitle" style="margin:8px 0 0">${esc(x.u.full || x.u.name || '')}</h3>` + histHTML(x.u, false); });
   function showTopUnits() {
     const sd = viewer() || (state.winner && state.winner.side) || 'A';
     const us = state.units.filter(u => u.side === sd && u.c != null && u.c >= -1).map(u => ({ u, ms: medalsOf(u, false), h: E.histOf(null, u) }))
       .sort((a, b) => b.ms.length - a.ms.length || b.h.dealt - a.h.dealt || b.h.f - a.h.f).slice(0, 5);
-    const rows = us.map(({ u, ms, h }) => `<details style="margin:6px 0;text-align:left"><summary style="cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>${esc(u.full || u.name || E.TYPES[u.type].name)}</b><span style="opacity:.7">${esc(E.TYPES[u.type].name)} · ${h.f} engagements · ${h.kills} kills</span><span style="display:flex;gap:3px">${ms.map(m => ribbonSVG(m, 30, 12)).join('')}</span></summary>${histHTML(u, false)}</details>`).join('');
-    cover(`<div class="kicker">${esc(sideOf(sd).name)}</div><h2>Your top units</h2>${rows || '<p>No units to show.</p>'}<p class="small">Tap a unit to see its awards.</p><div class="row"><button type="button" class="primary" data-cv="wback">‹ Back</button></div>`, true);
-  }
+    const cell = ({ u, ms, h }) => `<button type="button" class="topu" data-top="${u.id}" style="display:grid;gap:4px;justify-items:center;padding:8px 4px;text-align:center"><span>${miniCounter(u, 54)}</span><b style="font-size:12px;line-height:1.15">${esc(u.name || u.full || E.TYPES[u.type].name)}</b><span style="display:flex;flex-wrap:wrap;gap:2px;justify-content:center;min-height:14px">${ms.map(m => ribbonSVG(m, 26, 10)).join('') || '<small style="opacity:.6">No ribbons</small>'}</span><small style="opacity:.7">${h.f} fights · ${h.kills} kills</small></button>`;
+    topSel = null;
+    cover(`<div class="kicker">${esc(sideOf(sd).name)}</div><h2>Your top units</h2><div id="topGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0">${us.map(cell).join('')}</div><div id="topDetail" style="text-align:left"></div>${us.length ? '<p class="small">Tap a unit to see its awards.</p>' : '<p>No units to show.</p>'}<div class="row"><button type="button" class="primary" data-cv="wback">‹ Back</button></div>`, true);
+    topUnits = us;  }
   function showWinner() {
     const w = state.winner, side = w.side ? sideOf(w.side) : null;
     const nx = theaterNext(state);
@@ -11536,8 +11613,8 @@ const TerrainArt = (() => {
         `<p>${w.side ? `The war moves on to <b>${esc(E.SCEN[nx.t.maps[nx.i]].name.replace(/^.*?: /, ''))}</b>.` : 'A draw: the battle will be fought again.'}${nx.decisive ? ` <b>Decisive victory:</b> the ${esc(side.name)} start the next battle with +${bonusVP(state)} VP and one of the enemy’s front-line cities.` : ''}</p>`;
       cover(`<div class="kicker">${esc(nx.t.name)}</div>${side ? `<div class="flagbig">${flagSVG(w.side, true)}</div>` : ''}<h2>${side ? esc(side.name) + ' win' : 'Draw'}</h2><p>${esc(w.reason)}. Final score ${E.vp(state, 'A')}–${E.vp(state, 'B')}.</p>
         ${theaterLadder(nx.t, nx.over ? state.theater.i : nx.i)}<p class="news" style="text-align:left">${esc(newsStory(nx))}</p>${warWon}${state.secret ? '<p class="small">' + ['A', 'B'].map(sd => { const r = secretResult(sd); return `<b>${esc(sideOf(sd).short || sideOf(sd).name)} secret orders:</b> ${esc(r.text)} <b>${r.met ? 'Achieved.' : 'Not achieved.'}</b>`; }).join('<br>') + '</p>' : ''}${w.surrender ? '<p class="small">The government surrendered; the war moves on without further fighting.</p>' : ''}
-        <div class="row">${nx.over ? '' : '<button type="button" class="primary" data-cv="carry">Choose veterans</button>'}<button type="button"${nx.over ? ' class="primary"' : ''} data-cv="new">New game</button><button type="button" data-cv="start">View the map</button>${rpFrames() > 1 ? '<button type="button" data-cv="rewatch">Rewatch the battle</button>' : ''}</div>
-        <div class="row"><button type="button" data-cv="cowrev">Review cost of war</button><button type="button" data-cv="toprev">Review your top units</button></div>`);
+        <div class="row" style="justify-content:center"><button type="button" data-cv="cowrev">Review cost of war</button><button type="button" data-cv="toprev">Review your top units</button></div>
+        <div class="row">${nx.over ? '' : '<button type="button" class="primary" data-cv="carry">Choose veterans</button>'}<button type="button"${nx.over ? ' class="primary"' : ''} data-cv="new">New game</button><button type="button" data-cv="start">View the map</button>${rpFrames() > 1 ? '<button type="button" data-cv="rewatch">Rewatch the battle</button>' : ''}</div>`);
       return;
     }
     cover(`<div class="kicker">Game over</div>${side ? `<div class="flagbig">${flagSVG(w.side, true)}</div>` : ''}<h2>${side ? esc(side.name) + ' win' : 'Draw'}</h2><p>${esc(w.reason)}. Final score ${E.vp(state, 'A')}–${E.vp(state, 'B')} VP.</p>
