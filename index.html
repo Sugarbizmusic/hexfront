@@ -438,6 +438,8 @@ table.crt th { color: var(--muted); font-weight: 600; }
 .ucard .dbtn.go.dim { opacity: .5; }
 .ucard .dbtn.back { justify-self: start; width: auto; padding: 8px 22px; background: #3c5534; border-color: #5c7a4f; color: #eef3e4; }
 .ucard .order { background: transparent; padding: 4px 0 0; gap: 10px; }
+/* v0.64: the main order button stays pinned at the foot of the side panel while the text scrolls under it */
+.traybody .ucard .order .primary.wide, .traybody .primary.wide { position: sticky; bottom: -14px; z-index: 2; box-shadow: 0 14px 0 14px var(--panel), 0 -12px 14px -6px var(--panel); }
 .ucard .order .otitle { font: 700 24px/1 var(--ui); letter-spacing: .02em; margin: 0; }
 .ucard .order p { font-size: 15px; line-height: 1.35; }
 button.wide { width: 100%; padding: 13px 12px; border-radius: 8px; }
@@ -673,6 +675,7 @@ body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
     <button type="button" data-menu="load">Load turn <small>Paste a code from your opponent</small></button>
     <button type="button" data-menu="rules">Rules and tables <small>Full rules, terrain, combat results</small></button>
     <button type="button" data-menu="slots">Save and load <small>Three save slots on this device</small></button>
+    <button type="button" data-menu="logs">Game logs <small>Detailed record of games against the computer, to send for analysis</small></button>
     <button type="button" data-menu="brief">Turn briefing <small>This turn's staff report</small></button>
     <button type="button" data-menu="tex">Terrain textures <small id="texState"></small></button>
     <button type="button" data-menu="layout" id="menuLayout">Layout editor <small>Rearrange your units before the battle starts</small></button>
@@ -681,6 +684,12 @@ body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
   <p class="ver" id="verTag"></p>
 </div></dialog>
 
+<dialog id="logDlg"><div class="dlg">
+  <h2>Game logs</h2>
+  <p>A detailed record of every move of your games against the computer, with the computer's reasoning. Only the current and the previous game are kept. Download or share a log to have it analyzed.</p>
+  <ul class="slots" id="logList"></ul>
+  <div class="row"><button type="button" class="primary" data-close>Close</button></div>
+</div></dialog>
 <dialog id="slotDlg"><div class="dlg">
   <h2>Save and load</h2>
   <p>Your game also saves itself after every move. Use a slot to keep a copy you can come back to.</p>
@@ -4344,7 +4353,7 @@ const Engine = (() => {
   // A unit has used its attack for the turn; drones (strikes: 2) may strike twice before they are spent.
   function spend(s, u) { const n = u.type === 'drn' ? droneStrikes(s, u) : TYPES[u.type].strikes || 1; u.struck = (u.struck || 0) + 1; u.attacked = u.struck >= n; }
   function log(s, kind, text) {
-    s.log.push({ turn: s.turn, side: s.active, kind, text });
+    s.log.push({ turn: s.turn, side: s.active, kind, text }); s.logN = (s.logN || 0) + 1;
     if (s.log.length > 120) s.log.splice(0, s.log.length - 120);
   }
   function roll(s) {
@@ -5107,9 +5116,12 @@ const Engine = (() => {
         if (dist([c0, r0], [c, r]) <= rng) add(K(c, r));
   }
   // Hexes a side's units can see (ground sight only)
+  const CITY_SIGHT = 2;
   function groundSight(s, side) {
     const m = getMap(s.scen), vis = new Set();
     for (const u of s.units) if (u.side === side) around(m, u.c, u.r, sightOf(u) + sightBonus(m, u), k => vis.add(k));
+    // v0.64: your own cities are never dark: you see CITY_SIGHT hexes around each one you hold (s.citySight overrides, 0 = off)
+    { const cs = s.citySight == null ? CITY_SIGHT : s.citySight; if (cs > 0) for (const ct of SCEN[s.scen].cities) if (s.owner[K(ct.c, ct.r)] === side) around(m, ct.c, ct.r, cs, k => vis.add(k)); }
     // your own rear is never fogged: every hex nearer to one of your cities than to an enemy-held city (public information)
     if (SCEN[s.scen].theaterMap) {
       const mine = [], foe = [];
@@ -5489,12 +5501,39 @@ const Engine = (() => {
   // tactical bombing strength against troops, strategic against a city (steps hurt both)
   const afBombA = p => Math.round(afCur(p, 't') * 1.3 * 10) / 10;
   const afStratA = p => Math.round(afCur(p, 's') * 1.2 * 10) / 10;
+  // v0.64 airframe specialties. Multipliers on the strike number (they show in the odds preview and apply to the AI too):
+  // tank busters +40% vs armor; Bunker Buster (F-111) +50% vs entrenched or fortified; strike fighters +20% vs soft targets;
+  // heavy bombers +30% vs cities (and +20% on units inside one). Cover cuts any air strike: entrenched 15%, forest/hills 15%, city 25%.
+  const AF_TANKBUSTER = new Set(['a10', 'a10a', 'su25', 'su25a', 'il2']), AF_BUNKER = new Set(['f111', 'f111e']), AF_STEALTH = new Set(['b2', 'f22', 'f35', 'su57']);
+  function afSpecs(p) {
+    const fr = AIRFRAMES[p && p.af]; if (!fr) return [];
+    const o = [];
+    if (AF_TANKBUSTER.has(fr.id)) o.push('Tank buster');
+    if (AF_BUNKER.has(fr.id)) o.push('Bunker buster');
+    if (fr.cls === 'fbm' && !AF_TANKBUSTER.has(fr.id) && !AF_BUNKER.has(fr.id)) o.push('Strike fighter');
+    if (fr.cls === 'bmb') o.push('Heavy bomber');
+    if (AF_STEALTH.has(fr.id)) o.push('Stealth');
+    return o;
+  }
+  function afMult(s, p, tgt, hex) {
+    const sp = afSpecs(p), m = getMap(s.scen), k = K(...hex), ct = m.cities[k], notes = []; let mult = 1;
+    if (tgt) {
+      const armor = (TYPES[tgt.type].sym === 'arm'), soft = !armor && tgt.dig !== 'dug' && !ct;
+      if (sp.includes('Tank buster') && armor) { mult *= 1.4; notes.push(['Tank buster vs armor', 40]); }
+      if (sp.includes('Bunker buster') && (tgt.dig === 'dug' || ((s.camp || s.works || {}).forts || {})[k])) { mult *= 1.5; notes.push(['Bunker buster vs dug in', 50]); }
+      if (sp.includes('Strike fighter') && soft) { mult *= 1.2; notes.push(['Strike fighter vs soft target', 20]); }
+      if (sp.includes('Heavy bomber') && ct) { mult *= 1.2; notes.push(['Heavy bomber vs city', 20]); }
+    }
+    const t = (m.terr[k] || '.'), cover = ct ? 0.75 : tgt && tgt.dig === 'dug' ? 0.85 : (t === 'f' || t === 'h' || t === 'j' || t === 'm') ? 0.85 : 1;
+    if (cover < 1) { mult *= cover; notes.push(['Cover', Math.round((cover - 1) * 100)]); }
+    return { mult, notes };
+  }
   // preview of a bomber strike on a hex for the confirm window
   function bombOdds(s, hex, side, p) {
     const tgt = occMap(s).get(K(...hex)); if (!tgt || tgt.side === side) return null;
-    const att = p ? afBombA(p) : AF.bombA, dv = defense(s, tgt), ratio = att / Math.max(0.5, dv.d);
+    const sm = p ? afMult(s, p, tgt, hex) : { mult: 1, notes: [] }, att = Math.round((p ? afBombA(p) : AF.bombA) * sm.mult * 10) / 10, dv = defense(s, tgt), ratio = att / Math.max(0.5, dv.d);
     let col = 0; for (let i = 0; i < THR.length; i++) if (ratio >= THR[i]) col = i;
-    return { unit: tgt.id, att, def: dv.d, parts: dv.parts, col };
+    return { unit: tgt.id, att, def: dv.d, parts: dv.parts, col, spec: sm.notes };
   }
   // anti-aircraft batteries that cover the target hex
   const flakAt = (s, side, hex) => s.units.filter(g => g.side !== side && g.type === 'aaa' && dist([g.c, g.r], hex) <= AA_R);
@@ -5540,15 +5579,16 @@ const Engine = (() => {
     }
     // bomber: anti-aircraft guns that cover the target hit it for a step
     const gun = flakAt(s, side, hex)[0];
-    if (gun) {
+    if (gun && afSpecs(p).includes('Stealth') && roll(s) > 3) { log(s, 'move', `${p.name} slips past the anti-aircraft fire (stealth)`); }
+    else if (gun) {
       out.flak = { at: hex.slice(), by: [gun.c, gun.r], loss: 1 };
       noteAirLoss(s, side, hex);
       if (afHurt(s, side, p, 1, `hit by ${unitLabel(s, gun)}`)) { out.flak.dead = true; return out; }
     }
-    const k = K(...hex), tgt = occMap(s).get(k), W = s.camp || s.works, att = afBombA(p);
+    const k = K(...hex), tgt = occMap(s).get(k), W = s.camp || s.works, sm = afMult(s, p, tgt && tgt.side !== side ? tgt : null, hex), att = Math.round(afBombA(p) * sm.mult * 10) / 10;
     out.strike = { target: hex.slice(), mission: strat ? 'strat' : 'tac' };
     if (strat) {   // v0.58: strategic bombing of a city: it takes damage and, if it holds an airfield (not the capital), the airbase goes out of action
-      const ct = m.cities[k], sa = afStratA(p), def = 4 + 2 * flakAt(s, side, hex).length, ratio = sa / def;
+      const ct = m.cities[k], sa = Math.round(afStratA(p) * (afSpecs(p).includes('Heavy bomber') ? 1.3 : 1) * 10) / 10, def = 4 + 2 * flakAt(s, side, hex).length, ratio = sa / def;
       let col = 0; for (let i = 0; i < THR.length; i++) if (ratio >= THR[i]) col = i;
       const die = roll(s), res = BOMBARD[col][die - 1];
       out.strike = { ...out.strike, die, res, col, att: sa, def, city: ct.name, hit: res === 'B1' };
@@ -6097,7 +6137,9 @@ const Engine = (() => {
     // in the set-up phase only set-up actions and pre-battle orders (entrench, engineer and partisan work, hold fire) are allowed
     if (s.phase === 'setup' && !['spec_take', 'setup_place', 'setup_auto', 'setup_dig', 'setup_unplace', 'setupDone', 'entrench', 'work', 'hold', 'camo'].includes(a.t)) return { error: 'Finish the set-up first.' };
     if (s.collapse && s.collapse.ask && a.t !== 'collapse') return { error: 'The government must decide first: surrender or fight on.' };
+    const hk = apply.hook, pre = hk ? (() => { const u = a.unit != null ? byId(s, a.unit) : null; return { n: s.logN || 0, turn: s.turn, side: s.active, phase: s.phase, from: u ? [u.c, u.r] : null, uname: u ? (u.name || u.type) : null, utype: u ? u.type : null, steps: u ? u.steps : null }; })() : null;
     const r = applyCore(s, a);
+    if (hk) { try { hk(s, a, r, pre); } catch (e) { /* the game log must never break the game */ } }
     if (!r.error && s.phase === 'setup' && a.t === 'work') {
       // the set-up counts as one turn of work: one-turn jobs are done when the battle starts; forts still need another turn
       // v0.57: no instant completion: the job runs from the first turn like any other order (and is dropped if the engineer is moved away)
@@ -6884,7 +6926,7 @@ const Engine = (() => {
     return out;
   }
 
-  return { airHot, cbSupport, replayTrack, anyUnit, histOf, cow, AIRFRAMES, AF_ROSTER, afRoster, afRosterKey, afNum, afCur, afCan, afChart, afAirNum, afStratA, afMakeOffer, afStart, groundSight, carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
+  return { afSpecs, afMult, airHot, cbSupport, replayTrack, anyUnit, histOf, cow, AIRFRAMES, AF_ROSTER, afRoster, afRosterKey, afNum, afCur, afCan, afChart, afAirNum, afStratA, afMakeOffer, afStart, groundSight, carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -7514,7 +7556,7 @@ const AI = (() => {
   function bestAttack(s, side) {
     const P_ = PR;
     DESP = desperate(s, side);
-    let best = null;
+    let best = null; const cands = [];
     const myPos = s.units.filter(u => u.side === side).map(u => [u.c, u.r]);
     const occ = new Set(E.occMap(s).keys());
     for (const t of s.units.filter(u => u.side !== side)) {
@@ -7531,12 +7573,14 @@ const AI = (() => {
         if (!E.oddsFor(s, tk, mem.map(x => x.u.id)).valid) continue;
         const tired = AI_FLAGS.restTired && (s.camp || s.fatigue) ? mem.reduce((t, x) => t + ((x.u.fat || 0) >= 2 ? KN.tiredCost * (x.u.fat - 1) : 0), 0) : 0;
         const score = r.ev - mem.length * (DESP ? P_.unitCost * 0.3 : P_.unitCost) - tired;
+        if (depth === 0 && TR) { const c0 = { score: Math.round(score * 100) / 100, ev: Math.round(r.ev * 100) / 100, target: [t.c, t.r], tgt: t.name || t.type, attackers: mem.map(x => x.u.name || x.u.type) }; cands.push(c0); cands.sort((a, b) => b.score - a.score); if (cands.length > 3) cands.length = 3; }
         if (!best || score > best.score) best = { score, ev: r.ev, target: [t.c, t.r], attackers: mem.map(x => x.u.id) };
       }
     }
     // passive-streak relief: after two quiet turns the threshold eases so massed troops actually fight
     const idle = (PASSIVE[side] && PASSIVE[side].q >= 2) ? Math.min(PASSIVE[side].q - 1, 3) * 0.12 : 0;
     const th = DESP ? Math.min(P_.attackThresh, -0.1) : P_.attackThresh - idle;
+    note('attackChoice', { threshold: Math.round(th * 100) / 100, desperate: !!DESP, best: cands, result: best && best.score >= th ? 'attack' : best ? 'below threshold' : 'no eligible attack' });
     return best && best.score >= th ? best : null;
   }
   const PASSIVE = {};
@@ -7578,7 +7622,12 @@ const AI = (() => {
     let todo = [...plan.entries()];
     for (let round = 0; round < 3 && todo.length && !s.winner; round++) {
       const next = [];
-      for (const [id, k] of todo) { const r = doA({ t: 'move', unit: id, to: P(k) }); if (r.error) next.push([id, k]); if (s.winner) break; }
+      for (const [id, k] of todo) {
+        const u0 = E.byId(s, id), from = u0 ? [u0.c, u0.r] : null, foe0 = u0 ? s.units.filter(x => x.side !== side).reduce((m, x) => Math.min(m, E.dist([x.c, x.r], from)), 99) : 0;
+        const r = doA({ t: 'move', unit: id, to: P(k) }); if (r.error) next.push([id, k]);
+        if (u0 && depth === 0) { const to = P(k), foe1 = s.units.filter(x => x.side !== side).reduce((m, x) => Math.min(m, E.dist([x.c, x.r], to)), 99); note('move', { id, unit: u0.name || u0.type, type: u0.type, steps: u0.steps, from, to, stay: from[0] === to[0] && from[1] === to[1], foeDist: [foe0, foe1], round, refused: r.error || undefined }); }
+        if (s.winner) break;
+      }
       todo = next;
     }
     // everyone who stayed put digs in
@@ -7625,6 +7674,10 @@ const AI = (() => {
   }
 
   let depth = 0;
+  // v0.65: decision trace for the game log (only the real turn, never the lookahead simulations)
+  let TR = null;
+  const note = (k, o) => { if (TR && depth === 0) TR.push({ k, ...o }); };
+  const lvlName = () => Object.keys(PROFILES).find(n => PROFILES[n] === PR) || '?';
   function lookahead(v, side) {
     const cands = VARIANTS.map(vr => makePlan(v, side, vr));
     // drop duplicate plans
@@ -7632,7 +7685,7 @@ const AI = (() => {
     const uniq = [], seen = new Set();
     cands.forEach(p => { const k = keyOf(p); if (!seen.has(k)) { seen.add(k); uniq.push(p); } });
     if (uniq.length === 1) return uniq[0];
-    let best = null;
+    let best = null; const scores = [];
     depth++;
     try {
       for (const plan of uniq) {
@@ -7650,9 +7703,11 @@ const AI = (() => {
           tot += evaluate(s2, side);
         }
         const sc = tot / KN.samples;
+        scores.push({ plan: uniq.indexOf(plan), moves: plan.size, score: Math.round(sc * 100) / 100 });
         if (!best || sc > best.sc) best = { sc, plan };
       }
     } finally { depth--; }
+    note('lookahead', { variants: cands.length, distinct: uniq.length, scores, chosen: uniq.indexOf(best.plan), names: ['normal', 'cautious', 'aggressive'] });
     return best.plan;
   }
 
@@ -7706,8 +7761,10 @@ const AI = (() => {
       PR = PROFILES[(real.level && real.level[real.active]) || ENV.LEVEL || 'hard'] || PROFILES.hard;
       seed = (real.turn * 7919 + (real.active === 'B' ? 104729 : 0) + 17) | 0;
     }
+    if (depth === 0) { TR = []; api.lastTrace = TR; }
     const s = JSON.parse(JSON.stringify(real));
     const side = s.active, actions = [];
+    note('turn', { turn: s.turn, side, phase: s.phase, level: lvlName(), thresh: { attack: PR.attackThresh, plan: PR.planThresh, unitCost: PR.unitCost, danger: PR.dangerW }, passiveQuiet: (PASSIVE[side] || {}).q || 0 });
     const view = () => E.fogView(s, side); // the AI only knows what its side can see
     const doA = a => { const r = E.apply(s, a); if (!r.error) actions.push(a); return r; };
     if (s.winner) return actions;
@@ -7893,7 +7950,8 @@ const AI = (() => {
       else if (!ct && !(W && W.mines && W.mines[here])) doA({ t: 'work', unit: u.id, task: 'ied' });
     }
   }
-  return { takeTurn, PROFILES, _internals: { buildCtx, attackEV, hexScore } };
+  const api = { takeTurn, PROFILES, _internals: { buildCtx, attackEV, hexScore } };
+  return api;
 })();
 if (typeof module !== 'undefined') module.exports = AI;
 
@@ -8733,7 +8791,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.63.0', BUILD = '2026-12-03';
+  const VERSION = '0.65.0', BUILD = '2026-12-03';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -10125,6 +10183,12 @@ const TerrainArt = (() => {
       ${!mine.length && !ghosts.length ? '<li class="lost" style="grid-template-columns:1fr"><small>No enemy units in sight.</small></li>' : ''}</ul>
       ${lost.length ? `<h3 style="margin:14px 0 8px;font:600 13px/1 var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)">Destroyed · ${lost.length}</h3><ul class="forces">${lost.map(d => `<li class="lost">${miniCounter({ side: d.side, type: d.type, steps: 1, name: d.name, nat: d.nat }, 36)}<div><b>${esc(d.full || E.fullName(d.name) || E.TYPES[d.type].name)}</b><small>${esc(E.TYPES[d.type].name)} · lost on turn ${d.turn}</small></div><span class="st">Destroyed</span></li>`).join('')}</ul>` : ''}`;
   }
+  // v0.64: cumulative cost of the theater war: earlier battles (state.theater.war) plus this one
+  function warCost() {
+    const out = { A: {}, B: {} }, prev = (state.theater && state.theater.war) || {};
+    for (const sd of ['A', 'B']) { const cur = E.cow(state, sd); for (const k of Object.keys(cur)) out[sd][k] = (cur[k] || 0) + ((prev[sd] || {})[k] || 0); }
+    return out;
+  }
   function cowHTML() {
     const fm = n => Math.round(n).toLocaleString('en-US'), usd = m => m >= 1000 ? `$${(m / 1000).toFixed(1)} billion` : `$${fm(m)} million`;
     const A = E.cow(state, 'A'), B = E.cow(state, 'B'), tot = c => c.equip + c.infra, row = (l, f) => `<tr><td style="text-align:left">${l}</td><td>${f(A)}</td><td>${f(B)}</td></tr>`;
@@ -10132,6 +10196,14 @@ const TerrainArt = (() => {
       <table class="crt"><tr><th style="text-align:left"></th><th>${esc(sideOf('A').name)}</th><th>${esc(sideOf('B').name)}</th></tr>
       ${row('Troops killed', c => fm(c.killed))}${row('Troops wounded', c => fm(c.wounded))}${row('Aircraft lost', c => fm(c.planes))}${row('Civilians killed', c => fm(c.civK))}${row('Civilians injured', c => fm(c.civI))}${row('Infrastructure destroyed', c => usd(c.infra))}${row('Equipment lost', c => usd(c.equip))}${row('<b>Total cost</b>', c => `<b>${usd(tot(c))}</b>`)}</table>
       <p class="empty" style="margin-top:6px"><b>Both sides together:</b> ${fm(A.killed + B.killed)} killed, ${fm(A.wounded + B.wounded)} wounded, ${fm(A.civK + B.civK)} civilians killed, ${usd(tot(A) + tot(B))}.</p></div>`;
+    const hasWar = state.theater && state.theater.war;
+    if (hasWar) {
+      const W = warCost(), wt = c => c.equip + c.infra, wr = (l, f) => `<tr><td style="text-align:left">${l}</td><td>${f(W.A)}</td><td>${f(W.B)}</td></tr>`;
+      return cowH + `<div class="tblwrap"><h3>The whole war so far</h3><p class="empty" style="margin:0 0 6px">This battle and every earlier battle of the theater, added together.</p>
+      <table class="crt"><tr><th style="text-align:left"></th><th>${esc(sideOf('A').name)}</th><th>${esc(sideOf('B').name)}</th></tr>
+      ${wr('Troops killed', c => fm(c.killed))}${wr('Troops wounded', c => fm(c.wounded))}${wr('Aircraft lost', c => fm(c.planes))}${wr('Civilians killed', c => fm(c.civK))}${wr('Civilians injured', c => fm(c.civI))}${wr('Cost', c => usd(wt(c)))}</table>
+      <p class="empty" style="margin-top:6px"><b>Both sides together:</b> ${fm(W.A.killed + W.B.killed)} killed, ${fm(W.A.wounded + W.B.wounded)} wounded, ${fm(W.A.civK + W.B.civK)} civilians killed, ${usd(wt(W.A) + wt(W.B))}.</p></div>`;
+    }
     return cowH;
   }
   function chartsHTML() {
@@ -11333,7 +11405,7 @@ const TerrainArt = (() => {
     await wait(450);
     if (my !== aiToken) return;
     let actions = [];
-    try { actions = AI.takeTurn(state); } catch (e) { console.error(e); actions = [{ t: 'endTurn' }]; }
+    try { actions = AI.takeTurn(state); dlogAI(); } catch (e) { console.error(e); actions = [{ t: 'endTurn' }]; }
     const who = viewer();
     for (const a of actions) {
       if (my !== aiToken) return;
@@ -11427,7 +11499,7 @@ const TerrainArt = (() => {
   function applyBonus(g, side) {
     const sc2 = E.SCEN[g.scen], foe = E.other(side), occ = new Set(g.units.map(u => K(u.c, u.r)));
     g.vpBonus = { A: 0, B: 0 }; g.vpBonus[side] = bonusVP(g);
-    const cand = sc2.cities.filter(ct => g.owner[K(ct.c, ct.r)] === foe && !ct.cap && !occ.has(K(ct.c, ct.r)))
+    const cand = sc2.cities.filter(ct => g.owner[K(ct.c, ct.r)] === foe && !ct.cap && !ct.grp && !occ.has(K(ct.c, ct.r)))   // v0.64: never split a big city (San Francisco's three hexes) between the sides
       .sort((a, b) => E.fwd(sc2, foe, b.c, b.r) - E.fwd(sc2, foe, a.c, a.r));
     const ct = cand[0];
     if (ct) { g.owner[K(ct.c, ct.r)] = side; g.bonusCity = ct.name; }
@@ -11475,7 +11547,7 @@ const TerrainArt = (() => {
     const g = E.newGame(nx.t.maps[nx.i], seed(), { fog: state.fog, turns: E.turnsOf(state), kind: 'theater', density: state.density, carry });
     g.players = { ...state.players }; g.level = { ...(state.level || {}) };
     if (state.mode) { g.mode = state.mode; g.gid = state.gid; }
-    g.theater = { id: nx.t.id, i: nx.i, hist: [...(state.theater.hist || []), { map: state.scen, winner: state.winner.side || null, decisive: nx.decisive }] };
+    g.theater = { id: nx.t.id, i: nx.i, hist: [...(state.theater.hist || []), { map: state.scen, winner: state.winner.side || null, decisive: nx.decisive }], war: warCost() };   // v0.64: the Cost of War carries over
     if (nx.decisive) { const ct = applyBonus(g, state.winner.side); toast2(`Decisive victory: ${sideOf(state.winner.side).name} start with +${bonusVP(g)} VP${ct ? ` and ${ct.name}` : ''}.`); }
     if (met) for (const sd of ['A', 'B']) if (met[sd]) { g.vpBonus = g.vpBonus || { A: 0, B: 0 }; g.vpBonus[sd] += 1; }
     setState(g); persist();
@@ -11844,6 +11916,68 @@ const TerrainArt = (() => {
       <p style="margin:0;font-size:13.5px">${pickWho.A === 'ai' || pickWho.B === 'ai' ? 'Easy makes mistakes and leaves openings; Hard plays its best. The computer only sees what fog of war lets it see.' : ''}</p></div>`;
     row.innerHTML = `<button type="button" class="primary" data-nr="start">Start</button><button type="button" data-nr="back">‹ Back</button>`;
   }
+  // ---------- v0.65 game log: a detailed record of games against the computer, for improving its play ----------
+  // Keeps the current and the previous game only (localStorage). Every applied action of both sides, a snapshot at the start of every move,
+  // and the computer's own reasoning (AI.lastTrace). Menu > Game logs exports it.
+  const DLOG_KEY = 'hexfront.dlog.v1';
+  let dlogs = { cur: null, prev: null };
+  try { dlogs = JSON.parse(localStorage.getItem(DLOG_KEY) || 'null') || dlogs; } catch (e) { /* empty */ }
+  const dlogSave = () => { try { localStorage.setItem(DLOG_KEY, JSON.stringify(dlogs)); } catch (e) { try { dlogs.prev = null; localStorage.setItem(DLOG_KEY, JSON.stringify(dlogs)); } catch (e2) { /* storage full */ } } };
+  const vsAI = st => !!(st && st.players && (st.players.A === 'ai' || st.players.B === 'ai'));
+  function dlogOf(st) {
+    if (!vsAI(st)) return null;
+    if (!st.lid) st.lid = 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    if (!dlogs.cur || dlogs.cur.id !== st.lid) {
+      if (dlogs.cur && dlogs.cur.ev && dlogs.cur.ev.length) dlogs.prev = dlogs.cur;
+      const sc0 = E.SCEN[st.scen] || {};
+      dlogs.cur = { id: st.lid, meta: { game: 'HexFront', version: VERSION, scenario: st.scen, name: sc0.name || st.scen, kind: st.kind, theater: st.theater ? { id: st.theater.id, map: st.theater.i, hist: st.theater.hist } : null, players: st.players, level: st.level || null, fog: !!st.fog, turns: E.turnsOf(st), density: st.density || null, startedAt: new Date().toISOString(), startedAtTurn: st.turn, sides: { A: (sc0.sides || {}).A && sc0.sides.A.name, B: (sc0.sides || {}).B && sc0.sides.B.name }, note: st.turn > 1 ? 'Log began mid-game (loaded or resumed)' : '' }, ev: [], snaps: [], ai: [], result: null };
+      dlogSave();
+    }
+    return dlogs.cur;
+  }
+  function dlogSnap(st, L) {
+    const sc0 = E.SCEN[st.scen];
+    L.snaps.push({ T: st.turn, S: st.active, ph: st.phase, vp: { A: E.vp(st, 'A'), B: E.vp(st, 'B') }, cities: sc0.cities.map(c => [c.name, st.owner[K(c.c, c.r)] || null]), units: st.units.map(u => [u.id, u.side, u.type, u.name || '', u.c, u.r, u.steps, u.fat || 0, u.dig || null, u.oos ? 1 : 0, u.moved ? 1 : 0]), af: st.af ? { A: st.af.A.planes.map(p => [p.name, p.af, p.steps, p.fat || 0]), B: st.af.B.planes.map(p => [p.name, p.af, p.steps, p.fat || 0]), cap: st.af.cap } : null });
+  }
+  function dlogHook(st, a, r, pre) {
+    if (st !== state || r.error || !pre) return;
+    const L = dlogOf(st); if (!L) return;
+    const e = { T: pre.turn, S: pre.side, ph: pre.phase, a: a.t, who: st.players && st.players[pre.side] === 'ai' ? 'ai' : 'human' };
+    if (a.unit != null) { e.u = pre.uname; e.ut = pre.utype; e.uid = a.unit; }
+    if (a.t === 'move') { e.from = pre.from; e.to = r.to || a.to; e.steps = pre.steps; if (r.bumped) e.bumped = true; }
+    else if (a.t === 'attack') {
+      e.target = a.target; e.attackers = (a.attackers || []).map(id => { const u = E.byId(st, id); return u ? (u.name || u.type) : id; });
+      const lc = st.lastCombat; if (lc) e.res = { col: lc.col, die: lc.die, res: lc.res, base: lc.base, mult: lc.mult, att: lc.att, def: lc.def, defBase: lc.defBase, parts: lc.parts, vacated: lc.vacated, bombard: lc.bombard, city: lc.city };
+      if (r.flak) e.flak = r.flak; if (r.intercepted) e.intercepted = r.intercepted;
+    } else { const { t, ...rest } = a; if (Object.keys(rest).length) e.args = rest; if (r.strike) e.strike = r.strike; if (r.intercept) e.intercept = r.intercept; if (r.flak) e.flak = r.flak; }
+    const k = (st.logN || 0) - pre.n; if (k > 0) e.m = st.log.slice(-k).map(x => x.text);
+    L.ev.push(e);
+    if (a.t === 'endTurn' || a.t === 'setupDone' || a.t === 'collapse') { dlogSnap(st, L); dlogSave(); }
+    if (st.winner && !L.result) { L.result = { winner: st.winner.side || null, reason: st.winner.reason || '', turn: st.turn, vp: { A: E.vp(st, 'A'), B: E.vp(st, 'B') }, cost: st.cost || null }; dlogSnap(st, L); dlogSave(); }
+  }
+  E.apply.hook = dlogHook;
+  function dlogAI() {
+    const L = dlogOf(state); if (!L || !AI.lastTrace) return;
+    L.ai.push({ T: state.turn, S: state.active, trace: AI.lastTrace.slice(0, 400) }); AI.lastTrace = null;
+  }
+  function dlogNote(txt) { const L = state && vsAI(state) && dlogs.cur && dlogs.cur.id === state.lid ? dlogs.cur : null; if (L) L.ev.push({ T: state.turn, S: state.active, a: 'note', m: [txt] }); }
+  window.addEventListener('pagehide', () => { if (dlogs.cur) dlogSave(); });
+  const dlogText = L => JSON.stringify({ format: 'hexfront-game-log-1', how: 'ev = every applied action (T turn, S side, a action, m = engine log lines); snaps = full position at the start of each side\'s move; ai = the computer\'s decision trace per turn (move choices with distance to the nearest enemy, attack candidates with scores against the threshold, lookahead variant scores); result = final outcome.', ...L });
+  const dlogDesc = L => L ? `${esc(L.meta.name)} · ${L.meta.kind || ''} · ${L.meta.level ? 'AI ' + esc(Object.values(L.meta.level).join('/')) : ''} · ${L.snaps.length ? 'turn ' + L.snaps[L.snaps.length - 1].T : 'started'} · ${L.result ? (L.result.winner ? esc((L.meta.sides || {})[L.result.winner] || L.result.winner) + ' won' : 'draw') : 'in progress'} · ${Math.round(dlogText(L).length / 1024)} KB` : 'Nothing recorded yet';
+  function openLogs() {
+    const row = (k, nm) => { const L = dlogs[k]; return `<li><div><b>${nm}</b><small>${dlogDesc(L)}</small></div><button type="button" data-dl="dl:${k}" ${L ? '' : 'disabled'}>Download</button><button type="button" data-dl="sh:${k}" ${L ? '' : 'disabled'}>Share</button><button type="button" data-dl="cp:${k}" ${L ? '' : 'disabled'}>Copy</button></li>`; };
+    $('logList').innerHTML = row('cur', 'Current game') + row('prev', 'Previous game');
+    $('logDlg').showModal();
+  }
+  $('logList').addEventListener('click', async e => {
+    const b = e.target.closest('[data-dl]'); if (!b) return;
+    const [what, k] = b.dataset.dl.split(':'), L = dlogs[k]; if (!L) return;
+    const txt = dlogText(L), fname = `hexfront-log-${L.meta.scenario}-${(L.meta.startedAt || '').slice(0, 10)}.json`;
+    if (what === 'cp') { copy(txt); return; }
+    const file = new File([txt], fname, { type: 'application/json' });
+    if (what === 'sh' && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'HexFront game log' }); return; } catch (er) { if (er && er.name === 'AbortError') return; } }
+    const url = URL.createObjectURL(file), a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  });
   // Named save slots (campaigns span several sittings; scenarios can use them too).
   const SLOTS = 3, slotKey = i => `hexfront.slot${i}`;
   function openSlots() {
@@ -11870,6 +12004,7 @@ const TerrainArt = (() => {
   function seed() { try { return crypto.getRandomValues(new Int32Array(1))[0]; } catch (e) { return (Math.random() * 2 ** 31) | 0; } }
   function setState(s) {
     if (rp) { if (rp.timer) clearInterval(rp.timer); rp = null; document.body.classList.remove('replaying'); const rb = $('rpBar'); if (rb) rb.hidden = true; }
+    if (vsAI(s) && !s.lid) s.lid = 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     aiToken++; aiBusy = false; E.migrate(s); closeIntel(); closeAf(); closeViewMenu(); sideView = { unit: null, view: 'main' };
     state = s; sel = null; target = null; atk.clear(); info = null; undo = []; mode = null; pop = null; $('pop').classList.remove('show');
     staticFor = null; render();
@@ -12063,7 +12198,8 @@ const TerrainArt = (() => {
     const back = '<button type="button" class="dbtn back" data-af="view:main">‹ Go back</button>';
     if (afView === 'hist') return `<div class="ucard">${top}${back}${histHTML(p, true)}</div>`;
     if (afView === 'info') {
-      const rows = [['Airframe', fr.name], ['Squadron', p.full || p.name], ['Class', cls], ['Air', `${fmtN(E.afCur(p, 'a'))}${E.afCur(p, 'a') !== fr.a ? ` (base ${fr.a})` : ''}`], ['Tactical', `${fmtN(E.afCur(p, 't'))} (bombs troops)`], ['Strategic', `${fmtN(E.afCur(p, 's'))} (bombs cities and airbases)`], ['Steps', `${p.steps} of 2${rest ? '' : ': flying at half numbers'}`], ['Fatigue', FAT_TXT[fat]], ['Experience', `${E.AF_LVL[lvl]} · ${p.xp || 0} xp${nx ? ` (${nx} for the next rank)` : ''}`], ['Can fly', [E.afCan(p, 'cap') ? 'patrols' : '', E.afCan(p, 'tac') ? 'troop bombing' : '', E.afCan(p, 's') ? 'city bombing' : ''].filter(Boolean).join(', ') || 'nothing']];
+      const SPECN = { 'Tank buster': '+40% vs armor', 'Bunker buster': '+50% vs entrenched or fortified', 'Strike fighter': '+20% vs soft targets', 'Heavy bomber': '+30% vs cities', 'Stealth': 'flak hits only half the time' }, specs = E.afSpecs(p);
+      const rows = [['Airframe', fr.name], ['Squadron', p.full || p.name], ['Class', cls], ...(specs.length ? [['Specialty', specs.map(x => `${x} (${SPECN[x]})`).join(', ')]] : []), ['Air', `${fmtN(E.afCur(p, 'a'))}${E.afCur(p, 'a') !== fr.a ? ` (base ${fr.a})` : ''}`], ['Tactical', `${fmtN(E.afCur(p, 't'))} (bombs troops)`], ['Strategic', `${fmtN(E.afCur(p, 's'))} (bombs cities and airbases)`], ['Steps', `${p.steps} of 2${rest ? '' : ': flying at half numbers'}`], ['Fatigue', FAT_TXT[fat]], ['Experience', `${E.AF_LVL[lvl]} · ${p.xp || 0} xp${nx ? ` (${nx} for the next rank)` : ''}`], ['Can fly', [E.afCan(p, 'cap') ? 'patrols' : '', E.afCan(p, 'tac') ? 'troop bombing' : '', E.afCan(p, 's') ? 'city bombing' : ''].filter(Boolean).join(', ') || 'nothing']];
       return `<div class="ucard">${top}${back}<ul class="uc-rows">${rows.map(([x, y]) => `<li><span>${esc(x)}</span><span>${esc(y)}</span></li>`).join('')}</ul><p class="note">The three numbers are Air - Tactical - Strategic. Air decides dogfights and patrols; Tactical hits troops; Strategic hits cities. A rested plane flies a sortie, tires, and is grounded when exhausted.</p></div>`;
     }
     if (afView.startsWith('order:')) {
@@ -12135,7 +12271,8 @@ const TerrainArt = (() => {
       const guns = E.flakAt(V(), side, [c, r]), capHit = E.capHit(V(), side, [c, r], kc);
       if (bo && !capHit) odds = `<div class="cf-odds"><div class="cf-row">${miniCounter(tu, 40)}<div><b>${E.COLS[bo.col]}</b><small>Bombs ${fmtN(bo.att)} against defense ${fmtN(bo.def)}${bo.parts.length ? ` (${bo.parts.map(p => `${esc(p.what)} +${p.pct}%`).join(', ')})` : ''}. A hit costs a step; entrenchment is destroyed either way.</small></div></div>${crtCells(E.BOMBARD, bo.col)}</div>`;
       else if (tu && tu.type === 'unk') odds += '<p class="why">Unidentified unit: the odds are unknown.</p>';
-      if (guns.length) odds += '<p class="why">Enemy anti-aircraft guns cover the target: the plane will lose a step.</p>';
+      if (bo && !capHit && bo.spec && bo.spec.length) odds += `<p class="small">${bo.spec.map(x => `${esc(x[0])} ${x[1] > 0 ? '+' : ''}${x[1]}%`).join(' · ')}</p>`;
+      if (guns.length) odds += E.afSpecs(q).includes('Stealth') ? '<p class="why">Enemy anti-aircraft guns cover the target: a stealth plane has an even chance of slipping past them; otherwise it loses a step.</p>' : '<p class="why">Enemy anti-aircraft guns cover the target: the plane will lose a step.</p>';
       if (capHit) odds += `<p class="why">The target is under an enemy air patrol${capHit.cap.af ? ` (${esc(E.AIRFRAMES[capHit.cap.af].name)})` : ''}: an air battle, and the bombs are not dropped. The outcome depends on planes you cannot see, so there are no odds.</p>`;
     }
     el.innerHTML = `<h3>${kind === 'afcap' ? 'Fly combat air patrol?' : kind === 'afstrat' ? 'Launch strategic bombing?' : 'Launch tactical bombing?'}</h3><p>${what}</p>${odds}<div class="ibtns"><button type="button" class="dbtn" data-cf="no">Cancel</button><button type="button" class="primary" data-cf="yes">Launch</button></div>`;
@@ -12382,7 +12519,7 @@ const TerrainArt = (() => {
       if (showIntel || intelOpen) { closeIntel(); showIntel = false; if (mode === 'intel') mode = null; }
       else openIntel();
     }
-    else if (t === 'undo') { if (undo.length && !aiBusy) { { const keep = state.rp; state = JSON.parse(undo.pop()); if (keep) state.rp = keep; } sel = null; closePop(); persist(); } }
+    else if (t === 'undo') { if (undo.length && !aiBusy) { { const keep = state.rp, keepL = state.lid; dlogNote('undo'); state = JSON.parse(undo.pop()); if (keepL) state.lid = keepL; if (keep) state.rp = keep; } sel = null; closePop(); persist(); } }
     else if (t === 'air') { if (afOpen || mode === 'afcap' || mode === 'afbomb' || mode === 'afstrat') { closeAf(); if (mode === 'afcap' || mode === 'afbomb' || mode === 'afstrat') mode = null; } else openAf(); }
     else if (t === 'maponly') { mapOnly = !mapOnly; closePop(); }
     render();
@@ -12438,6 +12575,7 @@ const TerrainArt = (() => {
     else if (what === 'rules') { $('rulesBody').innerHTML = rulesHTML(); $('rulesDlg').showModal(); }
     else if (what === 'tex') { useTex = !useTex; try { localStorage.setItem('hexfront.tex', useTex ? '1' : '0'); } catch (er) { /* ignore */ } renderStatic(); render(); }
     else if (what === 'slots') openSlots();
+    else if (what === 'logs') openLogs();
     else if (what === 'brief') openBrief(true);
     else if (what === 'layout') { if (mode === 'layout') layDone(); else layStart(); render(); }
   });
