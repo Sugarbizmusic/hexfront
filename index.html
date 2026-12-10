@@ -8791,7 +8791,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.65.0', BUILD = '2026-12-03';
+  const VERSION = '0.65.1', BUILD = '2026-12-03';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -12089,6 +12089,8 @@ const TerrainArt = (() => {
   svg.addEventListener('pointercancel', e => { clearTimeout(lpT); endPointer(e); layDrag = null; down = null; svg.classList.remove('panning'); });
   svg.addEventListener('pointermove', e => {
     if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    // v0.65.1: a mouse button released outside the map (or a lost pointerup) must never leave the map stuck in drag mode
+    if (e.pointerType === 'mouse' && e.buttons === 0 && (down || pinch || pts.size)) { clearTimeout(lpT); pts.clear(); pinch = null; if (down) { down = null; svg.classList.remove('panning'); } }
     if (suDrag) return;
     if (layDrag) { if (!layDrag.moved && Math.hypot(e.clientX - layDrag.x, e.clientY - layDrag.y) > 8) { layDrag.moved = true; svg.style.cursor = 'grabbing'; } return; }
     if (pinch && pts.size === 2) {
@@ -12123,6 +12125,7 @@ const TerrainArt = (() => {
   });
   svg.addEventListener('pointerup', e => {
     clearTimeout(lpT);
+    if (e.pointerType === 'mouse') pts.clear();
     if (endPointer(e) || pts.size) return;
     if (suDrag) { down = null; return; }
     if (layDrag) {
@@ -12137,7 +12140,9 @@ const TerrainArt = (() => {
     }
     down = null; svg.classList.remove('panning');
   });
-  svg.addEventListener('lostpointercapture', e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; });
+  svg.addEventListener('lostpointercapture', e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (e.pointerType === 'mouse' && down) { down = null; svg.classList.remove('panning'); } });
+  window.addEventListener('blur', () => { pts.clear(); pinch = null; down = null; svg.classList.remove('panning'); });
+  document.addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && down && !svg.contains(e.target)) { pts.clear(); down = null; svg.classList.remove('panning'); } });
   // iOS: never zoom the whole page (pinch zooms the map instead)
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
   let lastTouchEnd = 0;
