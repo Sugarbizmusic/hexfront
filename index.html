@@ -8791,7 +8791,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.65.2', BUILD = '2026-12-03';
+  const VERSION = '0.65.3', BUILD = '2026-12-03';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -10294,9 +10294,11 @@ const TerrainArt = (() => {
     if (!staticFor || staticFor.split('|')[0] !== state.scen) { renderStatic(); smartFit(); $('charts').innerHTML = chartsHTML(); }
     else if (!(staticFor || '').startsWith(state.scen + '|' + themeKey() + '|' + useTex + '|')) renderStatic();
     { const cb = $('cowbox'); if (cb && state) cb.innerHTML = cowHTML(); }
-    renderDyn(); renderStatus(); renderObjectives(); renderDetail(); renderCombat(); renderForces();
-    if (pop) renderPop();
-    layPanel(); setupPanel(); if (afOpen) renderAf();
+    // v0.65.2: one failing panel must not stop the rest of the screen (or the computer's turn): each part is guarded and the first error is kept for the game log
+    const g = (nm, f) => { try { f(); } catch (e) { console.error('render ' + nm, e); if (!render.err) { render.err = nm + ': ' + (e && e.message); try { dlogNote('render error ' + render.err + ' ' + String(e && e.stack).split('\n').slice(0, 3).join(' | ')); } catch (x) { /* ignore */ } } } };
+    g('dyn', renderDyn); g('status', renderStatus); g('objectives', renderObjectives); g('detail', renderDetail); g('combat', renderCombat); g('forces', renderForces);
+    if (pop) g('pop', renderPop);
+    g('panel', () => { layPanel(); setupPanel(); if (afOpen) renderAf(); });
   }
 
   // ---------- trays (phones) ----------
@@ -11401,7 +11403,25 @@ const TerrainArt = (() => {
 
   // ---------- computer player ----------
   const wait = ms => new Promise(res => setTimeout(res, ms));
+  // v0.65.2: the computer's turn can never leave the game spinning: an error ends its turn, and a stall watchdog (no progress and no player activity for 40 s) does the same
+  let aiTick = Date.now();
+  ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { aiTick = Date.now(); }, true));
+  setInterval(() => {
+    if (!aiBusy || !state || Date.now() - aiTick < 40000 || document.querySelector('dialog[open]') || $('cover').classList.contains('show')) return;
+    console.error('AI watchdog: no progress'); dlogNote('AI watchdog: no progress for 40 s, turn ended');
+    aiToken++; aiBusy = false; aiTick = Date.now();
+    if (!state.winner && isAI(state.active)) { try { E.apply(state, { t: 'endTurn' }); } catch (e) { /* ignore */ } }
+    persist(); render(); toast('The computer stalled, so its turn was ended.');
+    if (!state.winner && isAI(state.active)) setTimeout(runAI, 300);
+  }, 5000);
   async function runAI() {
+    try { await runAI0(); } catch (e) {
+      console.error('AI turn error', e); try { dlogNote('AI turn error ' + (e && e.message) + ' ' + String(e && e.stack).split('\n').slice(0, 4).join(' | ')); } catch (x) { /* ignore */ }
+      aiBusy = false; aiToken++;
+      if (state && !state.winner && isAI(state.active)) { try { E.apply(state, { t: 'endTurn' }); } catch (x) { /* ignore */ } persist(); try { render(); } catch (x) { /* ignore */ } toast('The computer hit an error, so its turn was ended.'); if (isAI(state.active)) setTimeout(runAI, 300); }
+    }
+  }
+  async function runAI0() {
     if (aiBusy || !state || state.winner || !isAI(state.active)) return;
     const my = ++aiToken;
     skipReports = false;
@@ -11413,6 +11433,7 @@ const TerrainArt = (() => {
     const who = viewer();
     for (const a of actions) {
       if (my !== aiToken) return;
+      aiTick = Date.now();
       // under fog, the human only sees what their units can see
       const seen = a.t !== 'recon' && (!state.fog || !who || (a.t === 'attack' ? E.visibleHexes(state, who).has(K(...a.target)) : a.t === 'move' ? E.visibleHexes(state, who).has(K(...a.to)) : true));
       if (a.t === 'attack') {
@@ -12722,7 +12743,7 @@ const TerrainArt = (() => {
   function bootFallback(raw, why) {
     setAside(raw, why);
     try { setState(freshGame()); } catch (e) { console.error(e); }
-    setTimeout(() => toast('Your last game could not be opened, so a new game was started.'), 300);
+    setTimeout(() => toast('Your last game could not be opened (' + String(why && why.message || why).slice(0, 80) + '), so a new game was started. Send me the error text.'), 300);
   }
   function start(data) {
     placePanels();
