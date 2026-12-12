@@ -4432,6 +4432,8 @@ const Engine = (() => {
   // Saves made before v0.48 hold experience on the old 4-rank scale.
   function migrate(s) {
     if (!s) return s;
+    // v0.65.3: games saved after an Undo (v0.61-0.65.2) lost their replacement points; give them back at zero so the game opens and runs
+    if (s.camp && !s.camp.rp) s.camp.rp = { A: 0, B: 0 };
     // saves from before v0.49: the old air force (wings, airfields, missions, air cavalry, SAMs) gives way to the Airforce sorties
     const sc = SCEN[s.scen];
     if (sc && (s.wings || ((sc.theaterMap || sc.campaign) && !s.af))) {
@@ -8791,7 +8793,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.65.3', BUILD = '2026-12-03';
+  const VERSION = '0.65.4', BUILD = '2026-12-03';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -9787,7 +9789,9 @@ const TerrainArt = (() => {
     return `${pills}<div class="order" role="tabpanel"><b class="otitle">${esc(cur.title)}</b><p>${cur.text}</p>${btn}${cur.why ? `<p style="color:var(--signal)">${esc(cur.why)}</p>` : ''}</div>`;
   }
   // Would this order be accepted? Tried on a copy of the game; returns the refusal, or ''.
-  function tryAct(a) { const c = JSON.parse(JSON.stringify(state, (k, v) => k === 'rp' ? undefined : v)); const r = E.apply(c, a); return r.error || ''; }
+  // v0.65.3: drop only the top-level replay data. The old filter matched every key called 'rp' and so also cut the campaign's replacement points (camp.rp) out of undo snapshots
+  function noRp(st) { return JSON.stringify(st, function (k, v) { return k === 'rp' && this === st ? undefined : v; }); }
+  function tryAct(a) { const c = JSON.parse(noRp(state)); const r = E.apply(c, a); return r.error || ''; }
   const fmtN = n => (Math.round(n * 10) / 10).toString();
   function statsHTML(f, base, dv) {
     const st = (lbl, val, b) => `<div><small>${lbl}</small><b class="${val < b ? 'down' : val > b ? 'up' : ''}">${fmtN(val)}</b></div>`;
@@ -10336,7 +10340,7 @@ const TerrainArt = (() => {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); return; } catch (e) { /* try to make room */ }
     try { localStorage.removeItem(SAVE_KEY + '.broken'); localStorage.removeItem('hexfront.dlog.v1'); } catch (e) { /* ignore */ }
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); return; } catch (e) { /* still full */ }
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(st, (k, v) => k === 'rp' ? undefined : v)); } catch (e) { if (!persist.warned) { persist.warned = true; setTimeout(() => { try { toast('Could not save the game: device storage is full. Delete old save slots.'); } catch (x) { /* ignore */ } }, 0); } }
+    try { localStorage.setItem(SAVE_KEY, noRp(st)); } catch (e) { if (!persist.warned) { persist.warned = true; setTimeout(() => { try { toast('Could not save the game: device storage is full. Delete old save slots.'); } catch (x) { /* ignore */ } }, 0); } }
   }
   // v0.65.2: a background lifecycle save only runs if this tab was the last one to write; an older tab left open can no longer overwrite a newer game
   const TAB = Math.random().toString(36).slice(2);
@@ -10752,7 +10756,7 @@ const TerrainArt = (() => {
 
   function act(a) {
     if (rp) { toast('You are watching a replay: go back to the game first.'); return { error: 'replay' }; }
-    const before = JSON.stringify(state, (k, v) => k === 'rp' ? undefined : v);
+    const before = noRp(state);
     const seenFoe = () => { if (!state.fog || a.t !== 'move') return null; const vh = E.visibleHexes(state, state.active); return new Set(state.units.filter(x => x.side !== state.active && vh.has(K(x.c, x.r))).map(x => x.id)); };
     const foe0 = seenFoe();
     const r = E.apply(state, a);
