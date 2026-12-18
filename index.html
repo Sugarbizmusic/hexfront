@@ -5833,9 +5833,12 @@ const Engine = (() => {
       if (u.side !== s.active || u.attacked || u.fixed || (u.sea && !isShip(u)) || u.tr === 'load' || !(factors(s, u).a || (u.type === 'hq' && tgt.type === 'par'))) return false;
       const d = dist([u.c, u.r], [tgt.c, tgt.r]), t = TYPES[u.type];
       if (isSub(u) && !tgt.sea) return false;   // submarines only attack ships
-      if (isSub(tgt) && !isShip(u) && t.sym !== 'hel') return false;   // a submerged boat is out of reach of guns, missiles and drones
+      if (isSub(tgt) && !isShip(u) && !(t.sym === 'hel' && !tgt.dive)) return false;   // a submerged boat is out of reach of guns, missiles and drones
       if (tgt.sea && !(t.ship || t.range || t.sym === 'hel' || t.sym === 'drn')) return false;   // only guns, missiles, drones, helicopters and ships reach a ship
-      if (isShip(u)) return d >= 1 && d <= t.range && (!isSub(tgt) || d === 1 || u.type === 'dd' || u.type === 'ddg' || u.type === 'ffg');
+      if (isShip(u)) {
+        if (isSub(tgt) && tgt.dive) return d >= 1 && d <= t.range && (u.type === 'dd' || u.type === 'ddg' || u.type === 'ffg');   // v0.70.2: only depth-charge ships hit a submerged boat
+        return d >= 1 && d <= t.range;   // a surfaced boat can be shot by any ship in range
+      }
       if (u.hold || cbActive(s, u) || camoBusy(s, u) || (t.sym === 'hel' && enemyNext(s, u)) || (t.sym === 'drn' && (u.struck || 0) >= droneStrikes(s, u))) return false;   // attack drones on Hold fire stay out; none left this turn
       return t.sym === 'hel' ? d <= heloRange(s, u) : (d === 1 || (t.sym === 'drn' ? droneCan(s, u, [tgt.c, tgt.r]) : (t.range && d <= t.range)));
     }).map(u => u.id);
@@ -5900,6 +5903,7 @@ const Engine = (() => {
   function loseStep(s, u) {
     cowLoss(s, u);
     u.steps -= 1;
+    if (isSub(u) && u.steps > 0) { delete u.dive; u.nodive = true; }   // v0.70.2: a hit boat surfaces and cannot dive until repaired
     if (s.camp) s.camp.lost[u.side]++;
     if (u.steps <= 0) {
       if (s.camp && u.type === 'hq') s.camp.hqBack.push({ side: u.side, type: u.type, name: u.name, turn: s.turn + 2 });
@@ -6832,7 +6836,7 @@ const Engine = (() => {
           if (cur >= RPT) return { error: `Only ${RPT} units a turn can take replacements.` };
           rt[u.side] = { t: s.turn, n: cur + 1 };
         }
-        u.steps = isShip(u) ? TYPES[u.type].steps : 2; u.moved = true; u.mvd = true;
+        u.steps = isShip(u) ? TYPES[u.type].steps : 2; delete u.nodive; u.moved = true; u.mvd = true;
         log(s, 'move', `${unitLabel(s, u)} ${isShip(u) ? 'repaired in port' : 'brought back to strength'}`);
         return { ok: true };
       }
@@ -7060,6 +7064,7 @@ const Engine = (() => {
         if (s.pending) return { error: 'Finish the advance after combat first.' };
         if (!!u.dive === dive) return { error: dive ? 'It is already submerged.' : 'It is already on the surface.' };
         if (u.steps < 1) return { error: 'That boat is lost.' };
+        if (dive && u.nodive) return { error: 'A damaged submarine cannot dive until it is repaired in port.' };
         if (dive) u.dive = true; else delete u.dive;
         log(s, 'move', `${unitLabel(s, u)} ${dive ? 'submerges' : 'surfaces'}`);
         return { ok: true };
@@ -7142,7 +7147,7 @@ const Engine = (() => {
     return out;
   }
 
-  return { SEA, subHidden, SUB_DET, carrierOf, cvLeft, isShip, isSub, seaZoc, seaSet, portCities, loadInfo, landHexes, seaMoves, afSpecs, afMult, airHot, cbSupport, replayTrack, anyUnit, histOf, cow, AIRFRAMES, AF_ROSTER, afRoster, afRosterKey, afNum, afCur, afCan, afChart, afAirNum, afStratA, afMakeOffer, afStart, groundSight, carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
+  return { SEA, loseStep, subHidden, SUB_DET, carrierOf, cvLeft, isShip, isSub, seaZoc, seaSet, portCities, loadInfo, landHexes, seaMoves, afSpecs, afMult, airHot, cbSupport, replayTrack, anyUnit, histOf, cow, AIRFRAMES, AF_ROSTER, afRoster, afRosterKey, afNum, afCur, afCan, afChart, afAirNum, afStratA, afMakeOffer, afStart, groundSight, carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -9150,7 +9155,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.70.1', BUILD = '2026-12-17';
+  const VERSION = '0.70.2', BUILD = '2026-12-17';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
