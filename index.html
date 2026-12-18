@@ -604,6 +604,15 @@ button.wide { width: 100%; padding: 13px 12px; border-radius: 8px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .rpbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: min(560px, calc(100% - 20px)); background: #23271fee; border: 1px solid #5a5f4d; border-radius: 10px; padding: 8px 10px; z-index: 30; box-shadow: 0 4px 18px #0008; }
 .rpbar[hidden] { display: none; }
+.pbbar { width: min(620px, calc(100% - 20px)); }
+.pbbar input[type=range] { width: 100%; }
+.pbbar .rpbtns { flex-wrap: wrap; }
+.pbrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; margin-top: 6px; }
+.pbrow select { font: inherit; }
+.pblog { margin: 6px 0 0; padding: 6px 8px; list-style: none; max-height: 96px; overflow: auto; background: #0003; border-radius: 6px; font-size: 12.5px; }
+.pblog li { padding: 1px 0; }
+.pbwarn { margin-top: 6px; font-size: 12px; color: #ffcf8a; }
+.btnlike { display: inline-block; padding: 9px 14px; border: 1px solid var(--line, #555); border-radius: 8px; cursor: pointer; }
 .rpbar .rptop { display: flex; justify-content: space-between; gap: 10px; font: 600 14px var(--ui); margin-bottom: 4px; }
 .rpbar .rptop span { opacity: .75; font-weight: 500; }
 .rpbar input[type=range] { width: 100%; }
@@ -677,6 +686,8 @@ body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
     <button type="button" data-menu="rules">Rules and tables <small>Full rules, terrain, combat results</small></button>
     <button type="button" data-menu="slots">Save and load <small>Three save slots on this device</small></button>
     <button type="button" data-menu="logs">Game logs <small>Detailed record of games against the computer, to send for analysis</small></button>
+    <button type="button" data-menu="exppb">Export playback <small>Save this game's moves to watch later or send for analysis</small></button>
+    <button type="button" data-menu="playpb">Playback player <small>Watch a saved game back, move by move</small></button>
     <button type="button" data-menu="brief">Turn briefing <small>This turn's staff report</small></button>
     <button type="button" data-menu="tex">Terrain textures <small id="texState"></small></button>
     <button type="button" data-menu="layout" id="menuLayout">Layout editor <small>Rearrange your units before the battle starts</small></button>
@@ -690,6 +701,13 @@ body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
   <p>A detailed record of every move of your games against the computer, with the computer's reasoning. Only the current and the previous game are kept. Download or share a log to have it analyzed.</p>
   <ul class="slots" id="logList"></ul>
   <div class="row"><button type="button" class="primary" data-close>Close</button></div>
+</div></dialog>
+<dialog id="pbDlg"><div class="dlg">
+  <h2>Playback player</h2>
+  <p>Watch a game back move by move. Pick a recent game from this device, or open a playback file you saved earlier.</p>
+  <ul class="slots" id="pbList"></ul>
+  <p class="small" id="pbErr" style="color:#ff9b8a"></p>
+  <div class="row"><label class="filebtn"><input type="file" id="pbFile" accept=".json,application/json" hidden><span class="btnlike">Open a playback file…</span></label><button type="button" class="primary" data-close>Close</button></div>
 </div></dialog>
 <dialog id="slotDlg"><div class="dlg">
   <h2>Save and load</h2>
@@ -6452,6 +6470,7 @@ const Engine = (() => {
     if (s.phase === 'setup' && !['spec_take', 'setup_place', 'setup_auto', 'setup_dig', 'setup_unplace', 'setupDone', 'entrench', 'work', 'hold', 'camo'].includes(a.t)) return { error: 'Finish the set-up first.' };
     if (s.collapse && s.collapse.ask && a.t !== 'collapse') return { error: 'The government must decide first: surrender or fight on.' };
     const hk = apply.hook, pre = hk ? (() => { const u = a.unit != null ? byId(s, a.unit) : null; return { n: s.logN || 0, turn: s.turn, side: s.active, phase: s.phase, from: u ? [u.c, u.r] : null, uname: u ? (u.name || u.type) : null, utype: u ? u.type : null, steps: u ? u.steps : null }; })() : null;
+    if (apply.before) { try { apply.before(s, a); } catch (e) { /* the playback recorder must never break the game */ } }
     const r = applyCore(s, a);
     if (hk) { try { hk(s, a, r, pre); } catch (e) { /* the game log must never break the game */ } }
     if (!r.error && s.phase === 'setup' && a.t === 'work') {
@@ -9304,7 +9323,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.73.8', BUILD = '2026-12-18';
+  const VERSION = '0.74.0', BUILD = '2026-12-18';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -9350,6 +9369,7 @@ const TerrainArt = (() => {
   const waiting = () => state && state.mode === 'email' && !state.winner && mySide() && mySide() !== state.active;
   function viewer() {
     if (!state) return null;
+    if (rp && rp.pb) return rp.who === 'all' ? null : rp.who;
     if (state.mode === 'email' && mySide()) return mySide();
     const humans = ['A', 'B'].filter(s => !isAI(s));
     if (humans.length === 1) return humans[0];
@@ -9357,7 +9377,7 @@ const TerrainArt = (() => {
     return state.active;
   }
   // once the game is over the fog lifts: every unit is shown as it really is
-  const V = () => (viewer() && !state.winner && mode !== 'layout' && (state.fog || state.units.some(q => E.TYPES[q.type].hides)) ? E.fogView(state, viewer()) : state);
+  const V = () => (viewer() && (!state.winner || (rp && rp.pb)) && mode !== 'layout' && (state.fog || (rp && rp.pb) || state.units.some(q => E.TYPES[q.type].hides)) ? E.fogView(state, viewer()) : state);
 
   // ---------- icons ----------
   const ic = d => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -12269,7 +12289,7 @@ const TerrainArt = (() => {
       cover(`<div class="kicker">${esc(nx.t.name)}</div>${side ? `<div class="flagbig">${flagSVG(w.side, true)}</div>` : ''}<h2>${side ? esc(side.name) + ' win' : 'Draw'}</h2><p>${esc(w.reason)}. Final score ${E.vp(state, 'A')}–${E.vp(state, 'B')}.</p>
         ${theaterLadder(nx.t, nx.over ? state.theater.i : nx.i)}<p class="news" style="text-align:left">${esc(newsStory(nx))}</p>${warWon}${state.secret ? '<p class="small">' + ['A', 'B'].map(sd => { const r = secretResult(sd); return `<b>${esc(sideOf(sd).short || sideOf(sd).name)} secret orders:</b> ${esc(r.text)} <b>${r.met ? 'Achieved.' : 'Not achieved.'}</b>`; }).join('<br>') + '</p>' : ''}${w.surrender ? '<p class="small">The government surrendered; the war moves on without further fighting.</p>' : ''}
         <div class="row" style="justify-content:center"><button type="button" data-cv="cowrev">Review cost of war</button><button type="button" data-cv="toprev">Review your top units</button></div>
-        <div class="row">${nx.over ? '' : '<button type="button" class="primary" data-cv="carry">Choose veterans</button>'}<button type="button"${nx.over ? ' class="primary"' : ''} data-cv="new">New game</button><button type="button" data-cv="start">View the map</button>${rpFrames() > 1 ? '<button type="button" data-cv="rewatch">Rewatch the battle</button>' : ''}</div>`);
+        <div class="row">${nx.over ? '' : '<button type="button" class="primary" data-cv="carry">Choose veterans</button>'}<button type="button"${nx.over ? ' class="primary"' : ''} data-cv="new">New game</button><button type="button" data-cv="start">View the map</button><button type="button" data-cv="exppb">Export playback</button>${rpFrames() > 1 ? '<button type="button" data-cv="rewatch">Rewatch the battle</button>' : ''}</div>`);
       return;
     }
     cover(`<div class="kicker">Game over</div>${side ? `<div class="flagbig">${flagSVG(w.side, true)}</div>` : ''}<h2>${side ? esc(side.name) + ' win' : 'Draw'}</h2><p>${esc(w.reason)}. Final score ${E.vp(state, 'A')}–${E.vp(state, 'B')} VP.</p>
@@ -12559,13 +12579,121 @@ const TerrainArt = (() => {
     if (a.t === 'endTurn' || a.t === 'setupDone' || a.t === 'collapse') { dlogSnap(st, L); dlogSave(); }
     if (st.winner && !L.result) { L.result = { winner: st.winner.side || null, reason: st.winner.reason || '', turn: st.turn, vp: { A: E.vp(st, 'A'), B: E.vp(st, 'B') }, cost: st.cost || null }; dlogSnap(st, L); dlogSave(); }
   }
-  E.apply.hook = dlogHook;
   function dlogAI() {
     const L = dlogOf(state); if (!L || !AI.lastTrace) return;
     L.ai.push({ T: state.turn, S: state.active, trace: AI.lastTrace.slice(0, 400) }); AI.lastTrace = null;
   }
   function dlogNote(txt) { const L = state && vsAI(state) && dlogs.cur && dlogs.cur.id === state.lid ? dlogs.cur : null; if (L) L.ev.push({ T: state.turn, S: state.active, a: 'note', m: [txt] }); }
   window.addEventListener('pagehide', () => { if (dlogs.cur) dlogSave(); });
+  // ---------- v0.74 playback: every applied action is recorded; Menu > Export playback saves it, Menu > Playback player watches one ----------
+  // A playback = the game's starting state (JSON) + the ordered list of actions applied to it (the engine is deterministic: same state, same actions, same game).
+  // Recorded for every game (human or computer), current + previous kept in IndexedDB. The file holds meta (players, AI level, version, result) and 'segs' (one per map; a theater has several).
+  let recs = { cur: null, prev: null }, recSaveT = 0, recState = null;
+  idbOpen().then(db => { const q = db.transaction('kv').objectStore('kv').get('rec'); q.onsuccess = () => { const v = q.result; if (!v) return; if (!recs.cur) recs = v; else if (v.cur && recs.cur.id === v.cur.id) { /* same game, ours is newer */ } else if (!recs.prev && v.cur) recs.prev = v.cur; }; }).catch(() => { /* no storage: recording just stays in memory */ });
+  const recSave = (now) => { clearTimeout(recSaveT); const go = () => { idbOpen().then(db => { db.transaction('kv', 'readwrite').objectStore('kv').put(JSON.parse(JSON.stringify(recs)), 'rec'); }).catch(() => { /* ignore */ }); }; if (now) go(); else recSaveT = setTimeout(go, 1500); };
+  const recSideName = sd => { try { const x = sideOf(sd); return x.short || x.name; } catch (e) { return sd; } };
+  function recMeta(st) {
+    const sc0 = E.SCEN[st.scen] || {};
+    return { game: 'HexFront', version: VERSION, scenario: st.scen, name: sc0.name || st.scen, kind: st.kind || 'scenario', density: st.density || null, fog: !!st.fog, theater: st.theater ? { id: st.theater.id, map: st.theater.i } : null,
+      players: st.players ? { ...st.players } : null, level: st.level ? { ...st.level } : null, sides: { A: recSideName('A'), B: recSideName('B') }, startedAt: new Date().toISOString() };
+  }
+  E.apply.before = (st, a) => {
+    if (st !== state || rp || !st) return;
+    if (!st.pid) st.pid = 'P' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    if (!recs.cur || recs.cur.id !== st.pid) { if (recs.cur && recs.cur.segs.some(g => g.acts.length)) recs.prev = recs.cur; recs.cur = { id: st.pid, meta: recMeta(st), segs: [], result: null }; recState = null; }
+    if (recState !== st) { recState = st; recs.cur.segs.push({ map: st.scen, theaterMap: st.theater ? st.theater.i : null, init: JSON.parse(noRp(st)), acts: [] }); }
+  };
+  function recHook(st, a, r, pre) {
+    if (st !== state || rp || r.error || !pre || !recs.cur || recState !== st) return;
+    const g = recs.cur.segs[recs.cur.segs.length - 1];
+    let l = `${recSideName(pre.side)} · ${a.t}`; if (pre.uname) l += ' ' + pre.uname; if (a.t === 'move' && (r.to || a.to)) l += ' → ' + (r.to || a.to).join(','); else if (a.target) l += ' → ' + a.target.join(',');
+    g.acts.push({ a: JSON.parse(JSON.stringify(a)), T: pre.turn, S: pre.side, ph: pre.phase, l, x: [st.rng, st.turn] });
+    if (a.t === 'endTurn' || a.t === 'setupDone' || st.winner) recSave();
+    if (st.winner && !recs.cur.result) { recs.cur.result = { winner: st.winner.side || null, reason: st.winner.reason || '', turn: st.turn, vp: { A: E.vp(st, 'A'), B: E.vp(st, 'B') } }; recSave(true); }
+  }
+  E.apply.hook = (st, a, r, pre) => { dlogHook(st, a, r, pre); recHook(st, a, r, pre); };
+  window.addEventListener('pagehide', () => { if (recs.cur) recSave(true); });
+  const recText = R => JSON.stringify({ format: 'hexfront-playback', v: 1, how: 'segs[i].init = the game state before the first action; segs[i].acts = every action applied in order ({a: the action, T/S: turn and side, l: label, x: [rng, turn] after it}). Load init, apply each a with the engine, and the same game results. A theater has one seg per map.', meta: R.meta, result: R.result, segs: R.segs });
+  const recDesc = R => R ? `${esc(R.meta.name)} · ${R.meta.players ? esc(['A', 'B'].map(s => (R.meta.players[s] === 'ai' ? 'AI' : 'human') + (R.meta.players[s] === 'ai' && R.meta.level ? ' ' + R.meta.level[s] : '')).join(' vs ')) : ''} · ${R.segs.reduce((n, g) => n + g.acts.length, 0)} actions · ${R.result ? (R.result.winner ? esc(R.meta.sides[R.result.winner]) + ' won' : 'draw') + ' turn ' + R.result.turn : 'unfinished'}` : 'Nothing recorded yet';
+  async function recDownload(R) {
+    if (!R || !R.segs.some(g => g.acts.length)) { toast('Nothing to export yet: make a move first.'); return; }
+    const txt = recText(R), fname = `hexfront-playback-${R.meta.scenario}-${(R.meta.startedAt || '').slice(0, 10)}.json`, file = new File([txt], fname, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'HexFront playback' }); return; } catch (er) { if (er && er.name === 'AbortError') return; } }
+    const url = URL.createObjectURL(file), a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+  function openPlayback() {
+    const row = (k, nm) => { const R = recs[k]; return `<li><div><b>${nm}</b><small>${recDesc(R)}</small></div><button type="button" data-pbk="watch:${k}" ${R ? '' : 'disabled'}>Watch</button><button type="button" data-pbk="export:${k}" ${R ? '' : 'disabled'}>Export</button></li>`; };
+    $('pbList').innerHTML = row('cur', 'Current game') + row('prev', 'Previous game'); $('pbErr').textContent = ''; $('pbDlg').showModal();
+  }
+  $('pbList').addEventListener('click', e => { const b = e.target.closest('[data-pbk]'); if (!b) return; const [what, k] = b.dataset.pbk.split(':'); if (what === 'export') recDownload(recs[k]); else { $('pbDlg').close(); pbStart(recs[k]); } });
+  $('pbFile').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { const d = JSON.parse(await f.text()); if (d.format !== 'hexfront-playback' || !Array.isArray(d.segs) || !d.segs.length) throw new Error('This is not a HexFront playback file.'); for (const g of d.segs) if (!g.init || !Array.isArray(g.acts) || !E.SCEN[g.init.scen]) throw new Error('This playback is for a map this version does not have.'); $('pbDlg').close(); pbStart({ meta: d.meta || {}, result: d.result || null, segs: d.segs }); }
+    catch (er) { $('pbErr').textContent = er.message || 'Could not read that file.'; }
+  });
+  // ---- the player ----
+  let pb = null; const PB_STRIDE = 25;
+  function pbStart(R) {
+    if (rp && !rp.pb) endReplay(); if (rp && rp.pb) pbEnd(true);
+    if (!R || !R.segs.length || !R.segs.some(g => g.acts.length)) { toast('That playback has no moves.'); return; }
+    const off = []; let n = 0; for (const g of R.segs) { off.push(n); n += g.acts.length; }
+    pb = { R, off, N: n, p: 0, g: -1, k: 0, cur: null, cps: R.segs.map(g => { const m = new Map(); m.set(0, JSON.stringify(g.init)); return m; }), drift: -1, timer: null, saved: { state, sel, target, mode } };
+    rp = { pb: true, live: state, who: 'all', timer: null };
+    sel = null; target = null; atk.clear(); mode = null; closePop(); closeTray(); closeIntel(); closeAf(); $('cover').classList.remove('show');
+    document.body.classList.add('replaying');
+    let el = $('pbBar'); if (!el) { el = document.createElement('div'); el.id = 'pbBar'; el.className = 'rpbar pbbar'; $('mapwrap').appendChild(el); el.addEventListener('click', pbClick); el.addEventListener('input', pbClick); el.addEventListener('change', pbClick); }
+    el.hidden = false; pbGoto(0); smartFit();
+  }
+  function pbSegAt(p) { for (let g = 0; g < pb.R.segs.length; g++) if (p <= pb.off[g] + pb.R.segs[g].acts.length) return g; return pb.R.segs.length - 1; }
+  function pbGoto(p) {
+    p = Math.max(0, Math.min(pb.N, p)); const g = pbSegAt(p), k = p - pb.off[g], seg = pb.R.segs[g];
+    if (!(pb.cur && pb.g === g && pb.k <= k)) {
+      let best = 0; for (const kk of pb.cps[g].keys()) if (kk <= k && kk > best) best = kk;
+      pb.cur = JSON.parse(pb.cps[g].get(best)); E.migrate(pb.cur); pb.g = g; pb.k = best;
+    }
+    while (pb.k < k) {
+      const q = seg.acts[pb.k], r = E.apply(pb.cur, q.a); pb.k++;
+      if (pb.drift < 0 && (r.error || (q.x && (pb.cur.rng !== q.x[0] || pb.cur.turn !== q.x[1])))) pb.drift = pb.off[g] + pb.k;
+      if (pb.k % PB_STRIDE === 0 && !pb.cps[g].has(pb.k)) pb.cps[g].set(pb.k, JSON.stringify(pb.cur));
+    }
+    pb.p = p; state = pb.cur; pb.cur.replayLabel = 'playback, action ' + p + ' of ' + pb.N; staticFor = null; info = null; render(); pbBar();
+  }
+  const pbAct = p => { const g = pbSegAt(Math.max(0, p - 1)); return p > 0 ? pb.R.segs[g].acts[Math.max(0, p - 1 - pb.off[g])] : null; };
+  function pbBar() {
+    const el = $('pbBar'), q = pbAct(pb.p), turnNow = state.turn, A = E.vp(state, 'A'), B = E.vp(state, 'B'), playing = !!pb.timer;
+    const logs = (state.log || []).filter(l => l.turn === state.turn).slice(-8).reverse().map(l => `<li>${esc(l.text)}</li>`).join('') || '<li>Nothing yet this turn.</li>';
+    el.innerHTML = `<div class="rptop"><b>${pb.p === 0 ? 'Opening positions' : `Turn ${turnNow} · ${esc(q ? q.l : '')}`}</b><span>${esc(recSideName('A'))} ${A} VP · ${esc(recSideName('B'))} ${B} VP</span></div>
+      <input type="range" min="0" max="${pb.N}" value="${pb.p}" data-pb="seek" aria-label="Move">
+      <div class="rpbtns"><button type="button" data-pb="first" aria-label="Start">⏮</button><button type="button" data-pb="pturn" aria-label="Back one turn">⏪</button><button type="button" data-pb="back" aria-label="Back one action">◀</button><button type="button" class="primary" data-pb="play">${playing ? '⏸ Pause' : pb.p >= pb.N ? '↻ Again' : '▶ Play'}</button><button type="button" data-pb="fwd" aria-label="Forward one action">▶</button><button type="button" data-pb="nturn" aria-label="Forward one turn">⏩</button><button type="button" data-pb="last" aria-label="End">⏭</button><button type="button" data-pb="exit">Close</button></div>
+      <div class="pbrow"><span>Action ${pb.p} of ${pb.N}</span><label>View <select data-pb="who" aria-label="View as"><option value="all"${rp.who === 'all' ? ' selected' : ''}>Whole map</option><option value="A"${rp.who === 'A' ? ' selected' : ''}>As ${esc(recSideName('A'))}</option><option value="B"${rp.who === 'B' ? ' selected' : ''}>As ${esc(recSideName('B'))}</option></select></label><button type="button" data-pb="logtog">${pb.log === false ? 'Show log' : 'Hide log'}</button></div>
+      ${pb.drift >= 0 ? `<div class="pbwarn">The moves may have drifted from the original game after action ${pb.drift}.</div>` : ''}${pb.log === false ? '' : `<ul class="pblog">${logs}</ul>`}`;
+  }
+  function pbTurnStep(dir) {
+    const key = p => { const q = pbAct(p); return q ? q.T + q.S : 'start'; };
+    if (dir < 0) { let p = pb.p; const cur = key(p); while (p > 0 && key(p) === cur) p--; const tgt = key(p); while (p > 0 && key(p - 1) === tgt) p--; pbGoto(p); }
+    else { let p = pb.p; const cur = key(p); while (p < pb.N && key(p) === cur) p++; const tgt = key(p); while (p < pb.N && key(p + 1) === tgt) p++; pbGoto(p); }
+  }
+  function pbPlay(on) {
+    if (pb.timer) { clearInterval(pb.timer); pb.timer = null; }
+    if (on) { if (pb.p >= pb.N) pbGoto(0); pb.timer = setInterval(() => { if (!pb) return; if (pb.p >= pb.N) { pbPlay(false); return; } pbGoto(pb.p + 1); if (pb.p >= pb.N) pbPlay(false); }, 650); }
+    pbBar();
+  }
+  function pbClick(e) {
+    const b = e.target.closest('[data-pb]'); if (!b || !pb) return; const w = b.dataset.pb;
+    if (w === 'seek') { if (e.type === 'input') { pbPlay(false); pbGoto(Number(b.value)); } return; }
+    if (w === 'who') { if (e.type === 'change') { rp.who = b.value; render(); pbBar(); } return; }
+    if (e.type !== 'click') return;
+    if (w === 'play') { pbPlay(!pb.timer); return; }
+    if (w === 'logtog') { pb.log = pb.log === false; pbBar(); return; }
+    pbPlay(false);
+    if (w === 'first') pbGoto(0); else if (w === 'last') pbGoto(pb.N); else if (w === 'back') pbGoto(pb.p - 1); else if (w === 'fwd') pbGoto(pb.p + 1);
+    else if (w === 'pturn') pbTurnStep(-1); else if (w === 'nturn') pbTurnStep(1); else if (w === 'exit') pbEnd();
+  }
+  function pbEnd(quiet) {
+    if (!pb) return; if (pb.timer) clearInterval(pb.timer);
+    const sv = pb.saved; state = rp.live; pb = null; rp = null; document.body.classList.remove('replaying'); const el = $('pbBar'); if (el) el.hidden = true;
+    sel = null; target = null; staticFor = null; if (!quiet) render();
+  }
   const dlogText = L => JSON.stringify({ format: 'hexfront-game-log-1', how: 'ev = every applied action (T turn, S side, a action, m = engine log lines); snaps = full position at the start of each side\'s move; ai = the computer\'s decision trace per turn (move choices with distance to the nearest enemy, attack candidates with scores against the threshold, lookahead variant scores); result = final outcome.', ...L });
   const dlogDesc = L => L ? `${esc(L.meta.name)} · ${L.meta.kind || ''} · ${L.meta.level ? 'AI ' + esc(Object.values(L.meta.level).join('/')) : ''} · ${L.snaps.length ? 'turn ' + L.snaps[L.snaps.length - 1].T : 'started'} · ${L.result ? (L.result.winner ? esc((L.meta.sides || {})[L.result.winner] || L.result.winner) + ' won' : 'draw') : 'in progress'} · ${Math.round(dlogText(L).length / 1024)} KB` : 'Nothing recorded yet';
   function openLogs() {
@@ -13186,6 +13314,8 @@ const TerrainArt = (() => {
     else if (what === 'tex') { useTex = !useTex; try { localStorage.setItem('hexfront.tex', useTex ? '1' : '0'); } catch (er) { /* ignore */ } renderStatic(); render(); }
     else if (what === 'slots') openSlots();
     else if (what === 'logs') openLogs();
+    else if (what === 'exppb') recDownload(recs.cur);
+    else if (what === 'playpb') openPlayback();
     else if (what === 'brief') openBrief(true);
     else if (what === 'layout') { if (mode === 'layout') layDone(); else layStart(); render(); }
   });
@@ -13264,6 +13394,7 @@ const TerrainArt = (() => {
     if (b.dataset.cv === 'surrender' || b.dataset.cv === 'fight') { hideCover(); act({ t: 'collapse', fight: b.dataset.cv === 'fight' }); }
     if (b.dataset.cv === 'start') setTimeout(() => openBrief(), 60);
     if (b.dataset.cv === 'rewatch') startReplay(true);
+    if (b.dataset.cv === 'exppb') recDownload(recs.cur);
     if (b.dataset.cv === 'cowrev') showCowReport();
     if (b.dataset.cv === 'toprev') showTopUnits();
     if (b.dataset.cv === 'wback') showWinner();
