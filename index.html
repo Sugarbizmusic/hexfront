@@ -4997,7 +4997,7 @@ const Engine = (() => {
   }
   function seaMoves(s, u) {
     const m = getMap(s.scen), sea = seaSet(m), res = new Map(), start = K(u.c, u.r), q = [start], d = new Map([[start, 0]]), par = new Map();
-    const occ = occMap(s), ez = seaZoc(s, other(u.side)), mv = isShip(u) ? factors(s, u).m : SEA.move;
+    const occ = occMap(s), ez = seaZoc(s, other(u.side)), mv = isShip(u) ? (u.dive ? Math.floor(factors(s, u).m / 2) : factors(s, u).m) : SEA.move;
     for (let i = 0; i < q.length; i++) {
       const k = q[i], dk = d.get(k); if (dk >= mv) continue;
       for (const [c, r] of nbrs(m, ...P(k))) {
@@ -5078,9 +5078,9 @@ const Engine = (() => {
 
   // What a side knows: under fog, only the enemy units it can see.
   // v0.57: partisans stay hidden even with fog of war off (only a unit next to them, or a city, gives them away)
-  const hasHid = s => s.units.some(u => TYPES[u.type].hides);
+  const hasHid = s => s.units.some(u => TYPES[u.type].hides || TYPES[u.type].sub);
   function knownTo(s, side) {
-    if (!s.fog) return hasHid(s) ? { ...s, units: s.units.filter(x => x.side === side || !(TYPES[x.type].hides && lurks(s, side, x))) } : s;
+    if (!s.fog) return hasHid(s) ? { ...s, units: s.units.filter(x => x.side === side || !(lurks(s, side, x))) } : s;
     const vis = visibleHexes(s, side);
     return { ...s, units: s.units.filter(x => x.side === side || (vis.has(K(x.c, x.r)) && !camoHidden(s, side, x))) };
   }
@@ -5288,7 +5288,11 @@ const Engine = (() => {
   const masked = u => ({ id: u.id, side: u.side, type: 'unk', c: u.c, r: u.r, name: '', full: '', nat: '', steps: 2, moved: false, attacked: false, oos: false, oosT: 0, dig: null, fat: 0, mor: 0, lvl: 1, xp: 0, partial: true });
   function sightBonus(m, u) { return ['hel'].includes(TYPES[u.type].sym) ? 0 : ((TERRAIN[m.terr[K(u.c, u.r)]] || {}).sight || 0); }
   // partisans (hides) can only be seen by an enemy unit right next to them
-  function lurks(s, side, u) { return (TYPES[u.type].hides && !(u.exposed && s.turn <= 1) && u.seenAt !== K(u.c, u.r) && !getMap(s.scen).cities[K(u.c, u.r)] && !s.units.some(o => o.side === side && dist([o.c, o.r], [u.c, u.r]) <= (o.type === 'mp' ? 3 : 1))) || camoHidden(s, side, u); }
+  // v0.70: a submerged submarine is unseen unless an enemy destroyer or frigate is within SUB_DET hexes, or it attacked on its own turn or the enemy's turn just after
+  const SUB_DET = 2, SUB_SPOTTERS = ['dd', 'ddg', 'ffg', 'ffm'];
+  const subRevealed = (s, u) => u.rev != null && tick(s) - u.rev <= 1;
+  function subHidden(s, side, u) { return !!u.dive && u.side !== side && !subRevealed(s, u) && !s.units.some(o => o.side === side && o.sea && SUB_SPOTTERS.includes(o.type) && dist([o.c, o.r], [u.c, u.r]) <= SUB_DET); }
+  function lurks(s, side, u) { if (TYPES[u.type].sub) return subHidden(s, side, u); return (TYPES[u.type].hides && !(u.exposed && s.turn <= 1) && u.seenAt !== K(u.c, u.r) && !getMap(s.scen).cities[K(u.c, u.r)] && !s.units.some(o => o.side === side && dist([o.c, o.r], [u.c, u.r]) <= (o.type === 'mp' ? 3 : 1))) || camoHidden(s, side, u); }
   // v0.52.6 Camouflage (drone and anti-drone units): unseen from the air (recon flights, scouting drones) unless a scouting
   // drone flies over its very hex; ground units see it as usual.
   const CAMO_TYPES = new Set(['drn', 'rdu', 'adu']);
@@ -5303,7 +5307,7 @@ const Engine = (() => {
     if (s.units.some(o => o.side === side && dist([o.c, o.r], [u.c, u.r]) <= (o.type === 'par' ? SIGHT : 1))) return false;
     return true;
   }
-  function canSee(s, side, u) { return (!s.fog && !(u.side !== side && TYPES[u.type].hides && lurks(s, side, u))) || u.side === side || (visibleHexes(s, side).has(K(u.c, u.r)) && !lurks(s, side, u)); }
+  function canSee(s, side, u) { return (!s.fog && !(u.side !== side && lurks(s, side, u))) || u.side === side || (visibleHexes(s, side).has(K(u.c, u.r)) && !lurks(s, side, u)); }
   // seen[side]: enemies that were in sight and have since vanished (shown as faded "last seen" ghosts).
   // spot[side]: where each currently visible enemy is, so we know its last position once it slips away.
   function updateSeen(s) {
@@ -5328,7 +5332,7 @@ const Engine = (() => {
     if (!s.fog) {
       if (!hasHid(s)) return s;
       const v = JSON.parse(JSON.stringify(s));
-      v.units = v.units.filter(u => u.side === side || !(TYPES[u.type].hides && lurks(s, side, u)));
+      v.units = v.units.filter(u => u.side === side || !(lurks(s, side, u)));
       return v;
     }
     const vis = visibleHexes(s, side), part = partialSet(s, side);
@@ -5823,6 +5827,7 @@ const Engine = (() => {
     const tgt = occMap(s).get(tk);
     if (!tgt || tgt.side === s.active || s.phase !== 'combat' || s.pending || s.winner) return [];
     if (s.fog && (!visibleHexes(s, s.active).has(tk) || camoHidden(s, s.active, tgt))) return [];
+    if (isSub(tgt) && subHidden(s, s.active, tgt)) return [];
     if (s.attacked.includes(tk) && (s.bombarded || []).includes(tk)) return [];
     return s.units.filter(u => {
       if (u.side !== s.active || u.attacked || u.fixed || (u.sea && !isShip(u)) || u.tr === 'load' || !(factors(s, u).a || (u.type === 'hq' && tgt.type === 'par'))) return false;
@@ -6322,7 +6327,7 @@ const Engine = (() => {
     if (!startOfTurn && !(s.winner && !(last && last.end))) return;
     let vA = null, vB = null;
     if (s.fog) { vA = visibleHexes(s, 'A'); vB = visibleHexes(s, 'B'); }
-    const seen = (side, vh, u) => u.side === side || (!s.fog ? !(TYPES[u.type].hides && lurks(s, side, u)) : vh.has(K(u.c, u.r)) && !lurks(s, side, u));
+    const seen = (side, vh, u) => u.side === side || (!s.fog ? !(lurks(s, side, u)) : vh.has(K(u.c, u.r)) && !lurks(s, side, u));
     const us = [];
     for (const u of s.units) {
       if (u.c == null || u.c < 0) continue;
@@ -6895,6 +6900,7 @@ const Engine = (() => {
           if (icp.length && !a.attackers.length) { s.intercept = { turn: s.turn, target: a.target.slice(), list: icp }; return { ok: true, intercepted: icp, at: a.target.slice() }; }
         }
         if (!a.attackers.length || a.attackers.some(id => !elig.includes(id))) return { error: 'One of those units cannot attack that hex.' };
+        for (const id of a.attackers) { const sb = byId(s, id); if (sb && isSub(sb)) { sb.rev = tick(s); if (sb.dive) log(s, 'combat', `${unitLabel(s, sb)} fires and is revealed`); } }
         // helicopters fly to the target: every enemy anti-aircraft gun whose cover the flight crosses fires once (hit on 1-3).
         // A hit costs a step; a helicopter is never shot down outright: at one step left a hit drives it off (no strike, no loss).
         const flk = [];
@@ -7047,6 +7053,17 @@ const Engine = (() => {
         log(s, 'move', `${unitLabel(s, u)} camouflaged`);
         return { ok: true };
       }
+      case 'submerge': case 'surface': {
+        const u = byId(s, a.unit), dive = a.t === 'submerge';
+        if (!u || u.side !== s.active || !isSub(u)) return { error: 'Only a submarine can do that.' };
+        if (s.phase !== 'move') return { error: 'Submarine orders are given in the movement phase.' };
+        if (s.pending) return { error: 'Finish the advance after combat first.' };
+        if (!!u.dive === dive) return { error: dive ? 'It is already submerged.' : 'It is already on the surface.' };
+        if (u.steps < 1) return { error: 'That boat is lost.' };
+        if (dive) u.dive = true; else delete u.dive;
+        log(s, 'move', `${unitLabel(s, u)} ${dive ? 'submerges' : 'surfaces'}`);
+        return { ok: true };
+      }
       case 'cb': {
         const u = byId(s, a.unit);
         if (!u || u.side !== s.active || !TYPES[u.type].range || TYPES[u.type].air || ['drn', 'msl', 'hel'].includes(TYPES[u.type].sym)) return { error: 'Pick an artillery unit.' };
@@ -7125,7 +7142,7 @@ const Engine = (() => {
     return out;
   }
 
-  return { SEA, carrierOf, cvLeft, isShip, isSub, seaZoc, seaSet, portCities, loadInfo, landHexes, seaMoves, afSpecs, afMult, airHot, cbSupport, replayTrack, anyUnit, histOf, cow, AIRFRAMES, AF_ROSTER, afRoster, afRosterKey, afNum, afCur, afCan, afChart, afAirNum, afStratA, afMakeOffer, afStart, groundSight, carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
+  return { SEA, subHidden, SUB_DET, carrierOf, cvLeft, isShip, isSub, seaZoc, seaSet, portCities, loadInfo, landHexes, seaMoves, afSpecs, afMult, airHot, cbSupport, replayTrack, anyUnit, histOf, cow, AIRFRAMES, AF_ROSTER, afRoster, afRosterKey, afNum, afCur, afCan, afChart, afAirNum, afStratA, afMakeOffer, afStart, groundSight, carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -8086,13 +8103,17 @@ const AI = (() => {
   // enemy warships (more so when damaged), escort our own transports, and keep the carrier back near a port. Damaged ships go home to be repaired.
   function navy(s, side, doA) {
     const m = E.getMap(s.scen), sc = E.SCEN[s.scen], foe = E.other(side), TY = E.TYPES;
-    const foeShips = () => s.units.filter(x => x.side === foe && x.sea);
+    const foeShips = () => s.units.filter(x => x.side === foe && x.sea && !E.subHidden(s, side, x));
     const myTrans = s.units.filter(x => x.side === side && x.sea && !E.isShip(x));
     const ports = sc.cities.filter(ct => s.owner[K(ct.c, ct.r)] === side && E.nbrs(m, ct.c, ct.r).some(([a, b]) => E.seaSet(m).has(K(a, b))));
     const landFoes = s.units.filter(x => x.side === foe && !x.sea && !TY[x.type].air);
     const order = s.units.filter(x => x.side === side && E.isShip(x) && !x.moved).sort((a, b) => (TY[b.type].carrier ? -1 : 0) - (TY[a.type].carrier ? -1 : 0));
     for (const u of order) {
       const T = TY[u.type], hurt = u.steps < T.steps * 0.6, enemies = foeShips();
+      if (E.isSub(u)) {   // dive when enemy ships or transports are within 10 hexes (stalking); surface to transit when nothing is near
+        const near = s.units.some(x => x.side === foe && x.sea && E.dist([x.c, x.r], [u.c, u.r]) <= 10);
+        if (near && !u.dive) doA({ t: 'submerge', unit: u.id }); else if (!near && u.dive) doA({ t: 'surface', unit: u.id });
+      }
       // repairs: in port with nobody near, just do it
       if (u.steps < T.steps && ports.some(p => E.dist([p.c, p.r], [u.c, u.r]) <= 1) && !s.units.some(x => x.side === foe && E.dist([x.c, x.r], [u.c, u.r]) <= 3)) { if (!doA({ t: 'replace', unit: u.id }).error) continue; }
       const reach = E.reachable(s, u); reach.set(K(u.c, u.r), { cost: 0 });
@@ -9129,7 +9150,7 @@ const TerrainArt = (() => {
 // ===================== HEXFRONT UI =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.70.0', BUILD = '2026-12-17';
+  const VERSION = '0.70.1', BUILD = '2026-12-17';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -9421,6 +9442,7 @@ const TerrainArt = (() => {
     g += opts.lod === 'near' ? near + nearStar : `<g class="lod-near">${near}${nearStar}</g><g class="lod-far">${far}</g><g class="lod-op">${symbol(u.type, z * 0.74, z * 0.52, ink).replace(/stroke-width="1\.[0-9]"/g, 'stroke-width="2"')}</g>`;
     if (opts.oos) { const n = opts.oosT >= 2 ? String(opts.oosT) : ''; g += `<g transform="translate(${-h + 1},${-h + 1})"><circle r="${n ? 7.5 : 6.5}" fill="#c4412d" stroke="#1a1e18" stroke-width="1.2"/><text y="3.4" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="${n ? 8.5 : 10}" fill="#fff">S${n}</text></g>`; }
     if (((u.sea && !t.ship) || u.tr === 'load') && !opts.ghost) g += `<g class="cmark" transform="translate(${h - 1},${h - 1})"><circle r="${(z * 0.2).toFixed(1)}" fill="#2f6f9a" stroke="#0e1b24" stroke-width="1"/><path d="M${(-z * 0.12).toFixed(1)} ${(z * 0.02).toFixed(1)}h${(z * 0.24).toFixed(1)}l${(-z * 0.04).toFixed(1)} ${(z * 0.08).toFixed(1)}h${(-z * 0.16).toFixed(1)}z" fill="#f3efe0"/><path d="M0 ${(-z * 0.12).toFixed(1)}v${(z * 0.14).toFixed(1)}" stroke="#f3efe0" stroke-width="1.2"/></g>`;
+    if (u.dive && !opts.ghost) g += `<rect x="${-h + 1.5}" y="${-h + 1.5}" width="${z - 3}" height="${z - 3}" rx="2" fill="rgba(10,30,60,.35)" stroke="#8fd0ff" stroke-width="1.6" stroke-dasharray="4 3"/>`;
     if (t.ship && !opts.ghost) g += `<g class="cmark" transform="translate(${h - 2},${-h + 8})"><text text-anchor="end" font-family="${FONT}" font-weight="800" font-size="${(z * 0.2).toFixed(1)}" fill="${u.steps < t.steps ? '#ffb199' : ink}">${u.steps}/${t.steps}</text></g>`;
     if (marks) g += `<g class="cmark">${campMarks(u, h, ink)}</g>`;
     if (u.type === 'drn' && !opts.ghost && opts.pips) g += dronePips(u, h);
@@ -10078,6 +10100,10 @@ const TerrainArt = (() => {
       const isH = u.type === 'hel', isD = u.type === 'drn', on = !!u.hold, ttl = isD ? ['Hold fire', 'Weapons free'] : isH ? ['Ground flight ops', 'Flight ops'] : ['Cease fire', 'Weapons free'];
       out.push({ id: 'hold', title: on ? ttl[1] : ttl[0], text: on ? 'Make this unit available for attacks again.' : isH ? 'Keep the helicopters on the ground this turn: they cannot strike in the combat phase, so they are not used by accident when tired.' : isD ? 'Keep the strike drones out of attacks this turn (you can cancel it, even in the combat phase), so they are not committed by accident.' : 'Hold the guns back: this unit does not fire in the combat phase this turn, so it is not used by accident when tired. You can cancel it in the combat phase.', a: { t: 'hold', unit: u.id }, label: on ? ttl[1] : ttl[0], why: !isD && !on && state.phase === 'combat' ? 'Set this in the movement phase.' : '' }); } }
 
+    if (mine && real && E.isSub(u) && state.phase === 'move') {
+      const dv = !!real.dive;
+      out.push({ id: dv ? 'surface' : 'submerge', title: dv ? 'Surface' : 'Submerge', text: dv ? 'Come up to the surface: full speed again, but any enemy ship that can see the hex can attack the boat. Takes effect at once; the boat can still move.' : `Go under water: only enemy destroyers and frigates within ${E.SUB_DET} hexes can see the boat, and it moves at half speed. It becomes visible to everyone as soon as it attacks, and hides again if it survives the enemy's next turn. Takes effect at once; the boat can still move.`, a: { t: dv ? 'surface' : 'submerge', unit: u.id }, label: dv ? 'Surface' : 'Submerge', why: tryAct({ t: dv ? 'surface' : 'submerge', unit: u.id }) });
+    }
     if (mine && real && E.isShip(u) && state.phase === 'move' && u.steps < E.TYPES[u.type].steps) {
       out.push({ id: 'replace', title: 'Repair in port', text: `Repair this ship to full strength. It must be next to one of your cities (a port) with no enemy within 3 hexes${state.camp ? `; costs 1 replacement point (you have ${fmtN(state.camp.rp[state.active])})` : ''}. Uses its move.`, a: { t: 'replace', unit: u.id }, label: 'Repair', why: tryAct({ t: 'replace', unit: u.id }) });
     }
@@ -11133,7 +11159,7 @@ const TerrainArt = (() => {
     if (revealed && !r.bumped) { undo = []; toast2('Your unit has made contact with the enemy. That move cannot be undone.'); }
     if (a.t === 'move' && r.bumped) undo = [];
     else if (revealed) { /* locked */ }
-    else if (['move', 'entrench', 'work', 'replace', 'rebuild', 'ferry', 'airlift', 'load', 'land', 'spec_take', 'setup_place', 'setup_auto', 'setup_dig', 'setup_unplace'].includes(a.t)) undo.push(before); else undo = [];
+    else if (['move', 'entrench', 'work', 'replace', 'submerge', 'surface', 'rebuild', 'ferry', 'airlift', 'load', 'land', 'spec_take', 'setup_place', 'setup_auto', 'setup_dig', 'setup_unplace'].includes(a.t)) undo.push(before); else undo = [];
     if (a.t === 'move' && r.bumped) toast2('Your unit ran into unseen enemy troops and halted. That move cannot be undone.');
     if (a.t === 'attack' || a.t === 'phase' || a.t === 'endTurn' || a.t === 'setupDone' || a.t === 'collapse') { target = null; atk.clear(); sel = null; }
     if (a.t === 'move') { info = K(...(r.to || a.to)); sel = null; route = null; }
