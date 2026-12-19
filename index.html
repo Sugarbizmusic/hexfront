@@ -399,6 +399,23 @@ table.crt th { color: var(--muted); font-weight: 600; }
 .tblwrap { overflow-x: auto; margin-bottom: 14px; }
 
 /* ---------- handoff / victory ---------- */
+/* v0.77 splash / title screen: the art covers the screen (desktop art when wider than tall, else the mobile art); ui.js places the buttons */
+.splash { position: fixed; inset: 0; z-index: 90; overflow: hidden; background: #d8ceb6; display: none; }
+.splash.show { display: block; }
+.splash .sart { position: absolute; background-size: 100% 100%; background-repeat: no-repeat; }
+.splash .sbtns { position: absolute; display: flex; flex-direction: column; }
+.splash .sbtn { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; border-radius: 8px; border: 3px solid #cfc3a4;
+  background: linear-gradient(#4b5640, #3f4935); color: #e9e0c8; font-family: var(--ui); font-weight: 700; letter-spacing: .02em; cursor: pointer;
+  box-shadow: 0 3px 0 #a99d80, 0 6px 14px rgba(40,34,20,.35), inset 0 0 0 2px rgba(0,0,0,.25); transition: transform .08s, filter .15s; text-transform: none; padding: 0 12px; }
+.splash .sbtn:hover:not(:disabled) { filter: brightness(1.12); }
+.splash .sbtn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #a99d80, 0 3px 8px rgba(40,34,20,.35), inset 0 0 0 2px rgba(0,0,0,.25); }
+.splash .sbtn:focus-visible { outline: 3px solid #f3ead3; outline-offset: 2px; }
+.splash .sbtn:disabled { cursor: default; filter: saturate(.5); opacity: .72; }
+.splash .sbtn small { display: block; font-size: .42em; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; opacity: .8; margin-top: .15em; }
+.splash .sbtn span { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.splash.desk .sbtn.lead::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; width: 3.2%; min-width: 7px; background: #8c2d27; border-radius: 3px; }
+.splash.mob .sbtn { text-transform: uppercase; }
+.splash.mob .sbtn.lead { background: linear-gradient(#9a352e, #84291f); border-color: #d9c9a8; color: #f3ead3; }
 .cover { position: absolute; inset: 0; display: none; place-items: center; overflow-y: auto; -webkit-overflow-scrolling: touch; background: rgba(14,16,12,.86); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); z-index: 7; padding: 16px; }
 .cover.opaque { background: #171c13; }
 .cover.show { display: grid; }
@@ -684,6 +701,7 @@ body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
 <dialog id="menuDlg"><div class="dlg">
   <h2>Menu</h2>
   <div class="menu">
+    <button type="button" data-menu="title">Title screen <small>Back to the start screen</small></button>
     <button type="button" data-menu="new">New game <small>Choose a front and opponents</small></button>
     <button type="button" data-menu="how">How to play <small>A turn, step by step</small></button>
     <button type="button" data-menu="send">Send turn by email <small>Copy a turn code</small></button>
@@ -721,6 +739,15 @@ body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
   <div class="row"><button type="button" data-close>Close</button></div>
 </div></dialog>
 
+<div class="splash" id="splash" role="dialog" aria-label="Hex Strike">
+  <div class="sart" id="splashArt"></div>
+  <div class="sbtns" id="splashBtns">
+    <button type="button" class="sbtn lead" data-sp="continue"><span>Continue Game</span></button>
+    <button type="button" class="sbtn" data-sp="new"><span>New Game</span></button>
+    <button type="button" class="sbtn" data-sp="train" disabled><span>Basic Training<small>Coming soon</small></span></button>
+    <button type="button" class="sbtn" data-sp="learn"><span>Learn More</span></button>
+  </div>
+</div>
 <dialog id="howDlg"><div class="dlg">
   <h2>How to play</h2>
   <div class="howto">
@@ -9438,7 +9465,7 @@ const TerrainArt = (() => {
 // ===================== HEX STRIKE UI (formerly Hexfront) =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.76.0', BUILD = '2026-12-18';
+  const VERSION = '0.77.0', BUILD = '2026-12-18';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hex Strike v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -13422,6 +13449,7 @@ const TerrainArt = (() => {
     $('menuDlg').close();
     const what = b.dataset.menu;
     if (what === 'new') openNew();
+    else if (what === 'title') showSplash();
     else if (what === 'how') $('howDlg').showModal();
     else if (what === 'send') openSend();
     else if (what === 'load') { $('loadErr').textContent = ''; $('loadDlg').showModal(); }
@@ -13543,6 +13571,57 @@ const TerrainArt = (() => {
   }, 400);
   $('reinstallX').addEventListener('click', () => { $('reinstall').hidden = true; try { localStorage.setItem('hexfront.reinstall', VERSION); } catch (e) { /* ignore */ } });
 
+  // ---------- v0.77 splash / title screen ----------
+  // Shown when the app opens (before the saved game is loaded, so nothing plays behind it) and from Menu > Title screen.
+  // The art is drawn to cover the screen; the buttons are placed where the art leaves room for them (desktop: under the title,
+  // mobile: lower third) and kept on screen whatever the shape of the window.
+  const SPLASH = {
+    desk: { img: 'images/splash-desktop.jpg', ar: 2048 / 1152, x: 0.054, w: 0.264, y: 0.483, h: 0.078, gap: 0.024, font: 0.40, minY: 0.445 },
+    mob: { img: 'images/splash-mobile.jpg', ar: 1152 / 2048, x: 0.173, w: 0.612, y: 0.57, h: 0.06, gap: 0.03, font: 0.36, minY: 0.548 },
+  };
+  let splashBoot = null;
+  const hasSave = () => { try { const r = localStorage.getItem(SAVE_KEY); if (!r) return false; const s = JSON.parse(r); return !!(s && s.units && E.SCEN[s.scen]); } catch (e) { return false; } };
+  function layoutSplash() {
+    const el = $('splash'); if (!el || !el.classList.contains('show')) return;
+    const vw = window.innerWidth, vh = window.innerHeight, desk = vw >= vh * 1.0, L = desk ? SPLASH.desk : SPLASH.mob;
+    el.classList.toggle('desk', desk); el.classList.toggle('mob', !desk);
+    // cover: desktop art anchored left (the title is on the left), mobile art anchored top (the title is at the top)
+    let w = Math.max(vw, vh * L.ar), h = w / L.ar; if (h < vh) { h = vh; w = h * L.ar; }
+    const left = desk ? 0 : (vw - w) / 2, top = 0;   // anchored top-left / top-centre so the title is never cut
+    const art = $('splashArt'); Object.assign(art.style, { width: w + 'px', height: h + 'px', left: left + 'px', top: top + 'px', backgroundImage: `url(${L.img})` });
+    let bh = L.h * h, gap = L.gap * h; const n = 4;
+    let bx = left + L.x * w, bw = L.w * w, by = top + L.y * h;
+    // keep the stack on screen: slide it up toward the art's free space, then shrink it (not below 60%) rather than cover the title or the dice
+    const pad = 14 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--home-pad')) || 0);
+    let stackH = n * bh + (n - 1) * gap;
+    if (by + stackH > vh - pad) {
+      const floor = top + L.minY * h;
+      by = vh - pad - stackH;
+      if (by < floor) { const k = Math.max(0.6, (vh - pad - floor) / stackH); bh *= k; gap *= k; stackH *= k; by = Math.max(8, Math.min(floor, vh - pad - stackH)); }
+    }
+    if (!desk) { bw = Math.min(bw, vw - 32, 520); bx = (vw - bw) / 2; }
+    const bs = $('splashBtns'); Object.assign(bs.style, { left: bx + 'px', top: by + 'px', width: bw + 'px', gap: gap + 'px' });
+    bs.querySelectorAll('.sbtn').forEach(b => { b.style.height = bh + 'px'; b.style.fontSize = Math.max(15, bh * L.font) + 'px'; });
+  }
+  function showSplash(boot) {
+    splashBoot = boot || null;
+    const c = $('splash').querySelector('[data-sp=continue]'), saved = boot ? hasSave() : !!state;
+    c.disabled = !saved; c.innerHTML = saved ? '<span>Continue Game</span>' : '<span>Continue Game<small>No saved game yet</small></span>';
+    $('splash').classList.add('show'); layoutSplash();
+    setTimeout(() => { const b = $('splash').querySelector('.sbtn:not(:disabled)'); if (b) b.focus(); }, 30);
+  }
+  function hideSplash() {
+    $('splash').classList.remove('show');
+    const go = splashBoot; splashBoot = null; if (go) go();
+  }
+  window.addEventListener('resize', layoutSplash);
+  $('splash').addEventListener('click', e => {
+    const b = e.target.closest('[data-sp]'); if (!b || b.disabled) return;
+    const w = b.dataset.sp;
+    if (w === 'continue') hideSplash();
+    else if (w === 'new') { hideSplash(); setTimeout(() => openNew(), 30); }
+    else if (w === 'learn') $('howDlg').showModal();   // the guide opens over the title screen; closing it comes back here
+  });
   // ---------- boot ----------
   // A saved game that breaks the page must never lock the player out: if restoring it throws, the save is
   // set aside (hexfront.v1.broken) and a new game starts; if the last start never finished (the tab hung
@@ -13608,7 +13687,9 @@ const TerrainArt = (() => {
     });
   }
   window.claude?.hot?.snapshot?.(() => ({ state }));
-  window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+  // the title screen comes first; the saved game opens behind it only once the player picks (hot reloads and ?nosplash skip it)
+  const bootNow = d => (d && d.state) || /[?&]nosplash\b/.test(location.search) ? start(d) : (placePanels(), showSplash(() => start(d)));
+  window.claude?.hot?.ready ? window.claude.hot.ready(bootNow) : bootNow(window.claude?.hot?.data ?? {});
   window.HexStrike = window.Hexfront = { get state() { return state; }, act, setState, openBrief, fx: { airMission, heli }, startCarry, showWinner, openTray, center, get S() { return S; } };
 })();
 
