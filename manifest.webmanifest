@@ -1,13 +1,13 @@
 {
-  "name": "Hexfront",
-  "short_name": "Hexfront",
-  "description": "A classic hex-and-counter WWII wargame for two players, hotseat or by email.",
+  "name": "Hex Strike",
+  "short_name": "Hex Strike",
+  "description": "A classic hex-and-counter wargame: WWII and beyond, against the computer, hotseat or by email.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#1b1f1a",
-  "theme_color": "#1b1f1a",
+  "background_color": "#181d14",
+  "theme_color": "#181d14",
   "icons": [
     {
       "src": "icons/icon-192.png",

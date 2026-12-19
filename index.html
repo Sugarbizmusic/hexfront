@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Hexfront</title>
-<meta name="theme-color" content="#151813">
+<title>Hex Strike</title>
+<meta name="theme-color" content="#181d14">
 <meta name="description" content="A classic hex-and-counter WWII wargame for two players, against the computer, hotseat or by email.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="Hexfront">
+<meta name="apple-mobile-web-app-title" content="Hex Strike">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -21,17 +21,22 @@
 <style>
 /* Layout idea: a war-room table. Dark olive chrome frames a paper map. Phones: fixed header + toolbar, full-bleed map, slide-up trays above a bottom nav. Single theme by choice. */
 :root {
-  --chrome: #1a1e18;
-  --bar: #151813;
-  --panel: #232921;
-  --panel-2: #2c3329;
-  --cell: #1d221b;
-  --line: #333c2e;
-  --ink: #ece5cf;
-  --muted: #a7a48f;
-  --signal: #e8a83a;
+  /* v0.75 Hex Strike palette: olive #444E38, paper #D8CEB6, brick #8C2D27 (dark UI shades derived from the olive) */
+  --chrome: #20261b;
+  --bar: #181d14;
+  --panel: #283022;
+  --panel-2: #323b2a;
+  --cell: #21271c;
+  --line: #444e38;
+  --ink: #e2d9c2;
+  --paper: #d8ceb6;
+  --muted: #a39b83;
+  --signal: #dc8a6f;
+  --accent: #8c2d27;
+  --accent-hi: #a3392f;
+  --on-accent: #f3ead3;
   --danger: #d4573f;
-  --ok: #93b56b;
+  --ok: #9bb071;
   --display: 'Saira Stencil One', Impact, 'Arial Black', sans-serif;
   --ui: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --body: 'Barlow', system-ui, sans-serif;
@@ -46,14 +51,14 @@ button { -webkit-tap-highlight-color: transparent; font: 600 15px/1 var(--ui); l
 button:hover:not(:disabled) { border-color: var(--muted); }
 button:disabled { opacity: .4; cursor: default; }
 button:focus-visible, textarea:focus-visible, input:focus-visible, .card:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
-button.primary { background: var(--signal); color: #1d1606; border-color: var(--signal); }
-button.primary:hover:not(:disabled) { background: #f3b84e; }
+button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+button.primary:hover:not(:disabled) { background: var(--accent-hi); border-color: var(--accent-hi); }
 
 /* ---------- header ---------- */
 .bar { grid-area: head; display: grid; grid-template-columns: auto auto auto 1fr auto auto; grid-template-areas: "brand scen status phases main menu"; align-items: center; gap: 10px 18px; padding: calc(8px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 8px calc(16px + env(safe-area-inset-left)); background: var(--bar); border-bottom: 1px solid var(--line); }
 .brand { grid-area: brand; display: flex; align-items: center; gap: 10px; }
 .brand img { height: 40px; width: auto; display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
-.brand span { font: 24px/1 var(--display); letter-spacing: .06em; color: var(--signal); }
+.brand span { font: 24px/1 var(--display); letter-spacing: .06em; color: var(--paper); }
 .scen { grid-area: scen; font: 600 13px/1.1 var(--ui); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
 .scen b { color: var(--ink); font-weight: 600; display: block; letter-spacing: .04em; font-size: 17px; }
 .status { grid-area: status; display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -64,7 +69,7 @@ button.primary:hover:not(:disabled) { background: #f3b84e; }
 .phasepill.combat { background: #b9432d; color: #fff1ec; }
 .status b { display: block; font: 700 18px/1.05 var(--ui); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
 .status small { display: block; font: 500 13px/1.2 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.cpu { font: 700 11px/1 var(--ui); letter-spacing: .1em; color: #1d1606; background: var(--signal); border-radius: 3px; padding: 2px 4px; margin-left: 6px; vertical-align: 2px; }
+.cpu { font: 700 11px/1 var(--ui); letter-spacing: .1em; color: var(--on-accent); background: var(--accent); border-radius: 3px; padding: 2px 4px; margin-left: 6px; vertical-align: 2px; }
 .phases { grid-area: phases; justify-self: start; display: flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 .phases span { font: 600 13px/1 var(--ui); text-transform: uppercase; letter-spacing: .1em; padding: 8px 11px; color: var(--muted); }
 .phases span.on { background: var(--ink); color: var(--chrome); }
@@ -78,7 +83,7 @@ button.primary:hover:not(:disabled) { background: #f3b84e; }
 .cells button:last-child { border-right: 0; }
 .cells button svg { width: 22px; height: 22px; }
 .cells button:hover:not(:disabled) { color: var(--ink); background: rgba(255,255,255,.03); }
-.cells button[aria-pressed="true"] { color: var(--signal); background: rgba(232,168,58,.08); }
+.cells button[aria-pressed="true"] { color: var(--signal); background: rgba(140,45,39,.08); }
 .cells button[aria-pressed="true"]::before { content: ""; position: absolute; left: 18%; right: 18%; top: 0; height: 2px; background: var(--signal); border-radius: 0 0 2px 2px; }
 .cells button.blank { pointer-events: none; }
 /* desktop: both button sets run vertically, tools on the left edge, panel buttons on the right edge */
@@ -97,7 +102,7 @@ button.primary:hover:not(:disabled) { background: #f3b84e; }
 
 /* ---------- main ---------- */
 main { grid-area: map; min-height: 0; position: relative; }
-.mapwrap { position: absolute; inset: 0; background: radial-gradient(ellipse at center, #2a3026 0%, #161a14 85%); overflow: hidden; }
+.mapwrap { position: absolute; inset: 0; background: radial-gradient(ellipse at center, #2d3527 0%, #181d14 85%); overflow: hidden; }
 #map { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 #map.panning { cursor: grabbing; }
 #map.aim, #map.aim * { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%23d4301c' stroke-width='2.2'%3E%3Ccircle cx='16' cy='16' r='9'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23d4301c'/%3E%3Cpath d='M16 2v8M16 22v8M2 16h8M22 16h8'/%3E%3C/g%3E%3C/svg%3E") 16 16, crosshair; }
@@ -285,17 +290,17 @@ aside h3, .pane h3 { margin: 0 0 10px; font: 600 13px/1 var(--ui); text-transfor
 .natrow { display: inline-flex; align-items: center; gap: 7px; justify-content: flex-end; }
 .natrow svg { width: 30px; height: 21px; flex: none; border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
 .natrow em { font-style: normal; color: var(--muted); font-size: 12.5px; }
-.reinstall { position: fixed; left: 10px; right: 10px; top: calc(env(safe-area-inset-top) + 8px); z-index: 50; background: var(--signal); color: #1d1606; border-radius: 8px; padding: 12px 40px 12px 14px; font: 500 14.5px/1.35 var(--body); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.reinstall { position: fixed; left: 10px; right: 10px; top: calc(env(safe-area-inset-top) + 8px); z-index: 50; background: var(--accent); color: var(--on-accent); border-radius: 8px; padding: 12px 40px 12px 14px; font: 500 14.5px/1.35 var(--body); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 .reinstall[hidden] { display: none; }
 .reinstall b { display: block; font: 700 15px/1.2 var(--ui); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 3px; }
-.reinstall button { position: absolute; right: 6px; top: 6px; background: transparent; border: 0; color: #1d1606; font-size: 22px; padding: 2px 8px; }
+.reinstall button { position: absolute; right: 6px; top: 6px; background: transparent; border: 0; color: var(--on-accent); font-size: 22px; padding: 2px 8px; }
 /* ---------- dialogs ---------- */
 dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 0; max-width: min(760px, calc(100vw - 32px)); width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
 dialog::backdrop { background: rgba(8,10,7,.72); }
 .dlg { padding: 20px 22px; display: grid; gap: 14px; max-height: calc(100dvh - 60px); overflow-y: auto; }
 .dlg h2 { margin: 0; font: 30px/1 var(--display); letter-spacing: .03em; text-wrap: balance; }
 .dlg p { margin: 0; color: var(--muted); max-width: 65ch; }
-.dlg textarea { width: 100%; min-height: 130px; background: #141712; color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 10px; font: 12px/1.35 ui-monospace, Menlo, monospace; word-break: break-all; resize: vertical; }
+.dlg textarea { width: 100%; min-height: 130px; background: #171c13; color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 10px; font: 12px/1.35 ui-monospace, Menlo, monospace; word-break: break-all; resize: vertical; }
 .dlg .err { color: var(--danger); font: 600 15px/1.2 var(--ui); min-height: 18px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 .card { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 14px; display: grid; gap: 8px; align-content: start; cursor: pointer; text-align: left; text-transform: none; letter-spacing: 0; font: inherit; }
@@ -331,7 +336,7 @@ dialog::backdrop { background: rgba(8,10,7,.72); }
 .tmaps .tmap { font-size: 12px; padding: 4px 8px; border-radius: 999px; }
 .ladder { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0 10px; font-size: 12px; }
 .ladder span { padding: 3px 7px; border: 1px solid var(--line, #c9c1ad); border-radius: 999px; color: var(--muted); }
-.ladder span.on { background: #e8a838; color: #1b1813; border-color: transparent; font-weight: 700; }
+.ladder span.on { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 700; }
 .ladder i { font-style: normal; color: var(--muted); }
 .tbrief { max-width: min(660px, calc(100vw - 24px)); background: transparent; border: 0; box-shadow: none; overflow: visible; }
 .tbrief .paper { position: relative; background: #efe6cf linear-gradient(180deg, rgba(255,255,255,.35), rgba(120,96,50,.08)); color: #2b2418; border-radius: 3px; box-shadow: 0 24px 70px rgba(0,0,0,.65), inset 0 0 60px rgba(120,90,40,.18); padding: 22px 26px 18px; font-family: 'Special Elite', 'Courier New', monospace; max-height: calc(100vh - 40px); overflow: auto; }
@@ -395,7 +400,7 @@ table.crt th { color: var(--muted); font-weight: 600; }
 
 /* ---------- handoff / victory ---------- */
 .cover { position: absolute; inset: 0; display: none; place-items: center; overflow-y: auto; -webkit-overflow-scrolling: touch; background: rgba(14,16,12,.86); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); z-index: 7; padding: 16px; }
-.cover.opaque { background: #141712; }
+.cover.opaque { background: #171c13; }
 .cover.show { display: grid; }
 .cover .box { text-align: center; display: grid; gap: 14px; justify-items: center; max-width: 520px; margin: auto; }
 .cover .box .srows { max-height: 44vh; max-height: 40dvh; }
@@ -527,14 +532,14 @@ button.wide { width: 100%; padding: 13px 12px; border-radius: 8px; }
 .setupp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 40; width: min(420px, calc(100% - 20px)); max-height: calc(100% - 30px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.6); padding: 14px; display: grid; gap: 10px; }
 .setupp[hidden], .supill[hidden] { display: none; }
 .setupp .sumin { padding: 2px 10px; font-size: 20px; background: transparent; }
-.supill { white-space: nowrap; position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 30; border-radius: 999px; padding: 11px 18px; background: var(--signal); color: #1a1a14; font-weight: 700; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+.supill { white-space: nowrap; position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 30; border-radius: 999px; padding: 11px 18px; background: var(--accent); color: var(--on-accent); font-weight: 700; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
 .insig { display: block; }
 /* View menu (ZOC, Supply, Moves) */
 .viewmenu { position: fixed; z-index: 30; width: 250px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 14px 40px rgba(0,0,0,.55); padding: 8px; display: grid; gap: 4px; }
 .viewmenu[hidden] { display: none; }
 .viewmenu .vmh { font: 600 12px/1 var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--signal); padding: 4px 6px 6px; }
 .viewmenu button { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; text-align: left; text-transform: none; background: transparent; border: 1px solid transparent; padding: 8px 6px; }
-.viewmenu button[aria-checked="true"] { background: rgba(232,168,58,.1); border-color: rgba(232,168,58,.35); }
+.viewmenu button[aria-checked="true"] { background: rgba(140,45,39,.1); border-color: rgba(140,45,39,.35); }
 .viewmenu .vtick { color: var(--signal); font-size: 16px; }
 .viewmenu b { display: block; font: 600 15px/1.1 var(--ui); }
 .viewmenu small { display: block; margin-top: 3px; font: 500 12.5px/1.25 var(--ui); color: var(--muted); }
@@ -602,7 +607,7 @@ button.wide { width: 100%; padding: 13px 12px; border-radius: 8px; }
   .cover h2 { font-size: 36px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
-.rpbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: min(560px, calc(100% - 20px)); background: #23271fee; border: 1px solid #5a5f4d; border-radius: 10px; padding: 8px 10px; z-index: 30; box-shadow: 0 4px 18px #0008; }
+.rpbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: min(560px, calc(100% - 20px)); background: #262d20ee; border: 1px solid #5a5f4d; border-radius: 10px; padding: 8px 10px; z-index: 30; box-shadow: 0 4px 18px #0008; }
 .rpbar[hidden] { display: none; }
 .pbbar { width: min(620px, calc(100% - 20px)); }
 .pbbar input[type=range] { width: 100%; }
@@ -624,7 +629,7 @@ body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><img src="icons/logo.png" alt=""><span>HEXFRONT</span><small class="brandver" id="brandVer"></small></div>
+  <div class="brand"><img src="icons/logo.png" alt=""><span>HEX STRIKE</span><small class="brandver" id="brandVer"></small></div>
   <div class="scen" id="scenName"></div>
   <div class="status" id="status" aria-live="polite"></div>
   <div class="phases" id="phases"><span data-p="move">1 Move</span><span data-p="combat">2 Combat</span></div>
@@ -665,7 +670,7 @@ body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
 </section>
 <nav class="bnav cells" id="bnav" aria-label="Panels"></nav>
 <div id="saProbe" style="position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)"></div>
-<div class="reinstall" id="reinstall" hidden><b>One more step for the update.</b> Your phone is still using the old status bar setting. Remove the Hexfront icon from your Home Screen, open the site in Safari and add it again. Your game is saved.<button type="button" id="reinstallX" aria-label="Dismiss">×</button></div>
+<div class="reinstall" id="reinstall" hidden><b>One more step for the update.</b> Your phone is still using the old status bar setting. Remove the Hex Strike icon from your Home Screen, open the site in Safari and add it again. Your game is saved.<button type="button" id="reinstallX" aria-label="Dismiss">×</button></div>
 
 <div class="bm" id="bm" role="dialog" aria-modal="true" aria-label="Battle result"><div class="bm-card" id="bmCard"></div></div>
 
@@ -760,7 +765,7 @@ body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
 
 <dialog id="sendDlg"><div class="dlg">
   <h2>Send this turn</h2>
-  <p>Copy the text below into an email to your opponent. They open Hexfront, choose Load turn and paste it. Dice are stored in the code, so reloading cannot re-roll a battle.</p>
+  <p>Copy the text below into an email to your opponent. They open Hex Strike, choose Load turn and paste it. Dice are stored in the code, so reloading cannot re-roll a battle.</p>
   <textarea id="sendText" readonly aria-label="Turn code"></textarea>
   <div class="err" id="sendMsg" aria-live="polite"></div>
   <div class="row"><button type="button" class="primary" id="copyMail">Copy email text</button><button type="button" id="copyCode">Copy code only</button><button type="button" id="shareTurn" hidden>Share…</button><button type="button" id="qrTurn">Show QR codes</button><button type="button" data-close>Close</button></div>
@@ -768,7 +773,7 @@ body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
 
 <dialog id="qrDlg"><div class="dlg">
   <h2>Pass the turn by QR code</h2>
-  <p>On the other device open Hexfront, choose <b>Load turn</b>, then <b>Scan QR codes</b>, and point its camera here. The codes cycle by themselves; hold steady until every part is read.</p>
+  <p>On the other device open Hex Strike, choose <b>Load turn</b>, then <b>Scan QR codes</b>, and point its camera here. The codes cycle by themselves; hold steady until every part is read.</p>
   <div class="qrbox"><canvas id="qrCanvas" width="720" height="720" aria-label="Turn code as QR"></canvas></div>
   <div id="qrPart" class="qrpart" aria-live="polite"></div>
   <div class="row"><button type="button" id="qrPause">Pause</button><button type="button" data-close>Close</button></div>
@@ -3834,7 +3839,7 @@ const BorderGen = (() => {
 })();
 
 
-// ===================== HEXFRONT ENGINE =====================
+// ===================== HEX STRIKE ENGINE (formerly Hexfront) =====================
 // Pure rules: no DOM. State is plain JSON so it can be saved, emailed,
 // sent over a network, or searched by a future AI opponent.
 const Engine = (() => {
@@ -7339,16 +7344,20 @@ const AI = (() => {
   // Difficulty levels. cover: fill gaps in the line; terrW: value of defensive ground; noise: random error in
   // choosing hexes; idle: chance a spare unit just stays put. Randomness uses the AI's own seed, never the game's dice.
   const PROFILES = {
-    hard: { attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
+    hard: { armFree: true, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
     normal: { attackThresh: 0.5, planThresh: 0.9, unitCost: 0.12, dangerW: 0.5, cover: false, terrW: 0.25, noise: KN.nNoise ?? 2, idle: 0.12, stopP: 0.1, rear: 0.5 },
     easy: { attackThresh: 1.0, planThresh: 1.8, unitCost: 0.12, dangerW: 0.15, cover: false, terrW: 0, noise: KN.eNoise ?? 5, idle: 0.35, stopP: 0.35, rear: 0 },
   };
+  // v0.74.1: 'hard2' = the Hard profile plus test overrides (NP='{"attackThresh":0.2}'); lets two versions of the AI play each other (see tools/aiduel.js)
+  PROFILES.hard2 = Object.assign({}, PROFILES.hard, { v2: true }, ENV.NP ? JSON.parse(ENV.NP) : {});
   let seed = 1;
   const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 
   // Campaign grades read as a target: the attacker aims for a minor victory.
   const goal = sc => sc.victory.type === 'grades' ? { type: 'target', side: sc.victory.side, vp: sc.victory.grades[1].min } : sc.victory;
-  let PR = PROFILES.hard; // profile in force (lookahead swaps in variants while planning)
+  let PR = PROFILES.hard; // profile in force
+  const flag = n => (PR.fl && n in PR.fl) ? PR.fl[n] : AI_FLAGS[n];   // v0.74.1: feature flags per profile (NP='{"fl":{"look":true}}')
+  const kn = n => (PR.kn && n in PR.kn) ? PR.kn[n] : KN[n];   // v0.74.1: knobs can be overridden per profile (NP='{"kn":{"rearF":0}}') (lookahead swaps in variants while planning)
 
   const typeVal = t => t.a + t.d + t.m * 0.5;
   const unitVal = u => typeVal(E.TYPES[u.type]) * (u.steps < 2 ? 0.62 : 1);
@@ -7398,7 +7407,7 @@ const AI = (() => {
       return o;
     }) };
     // Under fog, enemies seen in the last two turns may still be near where they were last spotted.
-    if (s.fog && s.seen && s.seen[side] && AI_FLAGS.ghosts) {
+    if (s.fog && s.seen && s.seen[side] && flag('ghosts')) {
       const occ = new Set(tmp.units.map(u => K(u.c, u.r)));
       for (const [id, g] of Object.entries(s.seen[side])) {
         if (s.turn - g.turn > 2 || occ.has(K(g.c, g.r))) continue;
@@ -7426,7 +7435,7 @@ const AI = (() => {
     // Victory maths (target fronts): the cheapest set of cities that gets the attacker to its target.
     // The attacker concentrates on them; the defender guards them hardest; an attacker already over the line holds.
     const cityMul = {};
-    if (AI_FLAGS.vmath && v.type === 'target') {
+    if (flag('vmath') && v.type === 'target') {
       const atk = v.side, need = v.vp - E.vp(s, atk);
       const atkUnits = s.units.filter(u => u.side === atk);
       const cands = sc.cities.filter(ct => s.owner[K(ct.c, ct.r)] !== atk).map(ct => {
@@ -7442,7 +7451,7 @@ const AI = (() => {
       if (side === atk && need <= 0) { objW *= KN.vmHold; defW = Math.max(defW, 0.9); }
     }
     // objective potential per hex (campaign maps are bigger: objectives pull from farther away)
-    const camp = !!s.camp && AI_FLAGS.camp;
+    const camp = !!s.camp && flag('camp');
     const dec = camp ? KN.campDecay : 0.8;
     const pot = new Map(), guard = new Map(), ownPot = new Map();
     const cityThreat = {};
@@ -7466,14 +7475,14 @@ const AI = (() => {
     const myMat = s.units.filter(u => u.side === side).reduce((t, u) => t + unitVal(u), 0);
     const enMat = s.units.filter(u => u.side === enemy).reduce((t, u) => t + unitVal(u), 0) || 1;
     const matRatio = myMat / enMat;
-    if (!AI_FLAGS.noAggro && matRatio > 1.35) { objW *= 1 + Math.min(1, (matRatio - 1.35)); }
-    if (!AI_FLAGS.noAggro && turnsLeft <= 4) {
+    if (!flag('noAggro') && matRatio > 1.35) { objW *= 1 + Math.min(1, (matRatio - 1.35)); }
+    if (!flag('noAggro') && turnsLeft <= 4) {
       const behind = v.type === 'target' ? (v.side === side && E.vp(s, side) < v.vp) : E.vp(s, side) <= E.vp(s, enemy);
       if (behind) objW *= 2;
     }
     // A deadline (campaign "stalled" rule): short of the VP needed by that turn, push for cities.
     const fl = sc.victory.fail;
-    if (AI_FLAGS.failPush && fl && sc.victory.side === side && s.turn <= fl.turn && E.vp(s, side) < fl.vp) {
+    if (flag('failPush') && fl && sc.victory.side === side && s.turn <= fl.turn && E.vp(s, side) < fl.vp) {
       const short = fl.vp - E.vp(s, side), left = fl.turn - s.turn + 1;
       objW *= 1 + Math.min(1.5, short / Math.max(1, left) * KN.failK);
     }
@@ -7516,7 +7525,7 @@ const AI = (() => {
     const def = Math.ceil(E.TYPES[u.type].d / (u.steps < 2 ? 2 : 1));
     const col = oddsCol(eff, def * (1 + hi.def), 0);
     if (col < 0) return 0;
-    const pin = AI_FLAGS.pin && friendSet && pinned(ctx, k, friendSet);
+    const pin = flag('pin') && friendSet && pinned(ctx, k, friendSet);
     return (pin ? EXP_LOSS_PIN : EXP_LOSS)[col] * stepVal(u) * (u.steps < 2 ? 1.4 : 1) * DANGER_K;
   }
 
@@ -7559,16 +7568,16 @@ const AI = (() => {
     sc += ctx.objW * (ctx.pot.get(k) || 0) * (t.range ? 0.5 : 1) * 2.2;
     sc += ctx.defW * (ctx.guard.get(k) || 0) * 2.2;
     const fragile = t.d <= 3 && t.a >= 5 && !t.range;
-    sc -= danger(ctx, u, k, friends, friendSet) * PR.dangerW * (AI_FLAGS.armorSafe && fragile ? KN.armorSafe : 1);
-    if (PR.cover && !t.range && !t.ignoresZoc) sc += KN.coverW * coverValue(ctx, k, friendSet);
+    sc -= danger(ctx, u, k, friends, friendSet) * PR.dangerW * (flag('armorSafe') && fragile ? kn('armorSafe') : 1);
+    if (PR.cover && !t.range && !t.ignoresZoc) sc += kn('coverW') * coverValue(ctx, k, friendSet);
     if (PR.noise) sc += (rnd() - 0.5) * 2 * PR.noise;
-    if (AI_FLAGS.cut && ctx.cutBase != null) { const f2 = new Set(friendSet); f2.add(k); sc += KN.cutW * (enemyOOS(ctx, s, f2) - ctx.cutBase); }
+    if (flag('cut') && ctx.cutBase != null) { const f2 = new Set(friendSet); f2.add(k); sc += kn('cutW') * (enemyOOS(ctx, s, f2) - ctx.cutBase); }
     if (!ctx.supply.has(k)) sc -= ctx.supplyPen;
     if (ctx.adv && !t.range && t.a) sc += ctx.adv * ctx.objW * ctx.depth(c, r);
     if (ctx.camp) {
       // a long move tires the unit; a tired unit would rather rest where it is
       const f = u.fat || 0, rr = ctx.reachNow && ctx.reachNow.get(k);
-      if (rr && rr.cost > E.factors(s, u).m / 2 && f >= 1) sc -= KN.fatW * f;
+      if (rr && rr.cost > E.factors(s, u).m / 2 && f >= 1) sc -= kn('fatW') * f;
     }
     sc += 0.45 * Math.min(friends, 3);
     const city = ctx.m.cities[k];
@@ -7590,7 +7599,7 @@ const AI = (() => {
       else if (u.type === 'aaa') { if (de <= 1) sc -= 14; else if (de === 2) sc -= friends >= 3 ? 1 : 6; sc -= ctx.objW * (ctx.pot.get(k) || 0) * 2.2 * 0.6; }
     }
     sc += E.hexInfo(ctx.m, k).def * 2 * PR.terrW * ((ctx.threat.get(k) || 0) > 0 ? 1 : 0);
-    if (AI_FLAGS.line && PR.rear && (!ENV.LS || ENV.LS === ctx.side)) sc += lineScore(s, ctx, u, t, k, c, r, friendSet, SUPPORT, friends);
+    if (flag('line') && PR.rear && (!ENV.LS || ENV.LS === ctx.side)) sc += lineScore(s, ctx, u, t, k, c, r, friendSet, SUPPORT, friends);
     return sc;
   }
 
@@ -7601,7 +7610,7 @@ const AI = (() => {
     ctx.hqs = mine.filter(u => u.type === 'hq' || u.type === 'fhq').map(u => [u.c, u.r]);
     ctx.aaas = mine.filter(u => u.type === 'aaa').map(u => [u.c, u.r]);
     ctx.frontDe = cb.reduce((m, u) => Math.min(m, minEnemyDist(ctx, [u.c, u.r])), 99);
-    ctx.rearBudget = Math.max(1, Math.ceil(cb.length * KN.rearF)); ctx.rearN = 0;
+    ctx.rearBudget = Math.max(1, Math.ceil(cb.length * kn('rearF'))); ctx.rearN = 0;
     ctx.aug = true;
   }
   const isRear = (ctx, de) => ctx.frontDe <= 7 && de - ctx.frontDe > 3 && de > 4;
@@ -7612,19 +7621,21 @@ const AI = (() => {
     const combat = !SUPPORT && !t.range && !['drn', 'rdu', 'aaa', 'hel', 'rad'].includes(u.type) && t.a + t.d > 0;
     if (combat) {
       // reserve: about a quarter of the army may sit back; the rest belongs on the line
-      if (isRear(ctx, de) && ctx.rearN >= ctx.rearBudget) v -= KN.rearW * (de - ctx.frontDe - 3);
+      if (isRear(ctx, de) && ctx.rearN >= ctx.rearBudget) v -= kn('rearW') * (de - ctx.frontDe - 3);
       // nobody alone: a friend within two hexes (the line supports itself)
-      if (de <= 4) { let f2 = 0; for (const fk of friendSet) { const [fc, fr] = P(fk); if ((fc !== c || fr !== r) && E.dist([c, r], [fc, fr]) <= 2) f2++; } if (f2 === 0) v -= KN.isoW; else if (f2 === 1 && de <= 2) v -= KN.isoW * 0.3; }
+      if (de <= 4) { let f2 = 0; for (const fk of friendSet) { const [fc, fr] = P(fk); if ((fc !== c || fr !== r) && E.dist([c, r], [fc, fr]) <= 2) f2++; } if (f2 === 0) v -= kn('isoW'); else if (f2 === 1 && de <= 2) v -= kn('isoW') * 0.3; }
       // armor attacks, it does not hold the line, and never sits on the map edge where 3-5 foes can wrap it
       if (t.d <= 3 && t.a >= 5) {
-        if (de <= 3) { const open = E.nbrs(ctx.m, c, r).filter(([a, b]) => !E.hexInfo(ctx.m, K(a, b)).impass).length; if (open <= 4) v -= KN.flankW * (5 - open) * (friends >= 3 ? 0.4 : 1); }
+        if (de <= 3) { const open = E.nbrs(ctx.m, c, r).filter(([a, b]) => !E.hexInfo(ctx.m, K(a, b)).impass).length; if (open <= 4) v -= kn('flankW') * (5 - open) * (friends >= 3 ? 0.4 : 1); }
         if (de <= 1) v -= 1.5;
       }
+      // v0.74.1: reserves come forward: a unit well back from the foe steps toward the line (never into contact) instead of sitting where it is
+      if (PR.fwd && de >= 3) { const d0 = minEnemyDist(ctx, [u.c, u.r]); if (d0 >= 4) v += PR.fwd * (Math.min(d0, 9) - Math.min(de, 9)); }
       // hurt units leave the fight: away from the enemy, toward an HQ
-      if (u.steps < 2) { if (de <= 2) v -= KN.hurtW; else if (de >= 3) v += 1.5; if (ctx.hqs.some(h => E.dist(h, [c, r]) <= 2)) v += 2.5; }
+      if (u.steps < 2) { if (de <= 2) v -= kn('hurtW'); else if (de >= 3) v += 1.5; if (ctx.hqs.some(h => E.dist(h, [c, r]) <= 2)) v += 2.5; }
     }
-    if (u.type === 'hq' || u.type === 'fhq') { if (de <= 3) v -= (4 - de) * KN.hqW; if (ctx.aaas.some(a => E.dist(a, [c, r]) <= 2)) v += 1.5; }
-    if (t.range && de >= 2) v += hi.def * KN.artT;
+    if (u.type === 'hq' || u.type === 'fhq') { if (de <= 3) v -= (4 - de) * kn('hqW'); if (ctx.aaas.some(a => E.dist(a, [c, r]) <= 2)) v += 1.5; }
+    if (t.range && de >= 2) v += hi.def * kn('artT');
     return v;
   }
 
@@ -7662,7 +7673,7 @@ const AI = (() => {
     if (!adj.length) return { ev: -Infinity };
     const fin = oddsCol(att, defV, shift);
     if (fin < 0) return { ev: -Infinity };
-    if (AI_FLAGS.minOdds && fin < (DESP ? KN.minCol - 2 : KN.minCol) && !(m.cities[tk] && m.cities[tk].cap && m.cities[tk].owner !== side)) return { ev: -Infinity };
+    if (flag('minOdds') && fin < (DESP ? KN.minCol - 2 : KN.minCol) && !(m.cities[tk] && m.cities[tk].cap && m.cities[tk].owner !== side)) return { ev: -Infinity };
     const strongest = adj.reduce((b, x) => (E.factors(s, x.u).a > E.factors(s, b.u).a ? x : b)).u;
     if (m.cities[tk] && m.cities[tk].cap) canRet = false;
     const vac = vacateValue(s, side, tk);
@@ -7688,7 +7699,7 @@ const AI = (() => {
     const sc = E.SCEN[s.scen], cap = sc.cities.find(ct => ct.cap && ct.owner === side);
     if (!cap || s.owner[K(cap.c, cap.r)] !== side) return 0;
     const d = E.dist([tgt.c, tgt.r], [cap.c, cap.r]), mv = E.TYPES[tgt.type].m;
-    if (AI_FLAGS.noBonus) return 0;
+    if (flag('noBonus')) return 0;
     if (d <= mv + 1) return 6;
     if (d <= mv * 2 + 1) return 2.5;
     return 0;
@@ -7727,6 +7738,9 @@ const AI = (() => {
       const here = occAll.get(ck);
       if (here && here.side === side) {
         // swap a weak garrison (artillery, reduced unit) for a better defender if one can get there
+        // v0.74.1: armour is a mobile reserve, not a garrison: when nothing threatens the city it is free to go and fight (the home guard below still keeps a defender near the capital)
+        const hf = E.factors(s, here);
+        if (PR.armFree && hf.a >= 5 && hf.d <= 3 && !E.TYPES[here.type].range && !canEnter && !threatened && !twoTurns) continue;
         if (!here.moved) used.add(here.id);
         continue;
       }
@@ -7777,7 +7791,7 @@ const AI = (() => {
     }
 
     // 3. Home guard: match the raiders that could hit the capital within about a turn and a half.
-    if ((!AI_FLAGS.noGuard || ctx.camp) && ctx.myCap && s.owner[K(ctx.myCap.c, ctx.myCap.r)] === side) {
+    if ((!flag('noGuard') || ctx.camp) && ctx.myCap && s.owner[K(ctx.myCap.c, ctx.myCap.r)] === side) {
       const cp = [ctx.myCap.c, ctx.myCap.r], ck = K(...cp);
       let raid = 0;
       for (const e of enemies) {
@@ -7811,7 +7825,7 @@ const AI = (() => {
 
     // 4. Rear security: enemy units behind our line, or slipping past it, within reach of our cities or railheads.
     //    Leave one or two units in front of each such group, on good ground between it and what it could take.
-    if (AI_FLAGS.rear && PR.rear && (!ENV.REAR_ONLY || ENV.REAR_ONLY === side)) rearScreen();
+    if (flag('rear') && PR.rear && (!ENV.REAR_ONLY || ENV.REAR_ONLY === side)) rearScreen();
     function rearScreen() {
       const fwd = u => ctx.depth(u.c, u.r), lat = u => ctx.along(u.c, u.r);
       const posOf = u => P(plan.get(u.id) || K(u.c, u.r));
@@ -7932,8 +7946,8 @@ const AI = (() => {
         group.forEach(g => { if (!g.stay) blocked.delete(K(g.u.c, g.u.r)); });
         const r = attackEV(s, side, tgt, group, canRetreat(s, tgt, blocked, myPos), threatBonus(s, side, tgt));
         let expo = 0;
-        if (AI_FLAGS.exposeG) for (const g of group) if (!g.stay) expo += danger(ctx, g.u, g.k, 1);
-        const tired = AI_FLAGS.restTired && (s.camp || s.fatigue) ? group.reduce((t, g) => t + ((g.u.fat || 0) >= 2 ? KN.tiredCost * (g.u.fat - 1) : 0), 0) : 0;
+        if (flag('exposeG')) for (const g of group) if (!g.stay) expo += danger(ctx, g.u, g.k, 1);
+        const tired = flag('restTired') && (s.camp || s.fatigue) ? group.reduce((t, g) => t + ((g.u.fat || 0) >= 2 ? KN.tiredCost * (g.u.fat - 1) : 0), 0) : 0;
         const score = r.ev - group.length * P_.unitCost - expo * KN.expW - tired;
         if (!best || score > best.score) best = { score, ev: r.ev, members: group.slice() };
       }
@@ -7963,7 +7977,7 @@ const AI = (() => {
       if (PR.idle && rnd() < PR.idle) continue;
       const cur = K(u.c, u.r), fs = friendSet();
       fs.delete(cur);
-      ctx.cutBase = AI_FLAGS.cut ? enemyOOS(ctx, s, fs) : null;
+      ctx.cutBase = flag('cut') ? enemyOOS(ctx, s, fs) : null;
       ctx.reachNow = reach.get(u.id);
       let bestK = cur, bestS = hexScore(s, ctx, u, cur, fs);
       for (const k of reach.get(u.id).keys()) {
@@ -7996,7 +8010,7 @@ const AI = (() => {
         const r = attackEV(s, side, t, mem, cr, tb);
         if (r.ev === -Infinity) continue;
         if (!E.oddsFor(s, tk, mem.map(x => x.u.id)).valid) continue;
-        const tired = AI_FLAGS.restTired && (s.camp || s.fatigue) ? mem.reduce((t, x) => t + ((x.u.fat || 0) >= 2 ? KN.tiredCost * (x.u.fat - 1) : 0), 0) : 0;
+        const tired = flag('restTired') && (s.camp || s.fatigue) ? mem.reduce((t, x) => t + ((x.u.fat || 0) >= 2 ? KN.tiredCost * (x.u.fat - 1) : 0), 0) : 0;
         const score = r.ev - mem.length * (DESP ? P_.unitCost * 0.3 : P_.unitCost) - tired;
         if (depth === 0 && TR) { const c0 = { score: Math.round(score * 100) / 100, ev: Math.round(r.ev * 100) / 100, target: [t.c, t.r], tgt: t.name || t.type, attackers: mem.map(x => x.u.name || x.u.type) }; cands.push(c0); cands.sort((a, b) => b.score - a.score); if (cands.length > 3) cands.length = 3; }
         if (!best || score > best.score) best = { score, ev: r.ev, target: [t.c, t.r], attackers: mem.map(x => x.u.id) };
@@ -8215,10 +8229,10 @@ const AI = (() => {
     if (s.phase === 'move') {
       const v = view();
       let plan;
-      if (AI_FLAGS.look && depth === 0) plan = lookahead(v, side);
+      if (flag('look') && depth === 0) plan = lookahead(v, side);
       else {
         plan = planMoves(v, side, buildCtx(v, side));
-        if (AI_FLAGS.refine) for (let pass = 0; pass < KN.passes; pass++) plan = planMoves(v, side, buildCtx(v, side, plan));
+        if (flag('refine')) for (let pass = 0; pass < KN.passes; pass++) plan = planMoves(v, side, buildCtx(v, side, plan));
       }
       playMoves(s, side, plan, doA);
     }
@@ -9320,12 +9334,12 @@ const TerrainArt = (() => {
 })();
 
 
-// ===================== HEXFRONT UI =====================
+// ===================== HEX STRIKE UI (formerly Hexfront) =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.74.0', BUILD = '2026-12-18';
+  const VERSION = '0.75.0', BUILD = '2026-12-18';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
-  try { console.info(`Hexfront v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
+  try { console.info(`Hex Strike v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
     temperate: { '.': '#e2d9b4', f: '#a9b47d', h: '#d3bc88', m: '#bba887', s: '#c4cda8', w: '#87a9ba', x: '#c8b285', frame: '#cfc39f', tree: '#6a7b47', hill: '#8f6c3d', mount: '#62513d', marsh: '#5c8797', grid: 'rgba(64,52,30,.30)', road: '#6c4a2b', river: '#4a82a9', label: '#2a2316' },
     europe: { '.': '#dbdab5', f: '#97ac6e', h: '#cfbb89', m: '#b3a184', s: '#bfcaa6', w: '#7d9db0', x: '#c8b285', frame: '#c9c7a2', tree: '#566c3b', hill: '#8a6b3f', mount: '#5f513f', marsh: '#5a8494', grid: 'rgba(56,58,34,.30)', road: '#6a4a2c', river: '#4a7fa6', label: '#262418' },
@@ -11075,7 +11089,7 @@ const TerrainArt = (() => {
     return { format: 'hexfront-layout', v: 1, scen: state.scen, saved: new Date().toISOString(), units: state.units.map(u => ({ id: u.id, name: u.name, side: u.side, type: u.type, c: u.c, r: u.r })) };
   }
   function layApply(j) {
-    if (!j || j.format !== 'hexfront-layout' || !Array.isArray(j.units)) return 'That is not a Hexfront layout file.';
+    if (!j || j.format !== 'hexfront-layout' || !Array.isArray(j.units)) return 'That is not a Hex Strike layout file.';
     if (j.scen !== state.scen) return `That file is for "${j.scen}", not this map ("${state.scen}").`;
     const seen = new Set(), m = E.getMap(state.scen), nu = new Map();
     for (const x of j.units) {
@@ -11308,7 +11322,7 @@ const TerrainArt = (() => {
         const b = e.target.closest('[data-l]'); if (!b) return; const a = b.dataset.l;
         if (a === 'save') {
           const blob = new Blob([JSON.stringify(layExport(), null, 1)], { type: 'application/json' }), url = URL.createObjectURL(blob), el = document.createElement('a');
-          el.href = url; el.download = `hexfront-layout-${state.scen}.json`; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+          el.href = url; el.download = `hexstrike-layout-${state.scen}.json`; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
           toast2('Layout saved. Upload that file to me and I will make it the default for this map.');
         } else if (a === 'load') $('layfile').click();
         else if (a === 'reset') { for (const u of state.units) { const o = lay && lay.orig[u.id]; if (o) { u.c = o[0]; u.r = o[1]; } } sel = null; persist(); render(); }
@@ -12312,7 +12326,7 @@ const TerrainArt = (() => {
     let bytes = unb64u(mt[2].replace(/[\s>]/g, ''));
     if (mt[1] === '1') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
     const s = JSON.parse(new TextDecoder().decode(bytes));
-    if (!s || !E.SCEN[s.scen] || !Array.isArray(s.units)) throw new Error('That code is not a Hexfront game.');
+    if (!s || !E.SCEN[s.scen] || !Array.isArray(s.units)) throw new Error('That code is not a Hex Strike game.');
     return s;
   }
   let lastMail = '', lastCode = '';
@@ -12356,7 +12370,7 @@ const TerrainArt = (() => {
   // the system share sheet (AirDrop, Quick Share, messages…), where the device has one
   if (navigator.share) $('shareTurn').hidden = false;
   $('shareTurn').addEventListener('click', async () => {
-    try { await navigator.share({ title: 'Hexfront turn', text: lastMail }); }
+    try { await navigator.share({ title: 'Hex Strike turn', text: lastMail }); }
     catch (e) { if (e.name !== 'AbortError') { $('sendMsg').style.color = 'var(--danger)'; $('sendMsg').textContent = 'Sharing did not work here. Copy the text instead.'; } }
   });
   // camera scanner: collects every part, then loads the turn
@@ -12368,7 +12382,7 @@ const TerrainArt = (() => {
     let jsQR = null;
     if (!detector) { try { jsQR = await lib('jsQR', 'vendor/jsqr.min.js'); } catch (e) { msg('The scanner could not load. Paste the code instead.'); return; } }
     try { scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); }
-    catch (e) { msg(location.protocol === 'https:' || location.hostname === 'localhost' ? 'No camera access. Allow the camera for this site, or paste the code instead.' : 'The camera only works when Hexfront is opened over https. Paste the code instead.'); return; }
+    catch (e) { msg(location.protocol === 'https:' || location.hostname === 'localhost' ? 'No camera access. Allow the camera for this site, or paste the code instead.' : 'The camera only works when Hex Strike is opened over https. Paste the code instead.'); return; }
     if (run !== scanRun) { stopScan(); return; }
     const v = $('scanVideo'); v.srcObject = scanStream; await v.play().catch(() => {});
     const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
@@ -12413,9 +12427,9 @@ const TerrainArt = (() => {
     const fromIdx = turnIdx.length >= 2 ? turnIdx[turnIdx.length - 2] + 1 : 0;
     const recent = state.log.slice(fromIdx, turnIdx[turnIdx.length - 1] ?? state.log.length).filter(l => l.kind !== 'turn').map(l => `- ${l.text}`);
     const status = state.winner ? `Game over: ${state.winner.reason}.` : `Turn ${state.turn}: ${sideOf(state.active).name} to ${state.phase === 'move' ? 'move' : 'fight'}.`;
-    lastMail = `HEXFRONT · ${s.name} (${s.setting})\n${status}\nScore: ${s.sides.A.name} ${E.vp(state, 'A')} VP, ${s.sides.B.name} ${E.vp(state, 'B')} VP.\n\n` +
+    lastMail = `HEX STRIKE · ${s.name} (${s.setting})\n${status}\nScore: ${s.sides.A.name} ${E.vp(state, 'A')} VP, ${s.sides.B.name} ${E.vp(state, 'B')} VP.\n\n` +
       (recent.length && !state.fog ? `Last turn:\n${recent.join('\n')}\n\n` : '') +
-      `To play: open Hexfront, choose Load turn, and paste this whole email.\n\n${lastCode}\n`;
+      `To play: open Hex Strike, choose Load turn, and paste this whole email.\n\n${lastCode}\n`;
     $('sendText').value = lastMail;
     $('sendDlg').showModal();
   }
@@ -12530,7 +12544,7 @@ const TerrainArt = (() => {
       <div class="seg" role="group" aria-label="${esc(sc2.sides[sd].name)}"><button type="button" data-who="${sd}:human" aria-pressed="${pickWho[sd] === 'human'}">Human</button><button type="button" data-who="${sd}:ai" aria-pressed="${pickWho[sd] === 'ai'}">Computer</button></div></div>`).join('')}</div>
       ${pickWho.A === 'human' && pickWho.B === 'human' ? `<div class="who"><span class="nm">Two players</span><div class="seg" role="group" aria-label="Two players"><button type="button" data-pm="screen" aria-pressed="${pickMode === 'screen'}">Share this device</button><button type="button" data-pm="email" aria-pressed="${pickMode === 'email'}">Play by email</button></div></div>
       ${pickMode === 'email' ? `<div class="who"><span class="nm">You command</span><div class="seg" role="group" aria-label="You command">${['A', 'B'].map(sd => `<button type="button" data-me="${sd}" aria-pressed="${pickMe === sd}">${esc(sc2.sides[sd].short)}</button>`).join('')}</div></div>
-      <p style="margin:0;font-size:13px;color:var(--muted)">This device only ever shows your side. After each turn the turn code is ready to email; your opponent loads it in Hexfront and sends theirs back.${pickMe === 'B' ? ` ${esc(sc2.sides.A.name)} moves first, so you'll send the opening code straight away.` : ''}</p>` : ''}` : ''}
+      <p style="margin:0;font-size:13px;color:var(--muted)">This device only ever shows your side. After each turn the turn code is ready to email; your opponent loads it in Hex Strike and sends theirs back.${pickMe === 'B' ? ` ${esc(sc2.sides.A.name)} moves first, so you'll send the opening code straight away.` : ''}</p>` : ''}` : ''}
       ${pickScen.startsWith('bw-') ? bwOptions() : ''}
       <div class="who"><span class="nm">Fog of war</span><div class="seg" role="group" aria-label="Fog of war"><button type="button" data-fog="0" aria-pressed="${!pickFog}">Off</button><button type="button" data-fog="1" aria-pressed="${pickFog}">On</button></div></div>
       ${pickWho.A === 'ai' || pickWho.B === 'ai' ? `<div class="who"><span class="nm">Computer skill</span><div class="seg" role="group" aria-label="Computer skill">${LEVELS.map(([k, n]) => `<button type="button" data-lvl="${k}" aria-pressed="${pickLevel === k}">${n}</button>`).join('')}</div></div>` : ''}
@@ -12554,7 +12568,7 @@ const TerrainArt = (() => {
     if (!dlogs.cur || dlogs.cur.id !== st.lid) {
       if (dlogs.cur && dlogs.cur.ev && dlogs.cur.ev.length) dlogs.prev = dlogs.cur;
       const sc0 = E.SCEN[st.scen] || {};
-      dlogs.cur = { id: st.lid, meta: { game: 'HexFront', version: VERSION, scenario: st.scen, name: sc0.name || st.scen, kind: st.kind, theater: st.theater ? { id: st.theater.id, map: st.theater.i, hist: st.theater.hist } : null, players: st.players, level: st.level || null, fog: !!st.fog, turns: E.turnsOf(st), density: st.density || null, startedAt: new Date().toISOString(), startedAtTurn: st.turn, sides: { A: (sc0.sides || {}).A && sc0.sides.A.name, B: (sc0.sides || {}).B && sc0.sides.B.name }, note: st.turn > 1 ? 'Log began mid-game (loaded or resumed)' : '' }, ev: [], snaps: [], ai: [], result: null };
+      dlogs.cur = { id: st.lid, meta: { game: 'Hex Strike', version: VERSION, scenario: st.scen, name: sc0.name || st.scen, kind: st.kind, theater: st.theater ? { id: st.theater.id, map: st.theater.i, hist: st.theater.hist } : null, players: st.players, level: st.level || null, fog: !!st.fog, turns: E.turnsOf(st), density: st.density || null, startedAt: new Date().toISOString(), startedAtTurn: st.turn, sides: { A: (sc0.sides || {}).A && sc0.sides.A.name, B: (sc0.sides || {}).B && sc0.sides.B.name }, note: st.turn > 1 ? 'Log began mid-game (loaded or resumed)' : '' }, ev: [], snaps: [], ai: [], result: null };
       dlogSave();
     }
     return dlogs.cur;
@@ -12594,7 +12608,7 @@ const TerrainArt = (() => {
   const recSideName = sd => { try { const x = sideOf(sd); return x.short || x.name; } catch (e) { return sd; } };
   function recMeta(st) {
     const sc0 = E.SCEN[st.scen] || {};
-    return { game: 'HexFront', version: VERSION, scenario: st.scen, name: sc0.name || st.scen, kind: st.kind || 'scenario', density: st.density || null, fog: !!st.fog, theater: st.theater ? { id: st.theater.id, map: st.theater.i } : null,
+    return { game: 'Hex Strike', version: VERSION, scenario: st.scen, name: sc0.name || st.scen, kind: st.kind || 'scenario', density: st.density || null, fog: !!st.fog, theater: st.theater ? { id: st.theater.id, map: st.theater.i } : null,
       players: st.players ? { ...st.players } : null, level: st.level ? { ...st.level } : null, sides: { A: recSideName('A'), B: recSideName('B') }, startedAt: new Date().toISOString() };
   }
   E.apply.before = (st, a) => {
@@ -12617,8 +12631,8 @@ const TerrainArt = (() => {
   const recDesc = R => R ? `${esc(R.meta.name)} · ${R.meta.players ? esc(['A', 'B'].map(s => (R.meta.players[s] === 'ai' ? 'AI' : 'human') + (R.meta.players[s] === 'ai' && R.meta.level ? ' ' + R.meta.level[s] : '')).join(' vs ')) : ''} · ${R.segs.reduce((n, g) => n + g.acts.length, 0)} actions · ${R.result ? (R.result.winner ? esc(R.meta.sides[R.result.winner]) + ' won' : 'draw') + ' turn ' + R.result.turn : 'unfinished'}` : 'Nothing recorded yet';
   async function recDownload(R) {
     if (!R || !R.segs.some(g => g.acts.length)) { toast('Nothing to export yet: make a move first.'); return; }
-    const txt = recText(R), fname = `hexfront-playback-${R.meta.scenario}-${(R.meta.startedAt || '').slice(0, 10)}.json`, file = new File([txt], fname, { type: 'application/json' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'HexFront playback' }); return; } catch (er) { if (er && er.name === 'AbortError') return; } }
+    const txt = recText(R), fname = `hexstrike-playback-${R.meta.scenario}-${(R.meta.startedAt || '').slice(0, 10)}.json`, file = new File([txt], fname, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Hex Strike playback' }); return; } catch (er) { if (er && er.name === 'AbortError') return; } }
     const url = URL.createObjectURL(file), a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
   function openPlayback() {
@@ -12704,10 +12718,10 @@ const TerrainArt = (() => {
   $('logList').addEventListener('click', async e => {
     const b = e.target.closest('[data-dl]'); if (!b) return;
     const [what, k] = b.dataset.dl.split(':'), L = dlogs[k]; if (!L) return;
-    const txt = dlogText(L), fname = `hexfront-log-${L.meta.scenario}-${(L.meta.startedAt || '').slice(0, 10)}.json`;
+    const txt = dlogText(L), fname = `hexstrike-log-${L.meta.scenario}-${(L.meta.startedAt || '').slice(0, 10)}.json`;
     if (what === 'cp') { copy(txt); return; }
     const file = new File([txt], fname, { type: 'application/json' });
-    if (what === 'sh' && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'HexFront game log' }); return; } catch (er) { if (er && er.name === 'AbortError') return; } }
+    if (what === 'sh' && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Hex Strike game log' }); return; } catch (er) { if (er && er.name === 'AbortError') return; } }
     const url = URL.createObjectURL(file), a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
   });
   // Named save slots (campaigns span several sittings; scenarios can use them too).
@@ -13298,8 +13312,8 @@ const TerrainArt = (() => {
     if (state.phase === 'move' && u.side === state.active && !u.moved && !aiBusy && !isAI(u.side)) sel = u.id;
     info = K(u.c, u.r); centerOn(u.c, u.r); render(); openDlg(u.id, 'main');
   });
-  $('verTag').textContent = `Hexfront v${VERSION} · ${BUILD}`;
-  $('menuBtn').addEventListener('click', () => { $('verTag').textContent = `Hexfront v${VERSION} · ${BUILD} · ${diag()}`; });
+  $('verTag').textContent = `Hex Strike v${VERSION} · ${BUILD}`;
+  $('menuBtn').addEventListener('click', () => { $('verTag').textContent = `Hex Strike v${VERSION} · ${BUILD} · ${diag()}`; });
   $('brandVer').textContent = `v${VERSION}`;
   $('menuBtn').addEventListener('click', () => { $('texState').textContent = useTex ? 'On: painted terrain' : 'Off: plain colours'; $('menuLayout').hidden = !(layoutAvail() || mode === 'layout'); $('menuLayout').firstChild.textContent = mode === 'layout' ? 'Finish layout ' : 'Layout editor '; closeViewMenu(); $('menuDlg').showModal(); });
   $('menuDlg').addEventListener('click', e => {
@@ -13494,7 +13508,7 @@ const TerrainArt = (() => {
   }
   window.claude?.hot?.snapshot?.(() => ({ state }));
   window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-  window.Hexfront = { get state() { return state; }, act, setState, openBrief, fx: { airMission, heli }, startCarry, showWinner, openTray, center, get S() { return S; } };
+  window.HexStrike = window.Hexfront = { get state() { return state; }, act, setState, openBrief, fx: { airMission, heli }, startCarry, showWinner, openTray, center, get S() { return S; } };
 })();
 
 </script>

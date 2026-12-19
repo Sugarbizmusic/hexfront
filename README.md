@@ -1,4 +1,4 @@
-# Hexfront
+# Hex Strike
 
 A classic hex-and-counter WWII wargame for the browser: play the computer, share one screen, or play by email.
 
