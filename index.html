@@ -7344,12 +7344,13 @@ const AI = (() => {
   // Difficulty levels. cover: fill gaps in the line; terrW: value of defensive ground; noise: random error in
   // choosing hexes; idle: chance a spare unit just stays put. Randomness uses the AI's own seed, never the game's dice.
   const PROFILES = {
-    hard: { armFree: true, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
+    hard: { armFree: true, armSwap: true, sup: 1, lone: 1, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
     normal: { attackThresh: 0.5, planThresh: 0.9, unitCost: 0.12, dangerW: 0.5, cover: false, terrW: 0.25, noise: KN.nNoise ?? 2, idle: 0.12, stopP: 0.1, rear: 0.5 },
     easy: { attackThresh: 1.0, planThresh: 1.8, unitCost: 0.12, dangerW: 0.15, cover: false, terrW: 0, noise: KN.eNoise ?? 5, idle: 0.35, stopP: 0.35, rear: 0 },
   };
   // v0.74.1: 'hard2' = the Hard profile plus test overrides (NP='{"attackThresh":0.2}'); lets two versions of the AI play each other (see tools/aiduel.js)
   PROFILES.hard2 = Object.assign({}, PROFILES.hard, { v2: true }, ENV.NP ? JSON.parse(ENV.NP) : {});
+  PROFILES.hard3 = Object.assign({}, PROFILES.hard, ENV.NP3 ? JSON.parse(ENV.NP3) : {});   // a configurable opponent for tools/aiduel.js (OPP=hard3)
   let seed = 1;
   const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 
@@ -7529,6 +7530,19 @@ const AI = (() => {
     return (pin ? EXP_LOSS_PIN : EXP_LOSS)[col] * stepVal(u) * (u.steps < 2 ? 1.4 : 1) * DANGER_K;
   }
 
+  // v0.75: mutual support. Standing at k next to a friend that the enemy can hit takes away an attack hex and
+  // lowers the odds it faces: value = how much the friends' expected losses drop. Lets second-line units plug the line.
+  function supportValue(ctx, u, k, friendSet) {
+    if (!ctx.posUnit || !ctx.enemyEnter.has(k) && !ctx.threat.get(k)) return 0;
+    const [c, r] = P(k); let v = 0;
+    for (const [nc, nr] of E.nbrs(ctx.m, c, r)) {
+      const h = K(nc, nr), f = ctx.posUnit.get(h); if (!f || f.id === u.id || !ctx.threatList.get(h)) continue;
+      const tf = E.TYPES[f.type]; if (tf.range && !tf.d) continue;
+      const n0 = E.nbrs(ctx.m, nc, nr).filter(([a, b]) => friendSet.has(K(a, b))).length;
+      v += Math.max(0, danger(ctx, f, h, n0, friendSet) - danger(ctx, f, h, n0 + 1, friendSet));
+    }
+    return v;
+  }
   // Which enemy units would be out of supply at the start of their turn if our units stood on friendSet.
   function enemyOOS(ctx, s, friendSet) {
     const m = ctx.m, sc = ctx.sc, en = ctx.enemy, range = E.supplyRange(sc, en);
@@ -7568,7 +7582,10 @@ const AI = (() => {
     sc += ctx.objW * (ctx.pot.get(k) || 0) * (t.range ? 0.5 : 1) * 2.2;
     sc += ctx.defW * (ctx.guard.get(k) || 0) * 2.2;
     const fragile = t.d <= 3 && t.a >= 5 && !t.range;
-    sc -= danger(ctx, u, k, friends, friendSet) * PR.dangerW * (flag('armorSafe') && fragile ? kn('armorSafe') : 1);
+    const dg = danger(ctx, u, k, friends, friendSet);
+    sc -= dg * PR.dangerW * (flag('armorSafe') && fragile ? kn('armorSafe') : 1);
+    // v0.75: nobody walks alone into reach of a strong attack (hurt units least of all); taking a city is the one exception worth it
+    if (PR.lone && dg > 0 && friends === 0 && !(ctx.m.cities[k] && s.owner[k] !== ctx.side)) sc -= PR.lone * dg * (u.steps < 2 ? 2 : 1);
     if (PR.cover && !t.range && !t.ignoresZoc) sc += kn('coverW') * coverValue(ctx, k, friendSet);
     if (PR.noise) sc += (rnd() - 0.5) * 2 * PR.noise;
     if (flag('cut') && ctx.cutBase != null) { const f2 = new Set(friendSet); f2.add(k); sc += kn('cutW') * (enemyOOS(ctx, s, f2) - ctx.cutBase); }
@@ -7599,6 +7616,7 @@ const AI = (() => {
       else if (u.type === 'aaa') { if (de <= 1) sc -= 14; else if (de === 2) sc -= friends >= 3 ? 1 : 6; sc -= ctx.objW * (ctx.pot.get(k) || 0) * 2.2 * 0.6; }
     }
     sc += E.hexInfo(ctx.m, k).def * 2 * PR.terrW * ((ctx.threat.get(k) || 0) > 0 ? 1 : 0);
+    if (PR.sup && !SUPPORT && !t.range && t.d >= 2) sc += PR.sup * supportValue(ctx, u, k, friendSet);
     if (flag('line') && PR.rear && (!ENV.LS || ENV.LS === ctx.side)) sc += lineScore(s, ctx, u, t, k, c, r, friendSet, SUPPORT, friends);
     return sc;
   }
@@ -7726,6 +7744,7 @@ const AI = (() => {
     const occAll = E.occMap(s);
     const used = new Set(), taken = new Set();
     const plan = new Map(); // unit id -> dest key
+    const mustLeave = new Set();   // v0.75: units handing their hex over to a relief (armour swapped out of a garrison)
 
     // 1. Garrison threatened cities: the capital always, big cities if the enemy could walk in.
     const myCities = ctx.sc.cities.filter(ct => s.owner[K(ct.c, ct.r)] === side)
@@ -7741,6 +7760,20 @@ const AI = (() => {
         // v0.74.1: armour is a mobile reserve, not a garrison: when nothing threatens the city it is free to go and fight (the home guard below still keeps a defender near the capital)
         const hf = E.factors(s, here);
         if (PR.armFree && hf.a >= 5 && hf.d <= 3 && !E.TYPES[here.type].range && !canEnter && !threatened && !twoTurns) continue;
+        // v0.75: armour is a poor garrison: if a line unit can take over the city this turn, swap them and free the armour
+        if (PR.armSwap && hf.a >= 5 && hf.d <= 3 && !E.TYPES[here.type].range && !here.moved) {
+          const s2 = { ...s, units: s.units.filter(x => x.id !== here.id) };
+          let rep = null;
+          for (const u of mine) {
+            if (used.has(u.id) || u.id === here.id || E.TYPES[u.type].range) continue;
+            const fu = E.factors(s, u); if (fu.a >= 5 && fu.d <= 3) continue;
+            if (myCities.some(c2 => c2.c === u.c && c2.r === u.r && c2.vp >= 2)) continue;   // don't strip another garrison
+            if (!E.reachable(s2, u).has(ck)) continue;
+            const sc = fu.d * 2 - E.dist([u.c, u.r], [ct.c, ct.r]) * 0.3;
+            if (!rep || sc > rep.sc) rep = { u, sc };
+          }
+          if (rep) { used.add(rep.u.id); plan.set(rep.u.id, ck); SRC.set(rep.u.id, 'swap'); taken.add(ck); mustLeave.add(here.id); continue; }
+        }
         if (!here.moved) used.add(here.id);
         continue;
       }
@@ -7751,7 +7784,7 @@ const AI = (() => {
         const f = E.factors(s, u), sc = f.d * 2 - f.a * 0.5 - (E.TYPES[u.type].range ? 3 : 0) - (u.steps < 2 ? 2 : 0);
         if (!best || sc > best.sc) best = { u, sc };
       }
-      if (best) { used.add(best.u.id); plan.set(best.u.id, ck); taken.add(ck); }
+      if (best) { used.add(best.u.id); plan.set(best.u.id, ck); SRC.set(best.u.id, 'gar'); taken.add(ck); }
       else {
         // nobody can get there this turn: march the best defender toward it
         let near = null;
@@ -7764,7 +7797,7 @@ const AI = (() => {
             if (!near || sc > near.sc) near = { u, k, sc };
           }
         }
-        if (near && ct.cap) { used.add(near.u.id); plan.set(near.u.id, near.k); taken.add(near.k); }
+        if (near && ct.cap) { used.add(near.u.id); plan.set(near.u.id, near.k); SRC.set(near.u.id, 'gar'); taken.add(near.k); }
       }
     }
 
@@ -7784,7 +7817,7 @@ const AI = (() => {
           const sc = E.factors(s, u).d * 2 + E.hexInfo(m, k).def * 4 - E.dist([u.c, u.r], [ct.c, ct.r]) * 0.2;
           if (!best || sc > best.sc) best = { u, sc };
         }
-        if (best) { used.add(best.u.id); plan.set(best.u.id, k); taken.add(k); placed++; }
+        if (best) { used.add(best.u.id); plan.set(best.u.id, k); SRC.set(best.u.id, 'ring'); taken.add(k); placed++; }
       }
       // units already next to the capital stay put
       for (const [c, r] of E.nbrs(m, ct.c, ct.r)) { const o = occAll.get(K(c, r)); if (o && o.side === side && !o.moved && (ctx.threat.get(K(c, r)) || 0) > 0) used.add(o.id); }
@@ -7817,7 +7850,7 @@ const AI = (() => {
             if (!best || sc > best.sc) best = { k, sc, d };
           }
           if (!best || best.d > E.dist([u.c, u.r], cp)) continue;
-          used.add(u.id); plan.set(u.id, best.k); taken.add(best.k);
+          used.add(u.id); plan.set(u.id, best.k); SRC.set(u.id, 'guard'); taken.add(best.k);
           if (best.d <= 2) have++;
         }
       }
@@ -7866,7 +7899,7 @@ const AI = (() => {
           const sc = E.factors(s, u).d * 2 - E.factors(s, u).a * 0.4 - E.dist([u.c, u.r], a.p) * 0.1;
           if (!best || sc > best.sc) best = { u, sc };
         }
-        if (best) { used.add(best.u.id); plan.set(best.u.id, a.k); taken.add(a.k); budget--; if (ENV.RDBG) console.log(`  [rear T${s.turn}] ${best.u.name} holds ${a.k}`); }
+        if (best) { used.add(best.u.id); plan.set(best.u.id, a.k); SRC.set(best.u.id, 'rear'); taken.add(a.k); budget--; if (ENV.RDBG) console.log(`  [rear T${s.turn}] ${best.u.name} holds ${a.k}`); }
       }
       if (!ctx.camp) return; // small scenario maps: holding the cities is enough, screens cost more than they save
       for (const g of groups.sort((a, b) => b.risk - a.risk)) {
@@ -7903,7 +7936,7 @@ const AI = (() => {
             if (!best || sc > best.sc) best = { k, sc };
           }
           if (!best) continue;
-          used.add(u.id); plan.set(u.id, best.k); taken.add(best.k); have++; budget--;
+          used.add(u.id); plan.set(u.id, best.k); SRC.set(u.id, 'rear'); taken.add(best.k); have++; budget--;
           if (ENV.RDBG) console.log(`  [rear T${s.turn}] ${u.name} -> ${best.k} vs ${g.list.map(x => x.e.name).join('/')} (asset ${g.worst.k})`);
         }
         if (ENV.RDBG) console.log(`  [rear T${s.turn}] group ${g.list.map(x => x.e.name + '@' + x.e.c + ',' + x.e.r).join('/')} asset ${g.worst.k} need ${need} have ${have}`);
@@ -7961,7 +7994,7 @@ const AI = (() => {
       if (!g || g.score < P_.planThresh) continue;
       for (const mm of g.members) {
         used.add(mm.u.id);
-        if (mm.k !== K(mm.u.c, mm.u.r)) { plan.set(mm.u.id, mm.k); taken.add(mm.k); }
+        if (mm.k !== K(mm.u.c, mm.u.r)) { plan.set(mm.u.id, mm.k); SRC.set(mm.u.id, 'grp'); taken.add(mm.k); }
       }
     }
 
@@ -7976,17 +8009,27 @@ const AI = (() => {
     for (const u of rest) {
       if (PR.idle && rnd() < PR.idle) continue;
       const cur = K(u.c, u.r), fs = friendSet();
+      if (PR.sup) { const pm = new Map(); for (const x of s.units) if (x.side === side && x.id !== u.id) pm.set(plan.get(x.id) || K(x.c, x.r), x); ctx.posUnit = pm; }
       fs.delete(cur);
       ctx.cutBase = flag('cut') ? enemyOOS(ctx, s, fs) : null;
       ctx.reachNow = reach.get(u.id);
-      let bestK = cur, bestS = hexScore(s, ctx, u, cur, fs);
+      let bestK = cur, bestS = mustLeave.has(u.id) ? -Infinity : hexScore(s, ctx, u, cur, fs);
       for (const k of reach.get(u.id).keys()) {
         if (taken.has(k)) continue;
         const sc = hexScore(s, ctx, u, k, fs);
         if (sc > bestS + 0.05) { bestS = sc; bestK = k; }
       }
+      if (PR.march && bestK === cur && !E.TYPES[u.type].range && E.TYPES[u.type].a + E.TYPES[u.type].d > 0 && !['hq', 'drn', 'rdu', 'aaa', 'hel', 'rad', 'eng', 'adu', 'sup', 'fhq'].includes(u.type)) {
+        // v0.75: nothing better to do and far from the fight: march toward it (to a safe hex, never into enemy reach), not sit idle
+        const d0 = minEnemyDist(ctx, [u.c, u.r]), cityHere = ctx.m.cities[cur] && s.owner[cur] === side && (ctx.m.cities[cur].vp >= 2 || ctx.m.cities[cur].cap);
+        if (d0 >= 5 && !cityHere) {
+          let bk = null, bd = d0;
+          for (const k of reach.get(u.id).keys()) { if (taken.has(k) || ctx.threat.get(k)) continue; const d = minEnemyDist(ctx, P(k)); if (d < bd || (d === bd && bk && E.hexInfo(ctx.m, k).def > E.hexInfo(ctx.m, bk).def)) { bd = d; bk = k; } }
+          if (bk && bd >= 2) bestK = bk;
+        }
+      }
       if (ctx.aug && !E.TYPES[u.type].range && isRear(ctx, minEnemyDist(ctx, P(bestK)))) ctx.rearN++;
-      if (bestK !== cur) { plan.set(u.id, bestK); taken.add(bestK); }
+      if (bestK !== cur) { plan.set(u.id, bestK); SRC.set(u.id, 'rest'); taken.add(bestK); }
     }
     return plan;
   }
@@ -8200,7 +8243,7 @@ const AI = (() => {
       PR = PROFILES[(real.level && real.level[real.active]) || ENV.LEVEL || 'hard'] || PROFILES.hard;
       seed = (real.turn * 7919 + (real.active === 'B' ? 104729 : 0) + 17) | 0;
     }
-    if (depth === 0) { TR = []; api.lastTrace = TR; }
+    if (depth === 0) { TR = []; api.lastTrace = TR; SRC.clear(); }
     const s = JSON.parse(JSON.stringify(real));
     const side = s.active, actions = [];
     note('turn', { turn: s.turn, side, phase: s.phase, level: lvlName(), thresh: { attack: PR.attackThresh, plan: PR.planThresh, unitCost: PR.unitCost, danger: PR.dangerW }, passiveQuiet: (PASSIVE[side] || {}).q || 0 });
@@ -8496,7 +8539,8 @@ const AI = (() => {
       else if (!ct && !(W && W.mines && W.mines[here])) doA({ t: 'work', unit: u.id, task: 'ied' });
     }
   }
-  const api = { takeTurn, PROFILES, _internals: { buildCtx, attackEV, hexScore } };
+  const SRC = new Map();   // debug: why each unit moved (planMoves section), read by tools/aiexpo.js
+  const api = { SRC, takeTurn, PROFILES, _internals: { buildCtx, attackEV, hexScore } };
   return api;
 })();
 if (typeof module !== 'undefined') module.exports = AI;
@@ -9337,7 +9381,7 @@ const TerrainArt = (() => {
 // ===================== HEX STRIKE UI (formerly Hexfront) =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.75.0', BUILD = '2026-12-18';
+  const VERSION = '0.75.1', BUILD = '2026-12-18';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hex Strike v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
