@@ -7344,7 +7344,7 @@ const AI = (() => {
   // Difficulty levels. cover: fill gaps in the line; terrW: value of defensive ground; noise: random error in
   // choosing hexes; idle: chance a spare unit just stays put. Randomness uses the AI's own seed, never the game's dice.
   const PROFILES = {
-    hard: { armFree: true, armSwap: true, sup: 1, lone: 1, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
+    hard: { armFree: true, armSwap: true, sup: 1, lone: 1, fline: 1, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
     normal: { attackThresh: 0.5, planThresh: 0.9, unitCost: 0.12, dangerW: 0.5, cover: false, terrW: 0.25, noise: KN.nNoise ?? 2, idle: 0.12, stopP: 0.1, rear: 0.5 },
     easy: { attackThresh: 1.0, planThresh: 1.8, unitCost: 0.12, dangerW: 0.15, cover: false, terrW: 0, noise: KN.eNoise ?? 5, idle: 0.35, stopP: 0.35, rear: 0 },
   };
@@ -7995,6 +7995,63 @@ const AI = (() => {
       for (const mm of g.members) {
         used.add(mm.u.id);
         if (mm.k !== K(mm.u.c, mm.u.r)) { plan.set(mm.u.id, mm.k); SRC.set(mm.u.id, 'grp'); taken.add(mm.k); }
+      }
+    }
+
+    // v0.76: FRONT LINE. A defending (or even-handed) side holds a continuous line: one unit every second hex across the front,
+    // one hex short of the enemy (zones of control close the gaps between them), on the best ground in each stretch. Units that
+    // already hold a stretch stay; second-line units fill the empty stretches nearest them; units too far away march toward a stretch.
+    if (PR.fline && ctx.role !== 'attacker' && (ctx.role === 'defender' || PR.fline >= 2)) frontLine();
+    function frontLine() {
+      const D = (c, r) => ctx.depth(c, r), L = (c, r) => ctx.along(c, r);
+      const land = enemies.filter(e => !E.isShip(e) && E.TYPES[e.type].a > 0); if (!land.length) return;
+      const bySlice = new Map();
+      for (const k of Object.keys(m.terr)) { if (E.hexInfo(m, k).impass) continue; const l = L(...P(k)); if (!bySlice.has(l)) bySlice.set(l, []); bySlice.get(l).push(k); }
+      const ls = [...bySlice.keys()].sort((a, b) => a - b), lo = ls[0], hi = ls[ls.length - 1];
+      const eD = new Map();
+      for (let l = lo; l <= hi; l++) { let b = 99; for (const e of land) { const dl = Math.abs(L(e.c, e.r) - l); if (dl <= 2) b = Math.min(b, D(e.c, e.r) + dl * 0.5); } if (b < 99) eD.set(l, b); }
+      if (!eD.size) return;
+      for (let l = lo; l <= hi; l++) if (!eD.has(l)) { let bd = 99, bv = 0; for (const [l2, v] of eD) if (Math.abs(l2 - l) < bd) { bd = Math.abs(l2 - l); bv = v; } eD.set(l, bv + Math.min(3, bd * 0.5)); }
+      const posOf = u => plan.get(u.id) || K(u.c, u.r);
+      const friends = () => s.units.filter(u => u.side === side && !E.isShip(u)).map(u => ({ u, k: posOf(u) }));
+      const slots = [];
+      for (let l = lo; l <= hi; l += 2) {
+        const ed = eD.get(l); let best = null;
+        for (const k of bySlice.get(l) || []) {
+          const [c, r] = P(k), d = D(c, r);
+          if (d > ed - 1 || d < ed - 3 || ctx.enemyAt.has(k)) continue;
+          const own = m.cities[k] && s.owner[k] === side;
+          const sc = E.hexInfo(m, k).def * 3 + (own ? 3 : 0) - Math.abs(d - (ed - 2)) - (ctx.supply.has(k) ? 0 : 6);
+          if (!best || sc > best.sc) best = { k, sc };
+        }
+        if (best) slots.push({ l, k: best.k, w: (ctx.ownPot.get(best.k) || 0) + (ctx.guard.get(best.k) || 0) * 2 });
+      }
+      slots.sort((a, b) => b.w - a.w);
+      const NOLINE = ['hq', 'drn', 'rdu', 'aaa', 'hel', 'rad', 'eng', 'adu', 'sup', 'fhq', 'mp', 'alc'];
+      const lineUnit = u => !E.TYPES[u.type].range && E.TYPES[u.type].d >= 2 && !NOLINE.includes(u.type) && !E.isShip(u);
+      for (const sl of slots) {
+        const tp = P(sl.k), fr = friends().filter(f => lineUnit(f.u) && E.dist(P(f.k), tp) <= 1);
+        if (fr.length) { if (!PR.flock) continue; for (const f of fr) if (!f.u.moved && !plan.has(f.u.id) && !used.has(f.u.id) && f.u.steps >= 2) { used.add(f.u.id); SRC.set(f.u.id, 'line-hold'); } continue; }
+        let best = null;
+        for (const u of mine) {
+          if (used.has(u.id) || plan.has(u.id) || !lineUnit(u)) continue;
+          if (m.cities[K(u.c, u.r)] && s.owner[K(u.c, u.r)] === side && (m.cities[K(u.c, u.r)].cap || (ctx.cityThreat[K(u.c, u.r)] || 0) > 0)) continue;   // garrisons stay
+          let hk = null, hs = -1e9;
+          for (const [k] of reach.get(u.id)) {
+            if (taken.has(k)) continue; const dd = E.dist(P(k), tp); if (dd > 1) continue;
+            const v = E.hexInfo(m, k).def * 3 - dd * 2 - danger(ctx, u, k, 1) * 0.6; if (v > hs) { hs = v; hk = k; }
+          }
+          const dist = E.dist([u.c, u.r], tp), cost = hk ? dist - hs * 0.2 - (u.steps < 2 ? -3 : 0) : 100 + dist;
+          if (dist > 14) continue;
+          if (!best || cost < best.cost) best = { u, hk, cost };
+        }
+        if (!best) continue;
+        const u = best.u; let to = best.hk;
+        if (!to) {   // too far this turn: march toward the stretch, never into enemy reach
+          let bd = E.dist([u.c, u.r], tp);
+          for (const [k] of reach.get(u.id)) { if (taken.has(k) || (ctx.threat.get(k) || 0) > 0) continue; const d = E.dist(P(k), tp); if (d < bd) { bd = d; to = k; } }
+        }
+        used.add(u.id); if (to) { plan.set(u.id, to); taken.add(to); SRC.set(u.id, best.hk ? 'line' : 'line-march'); }
       }
     }
 
@@ -9381,7 +9438,7 @@ const TerrainArt = (() => {
 // ===================== HEX STRIKE UI (formerly Hexfront) =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.75.1', BUILD = '2026-12-18';
+  const VERSION = '0.76.0', BUILD = '2026-12-18';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hex Strike v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
