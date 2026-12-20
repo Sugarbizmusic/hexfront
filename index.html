@@ -7385,7 +7385,7 @@ const AI = (() => {
   // Difficulty levels. cover: fill gaps in the line; terrW: value of defensive ground; noise: random error in
   // choosing hexes; idle: chance a spare unit just stays put. Randomness uses the AI's own seed, never the game's dice.
   const PROFILES = {
-    hard: { v78: true, armFree: true, armSwap: true, sup: 1, lone: 1, fline: 1, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
+    hard: { v79: true, x1: 1, v78: true, armFree: true, armSwap: true, sup: 1, lone: 1, fline: 1, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
     normal: { attackThresh: 0.5, planThresh: 0.9, unitCost: 0.12, dangerW: 0.5, cover: false, terrW: 0.25, noise: KN.nNoise ?? 2, idle: 0.12, stopP: 0.1, rear: 0.5 },
     easy: { attackThresh: 1.0, planThresh: 1.8, unitCost: 0.12, dangerW: 0.15, cover: false, terrW: 0, noise: KN.eNoise ?? 5, idle: 0.35, stopP: 0.35, rear: 0 },
   };
@@ -7661,6 +7661,25 @@ const AI = (() => {
     sc += E.hexInfo(ctx.m, k).def * 2 * PR.terrW * ((ctx.threat.get(k) || 0) > 0 ? 1 : 0);
     if (PR.sup && !SUPPORT && !t.range && t.d >= 2) sc += PR.sup * supportValue(ctx, u, k, friendSet);
     if (flag('line') && PR.rear && (!ENV.LS || ENV.LS === ctx.side)) sc += lineScore(s, ctx, u, t, k, c, r, friendSet, SUPPORT, friends);
+    if (PR.v79 && !t.air && u.type !== 'rcn' && u.type !== 'drn') {
+      // v0.79: no unit ends its move alone and outnumbered. Known threat: friends next to it against the enemy units that can reach it.
+      const city = ctx.m.cities[k], vis = !ctx.vis || ctx.vis.has(k);
+      const winsHere = city && s.owner[k] !== ctx.side && city.cap && vis;
+      const eN = ctx.threatN.get(k) || 0;
+      if (!winsHere && !t.range) {
+        // only past our own line: a unit in the line with gaps either side is normal (frontLine spaces them), one pushed out in front of it is not
+        const fwd = ctx.depth(c, r) - (ctx.armyDepth || 0);
+        if (!PR.x1 && friends === 0 && eN >= 3 && fwd >= (PR.x1b ? 0 : 1)) sc -= (2 + 2 * eN) * (u.steps < 2 ? 1.5 : 1);
+      }
+      // Unknown ground (fog, or just far ahead of the army): a hex well ahead of our leading units with no friend within 2 hexes is a lone raid
+      const ahead = ctx.depth(c, r) - (ctx.armyDepth || 0);
+      if (!PR.x2 && !winsHere && ahead > 2 && ctx.ownPos) {
+        const nf = ctx.ownPos.some(o => o.id !== u.id && E.dist(o.p, [c, r]) <= 2);
+        if (!nf) sc -= Math.min(14, 3 * (ahead - 2)) * (ctx.vis && !ctx.vis.has(k) ? 1.5 : 1);
+      }
+      // an enemy capital we cannot see is not an open door: no capital bonus for walking at it blind
+      if (!PR.x3 && city && city.cap && s.owner[k] !== ctx.side && !vis) sc -= 400;
+    }
     // v0.78: no shuttling: going back to the hex it stood on two turns ago costs
     if (PR.v78 && u.aiH && u.aiH[0] === k && k !== K(u.c, u.r)) sc -= 6;
     // v0.78: a unit holding one of our cities near the fight does not wander off it (and back) for a small gain
@@ -7793,7 +7812,17 @@ const AI = (() => {
     if (desperate(s, side)) { ctx.objW *= 1.6; ctx.adv = Math.max(ctx.adv || 0, 0.5); }
     const mine = s.units.filter(u => u.side === side && !u.moved && !u.sea && !u.tr);
     PUSH[side] = !!ctx.push;
-    if (PR.v78) { for (const u of mine) if (u.aiT !== s.turn) { u.aiH = [u.aiH ? u.aiH[1] : null, K(u.c, u.r)]; u.aiT = s.turn; } ctx.enemyPos = s.units.filter(u => u.side !== side && !u.sea && !E.TYPES[u.type].air).map(u => [u.c, u.r]); }
+    if (PR.v78) { for (const u of mine) {
+        const key = side + ':' + u.id, e = HMEM.get(key), cur = K(u.c, u.r);
+        if (depth === 0 && (!e || e.t !== s.turn)) HMEM.set(key, { t: s.turn, h: e && e.t === s.turn - 1 ? [e.h[1], cur] : [null, cur] });
+        const e2 = HMEM.get(key); u.aiH = e2 && e2.t === s.turn ? e2.h : null; }
+      if (PR.v79) {   // where our army is, and what we can actually see (fog)
+        const cb = s.units.filter(u => u.side === side && !u.sea && !E.TYPES[u.type].air && E.TYPES[u.type].d >= 2 && !E.TYPES[u.type].range);
+        const ds = cb.map(u => ctx.depth(u.c, u.r)).sort((a, b) => a - b);
+        ctx.armyDepth = ds.length ? ds[Math.floor(ds.length * 0.75)] : 0;   // the leading quarter of the army
+        ctx.ownPos = s.units.filter(u => u.side === side && !u.sea && !E.TYPES[u.type].air).map(u => ({ id: u.id, p: [u.c, u.r] }));
+        ctx.vis = s.fog ? E.visibleHexes(s, side) : null;
+      } ctx.enemyPos = s.units.filter(u => u.side !== side && !u.sea && !E.TYPES[u.type].air).map(u => [u.c, u.r]); }
     const enemies = s.units.filter(u => u.side !== side && !u.sea);
     const reach = new Map(mine.map(u => [u.id, E.reachable(s, u)]));
     const occAll = E.occMap(s);
@@ -7817,18 +7846,31 @@ const AI = (() => {
         const hf = E.factors(s, here);
         if (PR.armFree && hf.a >= 5 && hf.d <= 3 && !E.TYPES[here.type].range && !canEnter && !threatened && !twoTurns) continue;
         // v0.75: armour is a poor garrison: if a line unit can take over the city this turn, swap them and free the armour
-        if (PR.armSwap && hf.a >= 5 && hf.d <= 3 && !E.TYPES[here.type].range && !here.moved) {
+        const weakG = PR.v79 && !PR.x6 && (ct.cap || ct.vp >= 2) && (canEnter || threatened || twoTurns) && (E.TYPES[here.type].range || ['hq', 'eng', 'aaa', 'rdu', 'drn', 'sup', 'mp', 'fhq', 'adu', 'rad', 'alc'].includes(here.type) || hf.d < 2);
+        if ((weakG || (PR.armSwap && hf.a >= 5 && hf.d <= 3 && !E.TYPES[here.type].range)) && !here.moved) {
           const s2 = { ...s, units: s.units.filter(x => x.id !== here.id) };
           let rep = null;
           for (const u of mine) {
             if (used.has(u.id) || u.id === here.id || E.TYPES[u.type].range) continue;
-            const fu = E.factors(s, u); if (fu.a >= 5 && fu.d <= 3) continue;
+            const fu = E.factors(s, u); if (fu.a >= 5 && fu.d <= 3 && !weakG) continue;
+            if (weakG && (fu.d < 2 || ['hq', 'eng', 'aaa', 'rdu', 'drn', 'sup', 'mp', 'fhq', 'adu', 'rad', 'alc'].includes(u.type))) continue;
             if (myCities.some(c2 => c2.c === u.c && c2.r === u.r && c2.vp >= 2)) continue;   // don't strip another garrison
             if (!E.reachable(s2, u).has(ck)) continue;
             const sc = fu.d * 2 - E.dist([u.c, u.r], [ct.c, ct.r]) * 0.3;
             if (!rep || sc > rep.sc) rep = { u, sc };
           }
           if (rep) { used.add(rep.u.id); plan.set(rep.u.id, ck); SRC.set(rep.u.id, 'swap'); taken.add(ck); mustLeave.add(here.id); continue; }
+          if (weakG && ct.cap) {   // v0.79: nobody can take over this turn: the two best line units march to the capital (from quiet sectors too)
+            let sent = 0;
+            const cand = mine.filter(u => !used.has(u.id) && !E.TYPES[u.type].range && E.factors(s, u).d >= 2 && !['hq', 'eng', 'aaa', 'rdu', 'drn', 'sup', 'mp', 'fhq', 'adu', 'rad', 'alc'].includes(u.type))
+              .map(u => ({ u, d: E.dist([u.c, u.r], [ct.c, ct.r]) })).filter(x => x.d <= 14 && !(ctx.threatN.get(K(x.u.c, x.u.r)) > 0)).sort((a, b) => a.d - b.d);
+            for (const { u } of cand) {
+              if (sent >= 2) break;
+              let best = null;
+              for (const k of reach.get(u.id).keys()) { if (taken.has(k)) continue; const d = ctx.cityDist[ck].get(k); if (d == null) continue; const sc = -d * 3 + E.hexInfo(m, k).def; if (!best || sc > best.sc) best = { k, sc }; }
+              if (best) { used.add(u.id); plan.set(u.id, best.k); SRC.set(u.id, 'gar'); taken.add(best.k); sent++; }
+            }
+          }
         }
         if (!here.moved) used.add(here.id);
         continue;
@@ -8008,12 +8050,12 @@ const AI = (() => {
         const o = [];
         const dCur = E.dist([u.c, u.r], [tgt.c, tgt.r]);
         if (dCur === 1 && !t.range) o.push({ k: cur, adj: true, stay: true });   // v0.63: guns never lead: they fire from range, not from the contact hex
-        else if (t.range && dCur <= t.range) o.push({ k: cur, adj: false, stay: true });
+        else if (t.range && dCur <= t.range && !(PR.v79 && !PR.x4 && minEnemyDist(ctx, [u.c, u.r]) <= 1)) o.push({ k: cur, adj: false, stay: true });
         for (const [k, rr] of reach.get(u.id)) {
           if (taken.has(k) || extraTaken.has(k)) continue;
           const d = E.dist(P(k), [tgt.c, tgt.r]);
           if (d === 1 && !t.range) o.push({ k, adj: true });
-          else if (t.range && d === 2) o.push({ k, adj: false });
+          else if (t.range && d === 2 && !(PR.v79 && !PR.x4 && minEnemyDist(ctx, P(k)) <= 1)) o.push({ k, adj: false });
         }
         if (o.length) opts.push({ u, o, a: E.factors(s, u).a });
       }
@@ -8174,6 +8216,8 @@ const AI = (() => {
           const capT = (() => { const ct = E.getMap(s.scen).cities[tk]; return ct && ct.cap; })();
           if (od.col <= 1 || (od.col === 2 && !capT && !PUSH[side])) continue;
           if (od.col === 3 && od.mult > 1) oddsPen = 1.2;
+          if (PR.v79 && !PR.x5 && od.col === 3 && od.mult >= 2 && !capT && !PUSH[side]) continue;   // 2:1 into doubled defence: no
+          if (PR.v79 && !PR.x5 && od.col === 3 && od.mult > 1 && od.mult < 2) oddsPen = 2;
         }
         const tired = flag('restTired') && (s.camp || s.fatigue) ? mem.reduce((t, x) => t + ((x.u.fat || 0) >= 2 ? KN.tiredCost * (x.u.fat - 1) : 0), 0) : 0;
         const score = r.ev - mem.length * (DESP ? P_.unitCost * 0.3 : P_.unitCost) - tired - oddsPen;
@@ -8188,6 +8232,9 @@ const AI = (() => {
     return best && best.score >= th ? best : null;
   }
   const PASSIVE = {}, PUSH = {};
+  // v0.79: where each unit stood the last two turns. takeTurn works on a copy of the game, so this cannot live on the unit itself (v0.78 stored it there and it was lost every turn)
+  const HMEM = new Map();
+  const hmemOf = (side, u) => HMEM.get(side + ':' + u.id);
 
   function chooseAdvance(s, side) {
     const pend = s.pending, k = K(...pend.hex);
@@ -8223,6 +8270,10 @@ const AI = (() => {
 
   // Plays our moves and attacks on s (mutating it); pushes actions through doA.
   function playMoves(s, side, plan, doA) {
+    if (PR.v79 && !PR.x8) for (const [id, k] of [...plan.entries()]) {   // v0.79: no going back to the hex held two turns ago unless to attack or to hold a city
+      const u = E.byId(s, id), e = u && hmemOf(side, u);
+      if (e && e.t === s.turn && e.h[0] === k && k !== K(u.c, u.r) && !['grp', 'gar', 'swap', 'ring'].includes(SRC.get(id))) plan.delete(id);
+    }
     let todo = [...plan.entries()];
     for (let round = 0; round < 3 && todo.length && !s.winner; round++) {
       const next = [];
@@ -8238,6 +8289,18 @@ const AI = (() => {
     if (PR.v78 && !s.winner) for (const [id, k] of todo) {
       const u = E.byId(s, id); if (!u || u.moved) continue;
       const R = E.reachable(s, u); let bk = null, bd = E.dist([u.c, u.r], P(k));
+      if (PR.v79 && !PR.x7) {   // v0.79: the closest hex that is safe: support units stay 2+ hexes from any enemy we can see, line units next to at most one and with a friend
+        const fv = E.fogView(s, side), foes = fv.units.filter(x => x.side !== side && !x.sea && !E.TYPES[x.type].air).map(x => [x.c, x.r]);
+        const own = fv.units.filter(x => x.side === side && x.id !== id).map(x => [x.c, x.r]);
+        const tt = E.TYPES[u.type], sup = tt.range || ['hq', 'eng', 'aaa', 'rdu', 'drn', 'sup', 'mp', 'fhq', 'adu', 'rad', 'alc'].includes(u.type);
+        let bs = -Infinity; bk = null;
+        for (const k2 of R.keys()) {
+          const p2 = P(k2), adjE = foes.filter(f => E.dist(f, p2) <= 1).length, nearE = foes.filter(f => E.dist(f, p2) <= 2).length, fr = own.some(o => E.dist(o, p2) <= 1);
+          if (sup ? nearE > 0 : (adjE > 1 || (adjE === 1 && !fr))) continue;
+          const sc = -E.dist(p2, P(k)) * 2 + (fr ? 1 : 0);
+          if (sc > bs && E.dist(p2, P(k)) < E.dist([u.c, u.r], P(k))) { bs = sc; bk = k2; }
+        }
+      } else
       for (const k2 of R.keys()) { const d = E.dist(P(k2), P(k)); if (d < bd) { bd = d; bk = k2; } }
       if (bk) doA({ t: 'move', unit: id, to: P(bk) });
     }
@@ -8590,9 +8653,15 @@ const AI = (() => {
       const aaaNear = h => mine.some(u => u.type === 'aaa' && E.dist([u.c, u.r], h) <= 2);   // a gun battery already covers it: patrol somewhere that has no cover
       const cands = own.map(ct => ({ hex: [ct.c, ct.r], w: (ct.vp || 0.5) * (ct.cap ? 2 : 1) }));
       for (const u of mine) if (u.type === 'hq') cands.push({ hex: [u.c, u.r], w: 1.6 });   // HQs are prime targets
+      if (PR.v79 && !PR.x9) for (const u of mine) {   // v0.79: the front-line troops the enemy bombers are hitting
+        const tt = E.TYPES[u.type]; if (tt.air || u.sea) continue;
+        const near = enemies.filter(e => E.dist([e.c, e.r], [u.c, u.r]) <= 3).length; if (!near) continue;
+        const cluster = mine.filter(x => !E.TYPES[x.type].air && E.dist([x.c, x.r], [u.c, u.r]) <= 2 && enemies.some(e => E.dist([e.c, e.r], [x.c, x.r]) <= 3)).length;
+        cands.push({ hex: [u.c, u.r], w: 0.8 * cluster, front: true });
+      }
       for (const cd of cands) {
         const d = Math.min(99, ...enemies.map(u => E.dist([u.c, u.r], cd.hex)));
-        const sc2 = cd.w / (1 + Math.max(0, d - 2)) * (aaaNear(cd.hex) ? 0.25 : 1);
+        const sc2 = (cd.front ? cd.w : cd.w / (1 + Math.max(0, d - 2))) * (aaaNear(cd.hex) ? 0.25 : 1);
         if (!best || sc2 > best.v) best = { v: sc2, hex: cd.hex };
       }
       const sweep = fg.steps >= 2 && kc.find(c => c.af && E.AIRFRAMES[c.af] && E.AIRFRAMES[c.af].a < E.afNum(fg, 'a') - 1.5);
@@ -9510,7 +9579,7 @@ const TerrainArt = (() => {
 // ===================== HEX STRIKE UI (formerly Hexfront) =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.78.1', BUILD = '2026-12-18';
+  const VERSION = '0.79.0', BUILD = '2026-12-18';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hex Strike v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
