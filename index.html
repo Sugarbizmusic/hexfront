@@ -6489,8 +6489,8 @@ const Engine = (() => {
     } else {
       const got = vp(s, v.side);
       s.winner = got >= v.vp
-        ? { side: v.side, reason: `${sc.sides[v.side].name} reached ${got} of ${v.vp} VP` }
-        : { side: other(v.side), reason: `${sc.sides[v.side].name} fell short with ${got} of ${v.vp} VP` };
+        ? { side: v.side, reason: `${sc.sides[v.side].name} reached ${got} VP (${v.vp} needed)` }
+        : { side: other(v.side), reason: `${sc.sides[v.side].name} fell short with ${got} VP (${v.vp} needed)` };
     }
     log(s, 'end', `Game over: ${s.winner.reason}`);
   }
@@ -7349,6 +7349,19 @@ const Engine = (() => {
 
   return { SEA, loseStep, subHidden, SUB_DET, carrierOf, cvLeft, isShip, isSub, seaZoc, seaSet, portCities, loadInfo, landHexes, seaMoves, afSpecs, afMult, airHot, cbSupport, replayTrack, anyUnit, histOf, cow, AIRFRAMES, AF_ROSTER, afRoster, afRosterKey, afNum, afCur, afCan, afChart, afAirNum, afStratA, afMakeOffer, afStart, groundSight, carryList, carryLimit, carrySnapshot, secretMet, finishWorks, bombOdds, setupTargets, setupUnit, poolOf, SETUP_ROLES, autoPlace, placeDivision, frontInfo, zoneOf, divLink, divBonus, wxPattern, kindOf, ADU_R, AA_R, migrate, onEdge, edgeHexes, edgeSpot, fwd, lat, vertical, K, P, other, dist, nbrs, toCube, fromCube, TERRAIN, lurks, FH_R, ALC_CAP, inFH, airliftBase, TYPES, TAGS, tagsOf, attackEdges, defenseEdges, WXNAME, COLS, THR, CRT, BOMBARD, RESULT_TEXT, SIGHT, SIGHT_RECON, DEF, OOS, CAMP, supplyRange, weather, dateOf, attackMods, kievGroup, checkpoints, inHQRange, intel, campScore, railConnected, knownTo, routeCost, partialSet, groundSight, step, fullName, sightBonus, stopsAt, airfieldsOf, airfieldHexes, rebaseTargets, REBASE_R, explodeTargets, retreat, heloRange, heloBased, HELO_R, AF, AF_TYPES, AF_LVL, afLvl, afBombA, afPlane, afFlyable, afReady, afSorties, afBase, knownCap, capHit, capOverlap, afOrigin, airbaseTargets, flakAt, legHexes, aaOnPath, droneStrikes, ferryFor, launchSites, droneUnit, droneCan, defense, attackValue, highGround, nation, natOf, SCEN, SCEN_ORDER, CAMP_ORDER: CAMP_LIST, THEATERS: EXTRA.THEATERS || {}, getMap, hexInfo, terrainName, newGame, apply, reachable, eligibleAttackers, oddsFor, factors, supplyNet, zocOf, occMap, byId, vp, turnsOf, legalMoves, visibleHexes, canSee, fogView };
 })();
+// v0.78: briefings state the victory target and turn count from the live victory data, so a retuned target can never leave the text wrong
+(function syncBlurbs(SC) {
+  if (!SC) return;
+  const W = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+  for (const sc of Object.values(SC)) {
+    if (!sc || typeof sc.blurb !== 'string') continue;
+    const v = sc.victory || {}, T = sc.maxTurns;
+    let b = sc.blurb;
+    if (v.type === 'target') b = b.replace(/\b\d+ victory points by turn \d+( \([^)]*will do it\))?/g, `${v.vp} victory points by turn ${T}`);
+    if (T) b = b.replace(/most victory points after \d+ turns/g, `most victory points after ${T} turns`).replace(/\b(eleven|twelve|thirteen|fourteen|fifteen|sixteen|eighteen|twenty) turns\b/g, `${W[T] || T} turns`);
+    sc.blurb = b;
+  }
+})(Engine && Engine.SCEN);
 if (typeof module !== 'undefined') module.exports = Engine;
 
 </script>
@@ -7371,7 +7384,7 @@ const AI = (() => {
   // Difficulty levels. cover: fill gaps in the line; terrW: value of defensive ground; noise: random error in
   // choosing hexes; idle: chance a spare unit just stays put. Randomness uses the AI's own seed, never the game's dice.
   const PROFILES = {
-    hard: { armFree: true, armSwap: true, sup: 1, lone: 1, fline: 1, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
+    hard: { v78: true, armFree: true, armSwap: true, sup: 1, lone: 1, fline: 1, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
     normal: { attackThresh: 0.5, planThresh: 0.9, unitCost: 0.12, dangerW: 0.5, cover: false, terrW: 0.25, noise: KN.nNoise ?? 2, idle: 0.12, stopP: 0.1, rear: 0.5 },
     easy: { attackThresh: 1.0, planThresh: 1.8, unitCost: 0.12, dangerW: 0.15, cover: false, terrW: 0, noise: KN.eNoise ?? 5, idle: 0.35, stopP: 0.35, rear: 0 },
   };
@@ -7426,6 +7439,8 @@ const AI = (() => {
     let defW = role === 'attacker' ? 0.35 : role === 'defender' ? 1.1 : 0.7;
     if (role === 'attacker' && turnsLeft <= 4 && E.vp(s, side) < v.vp) objW *= 1.5;
     if (role === 'balanced' && turnsLeft <= 3) { const diff = E.vp(s, side) - E.vp(s, enemy); if (diff <= 0) objW *= 1.4; else defW *= 1.3; }
+    // v0.78: 'push' = late in the game and short of what the side needs: form attack groups more readily, go for a city
+    const push = turnsLeft <= 4 && ((role === 'attacker' && E.vp(s, side) < v.vp) || (role === 'balanced' && E.vp(s, side) <= E.vp(s, enemy)));
 
     // enemy reach & threat (what they could hit next turn, given our current positions)
     // planned: Map unit id -> hex key where our units will stand (second pass); enemy reach is measured against it
@@ -7525,7 +7540,7 @@ const AI = (() => {
     // depth: how far a hex lies from our own home edge, toward the enemy (0 on the edge)
     const depth = (c, r) => home === 'W' ? c : home === 'E' ? m.W - 1 - c : home === 'N' ? r : m.H - 1 - r;
     const along = (c, r) => E.lat(sc, c, r);
-    return { m, sc, side, enemy, role, ownPot, adv, depth, along, camp, enemyAt, enemyEnter, threatList, myCap, matRatio, objW, defW, threat, threatN, pot, guard, cityThreat, supply, supplyPen, enemyPos, cityDist };
+    return { push, turnsLeft, m, sc, side, enemy, role, ownPot, adv, depth, along, camp, enemyAt, enemyEnter, threatList, myCap, matRatio, objW, defW, threat, threatN, pot, guard, cityThreat, supply, supplyPen, enemyPos, cityDist };
   }
 
   function minEnemyDist(ctx, h) { let d = 99; for (const p of ctx.enemyPos) d = Math.min(d, E.dist(p, h)); return d; }
@@ -7645,6 +7660,10 @@ const AI = (() => {
     sc += E.hexInfo(ctx.m, k).def * 2 * PR.terrW * ((ctx.threat.get(k) || 0) > 0 ? 1 : 0);
     if (PR.sup && !SUPPORT && !t.range && t.d >= 2) sc += PR.sup * supportValue(ctx, u, k, friendSet);
     if (flag('line') && PR.rear && (!ENV.LS || ENV.LS === ctx.side)) sc += lineScore(s, ctx, u, t, k, c, r, friendSet, SUPPORT, friends);
+    // v0.78: no shuttling: going back to the hex it stood on two turns ago costs
+    if (PR.v78 && u.aiH && u.aiH[0] === k && k !== K(u.c, u.r)) sc -= 6;
+    // v0.78: a unit holding one of our cities near the fight does not wander off it (and back) for a small gain
+    if (PR.v78) { const ck = K(u.c, u.r), ct = ctx.m.cities[ck]; if (ct && k !== ck && s.owner[ck] === ctx.side && (ctx.cityThreat[ck] || 0) > 0.05) sc -= 2 + (ct.vp || 1); }
     return sc;
   }
 
@@ -7677,10 +7696,16 @@ const AI = (() => {
       // v0.74.1: reserves come forward: a unit well back from the foe steps toward the line (never into contact) instead of sitting where it is
       if (PR.fwd && de >= 3) { const d0 = minEnemyDist(ctx, [u.c, u.r]); if (d0 >= 4) v += PR.fwd * (Math.min(d0, 9) - Math.min(de, 9)); }
       // hurt units leave the fight: away from the enemy, toward an HQ
-      if (u.steps < 2) { if (de <= 2) v -= kn('hurtW'); else if (de >= 3) v += 1.5; if (ctx.hqs.some(h => E.dist(h, [c, r]) <= 2)) v += 2.5; }
+      if (u.steps < 2) {
+        // v0.78: where a reduced unit cannot be rebuilt (no HQ, no replacements) pulling it back only takes it out of the game: it stays in the second line
+        if (PR.v78 && !s.camp && !ctx.hqs.length) { if (de <= 1 && friends < 2) v -= kn('hurtW') * 0.5; }
+        else { if (de <= 2) v -= kn('hurtW'); else if (de >= 3) v += 1.5; if (ctx.hqs.some(h => E.dist(h, [c, r]) <= 2)) v += 2.5; }
+      }
     }
     if (u.type === 'hq' || u.type === 'fhq') { if (de <= 3) v -= (4 - de) * kn('hqW'); if (ctx.aaas.some(a => E.dist(a, [c, r]) <= 2)) v += 1.5; }
     if (t.range && de >= 2) v += hi.def * kn('artT');
+    // v0.78: guns belong within range of the enemy (behind the line, not in it), not parked out of reach
+    if (PR.v78 && t.range && !E.isShip(u) && u.type !== 'drn') { let n = 0; for (const e of ctx.enemyPos || []) if (E.dist(e, [c, r]) <= t.range) n++; if (de >= 2) v += Math.min(3, n) * 1.6; }
     return v;
   }
 
@@ -7766,6 +7791,8 @@ const AI = (() => {
     const m = ctx.m, P_ = PR;
     if (desperate(s, side)) { ctx.objW *= 1.6; ctx.adv = Math.max(ctx.adv || 0, 0.5); }
     const mine = s.units.filter(u => u.side === side && !u.moved && !u.sea && !u.tr);
+    PUSH[side] = !!ctx.push;
+    if (PR.v78) { for (const u of mine) if (u.aiT !== s.turn) { u.aiH = [u.aiH ? u.aiH[1] : null, K(u.c, u.r)]; u.aiT = s.turn; } ctx.enemyPos = s.units.filter(u => u.side !== side && !u.sea && !E.TYPES[u.type].air).map(u => [u.c, u.r]); }
     const enemies = s.units.filter(u => u.side !== side && !u.sea);
     const reach = new Map(mine.map(u => [u.id, E.reachable(s, u)]));
     const occAll = E.occMap(s);
@@ -7780,7 +7807,8 @@ const AI = (() => {
       const ck = K(ct.c, ct.r);
       const canEnter = ctx.enemyEnter.has(ck), threatened = (ctx.threat.get(ck) || 0) > 0;
       const twoTurns = (ctx.cityThreat[ck] || 0) > 0.15; // an enemy within about two turns' march
-      if (!(ct.cap ? true : (ct.vp >= 2 ? (canEnter || threatened) : (canEnter && ctx.role !== 'attacker')))) continue;
+      // v0.78: the capital is garrisoned when an enemy is within about two turns (the home guard covers raids); every city an enemy could walk into next turn gets a defender, whatever our role
+      if (!(ct.cap ? (!PR.v78 || canEnter || threatened || twoTurns) : (ct.vp >= 2 ? (canEnter || threatened) : (canEnter && (PR.v78 || ctx.role !== 'attacker'))))) continue;
       const here = occAll.get(ck);
       if (here && here.side === side) {
         // swap a weak garrison (artillery, reduced unit) for a better defender if one can get there
@@ -8018,7 +8046,8 @@ const AI = (() => {
     const ranked = enemies.map(t => ({ t, g: buildGroup(t, new Set()) })).filter(x => x.g).sort((a, b) => b.g.score - a.g.score);
     for (const { t } of ranked) {
       const g = buildGroup(t, new Set());
-      if (!g || g.score < P_.planThresh) continue;
+      const quiet = (PR.v78 && PASSIVE[side] && PASSIVE[side].q >= 2) ? Math.min(PASSIVE[side].q - 1, 3) * 0.15 : 0;
+      if (!g || g.score < (PR.v78 && ctx.push ? P_.planThresh * 0.4 : P_.planThresh - quiet)) continue;
       for (const mm of g.members) {
         used.add(mm.u.id);
         if (mm.k !== K(mm.u.c, mm.u.r)) { plan.set(mm.u.id, mm.k); SRC.set(mm.u.id, 'grp'); taken.add(mm.k); }
@@ -8136,9 +8165,17 @@ const AI = (() => {
         const mem = pool.filter((_, i) => mask & (1 << i)).map(u => ({ u, adj: E.dist([u.c, u.r], [t.c, t.r]) === 1 }));
         const r = attackEV(s, side, t, mem, cr, tb);
         if (r.ev === -Infinity) continue;
-        if (!E.oddsFor(s, tk, mem.map(x => x.u.id)).valid) continue;
+        const od = E.oddsFor(s, tk, mem.map(x => x.u.id));
+        if (!od.valid) continue;
+        // v0.78: no long shots: 1:1 or worse only when desperate (or 1:1 for a capital); 2:1 into a city, river or dug-in unit has to be worth it
+        let oddsPen = 0;
+        if (PR.v78 && !od.bombard && !DESP) {
+          const capT = (() => { const ct = E.getMap(s.scen).cities[tk]; return ct && ct.cap; })();
+          if (od.col <= 1 || (od.col === 2 && !capT && !PUSH[side])) continue;
+          if (od.col === 3 && od.mult > 1) oddsPen = 1.2;
+        }
         const tired = flag('restTired') && (s.camp || s.fatigue) ? mem.reduce((t, x) => t + ((x.u.fat || 0) >= 2 ? KN.tiredCost * (x.u.fat - 1) : 0), 0) : 0;
-        const score = r.ev - mem.length * (DESP ? P_.unitCost * 0.3 : P_.unitCost) - tired;
+        const score = r.ev - mem.length * (DESP ? P_.unitCost * 0.3 : P_.unitCost) - tired - oddsPen;
         if (depth === 0 && TR) { const c0 = { score: Math.round(score * 100) / 100, ev: Math.round(r.ev * 100) / 100, target: [t.c, t.r], tgt: t.name || t.type, attackers: mem.map(x => x.u.name || x.u.type) }; cands.push(c0); cands.sort((a, b) => b.score - a.score); if (cands.length > 3) cands.length = 3; }
         if (!best || score > best.score) best = { score, ev: r.ev, target: [t.c, t.r], attackers: mem.map(x => x.u.id) };
       }
@@ -8149,7 +8186,7 @@ const AI = (() => {
     note('attackChoice', { threshold: Math.round(th * 100) / 100, desperate: !!DESP, best: cands, result: best && best.score >= th ? 'attack' : best ? 'below threshold' : 'no eligible attack' });
     return best && best.score >= th ? best : null;
   }
-  const PASSIVE = {};
+  const PASSIVE = {}, PUSH = {};
 
   function chooseAdvance(s, side) {
     const pend = s.pending, k = K(...pend.hex);
@@ -8195,6 +8232,13 @@ const AI = (() => {
         if (s.winner) break;
       }
       todo = next;
+    }
+    // v0.78: a planned move that still fails (the hex stayed blocked) goes to the closest reachable hex to it instead of the unit sitting idle
+    if (PR.v78 && !s.winner) for (const [id, k] of todo) {
+      const u = E.byId(s, id); if (!u || u.moved) continue;
+      const R = E.reachable(s, u); let bk = null, bd = E.dist([u.c, u.r], P(k));
+      for (const k2 of R.keys()) { const d = E.dist(P(k2), P(k)); if (d < bd) { bd = d; bk = k2; } }
+      if (bk) doA({ t: 'move', unit: id, to: P(bk) });
     }
     // everyone who stayed put digs in
     if (!s.winner) for (const u of s.units) if (u.side === side && !u.moved && u.dig !== 'dug') doA({ t: 'entrench', unit: u.id });
@@ -9465,7 +9509,7 @@ const TerrainArt = (() => {
 // ===================== HEX STRIKE UI (formerly Hexfront) =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.77.0', BUILD = '2026-12-18';
+  const VERSION = '0.78.0', BUILD = '2026-12-18';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hex Strike v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -11641,7 +11685,12 @@ const TerrainArt = (() => {
   const NS = 'http://www.w3.org/2000/svg';
   let fxBusy = false, skipReports = false;
   function fxEl(tag, attrs) { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); $('gFx').appendChild(el); return el; }
-  const tween = (ms, fn, ctl) => new Promise(res => { const t0 = performance.now(); const step = now => { const t = ctl && ctl.skip ? 1 : Math.max(0, Math.min(1, (now - t0) / ms)); fn(t); if (t < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+  // v0.78: animation frames stop while the tab is hidden or the phone is locked, so every tween also finishes on a timer (this was the 'AI watchdog: no progress' stall)
+  const tween = (ms, fn, ctl) => new Promise(res => { const t0 = performance.now(); let done = false;
+    const end = () => { if (done) return; done = true; clearTimeout(tm); try { fn(1); } catch (e) { /* ignore */ } res(); };
+    const tm = setTimeout(end, ms + 300);
+    const step = now => { if (done) return; const t = ctl && ctl.skip ? 1 : Math.max(0, Math.min(1, (now - t0) / ms)); if (t >= 1) return end(); fn(t); requestAnimationFrame(step); };
+    if (document.hidden) end(); else requestAnimationFrame(step); });
   const ease = t => 1 - Math.pow(1 - t, 3);
   function burst(x, y, size, kind) {
     const els = [];
@@ -12127,7 +12176,7 @@ const TerrainArt = (() => {
   let aiTick = Date.now();
   ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { aiTick = Date.now(); }, true));
   setInterval(() => {
-    if (!aiBusy || !state || Date.now() - aiTick < 40000 || document.querySelector('dialog[open]') || $('cover').classList.contains('show')) return;
+    if (!aiBusy || !state || Date.now() - aiTick < 40000 || document.hidden || document.querySelector('dialog[open], .bm.show, [role=dialog].show') || $('cover').classList.contains('show')) { if (aiBusy) aiTick = Math.max(aiTick, Date.now() - 30000); return; }
     console.error('AI watchdog: no progress'); dlogNote('AI watchdog: no progress for 40 s, turn ended');
     aiToken++; aiBusy = false; aiTick = Date.now();
     if (!state.winner && isAI(state.active)) { try { E.apply(state, { t: 'endTurn' }); } catch (e) { /* ignore */ } }
