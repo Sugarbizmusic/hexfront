@@ -7376,7 +7376,7 @@ const AI = (() => {
   const ENV = (typeof process !== 'undefined' && process.env) ? process.env : {};
   const AI_FLAGS = { noGuard: true, ghosts: true, camp: true, rear: true, line: true };
   if (ENV.NF) for (const f of ENV.NF.split(',').filter(Boolean)) { if (f[0] === '-') delete AI_FLAGS[f.slice(1)]; else AI_FLAGS[f] = true; }
-  const KN = { rearW: 1.2, rearF: 0.25, isoW: 3.5, flankW: 1.0, hqW: 3, hurtW: 4, artT: 3, expW: 0.5, coverW: 1.0, armorSafe: 1.6, cutW: 0.3, minCol: 3, terrW: 1.2, passes: 1, campDecay: 0.85, tiredCost: 0.6, failK: 0.8, advW: 0.12, fatW: 0.8, restW: 0.8, vmIn: 1.8, vmOut: 0.6, vmHold: 0.5, samples: 2, vpW: 4, capW: 6 };
+  const KN = { rearW: 1.2, rearF: 0.25, isoW: 3.5, flankW: 1.0, hqW: 3, hurtW: 4, artT: 3, expW: 0.5, coverW: 1.0, armorSafe: 1.6, cutW: 0.3, minCol: 3, terrW: 1.2, passes: 1, campDecay: 0.85, tiredCost: 0.6, failK: 0.8, advW: 0.12, fatW: 0.8, restW: 0.8, vmIn: 1.8, vmOut: 0.6, vmHold: 0.5, samples: 2, vpW: 4, capW: 6, loneUC: 0.3, loneB: 1.2, trapB: 2, loneTh: 0.4 };
   if (ENV.NK) Object.assign(KN, JSON.parse(ENV.NK));
   const DANGER_K = KN.DK ?? 0.7, GUARD_K = KN.GK ?? 0.6;
   const E = (typeof Engine !== 'undefined') ? Engine : require('./engine.js');
@@ -7385,7 +7385,7 @@ const AI = (() => {
   // Difficulty levels. cover: fill gaps in the line; terrW: value of defensive ground; noise: random error in
   // choosing hexes; idle: chance a spare unit just stays put. Randomness uses the AI's own seed, never the game's dice.
   const PROFILES = {
-    hard: { v79: true, x1: 1, v78: true, armFree: true, armSwap: true, sup: 1, lone: 1, fline: 1, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
+    hard: { v80: true, v79: true, x1: 1, v78: true, armFree: true, armSwap: true, sup: 1, lone: 1, fline: 1, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
     normal: { attackThresh: 0.5, planThresh: 0.9, unitCost: 0.12, dangerW: 0.5, cover: false, terrW: 0.25, noise: KN.nNoise ?? 2, idle: 0.12, stopP: 0.1, rear: 0.5 },
     easy: { attackThresh: 1.0, planThresh: 1.8, unitCost: 0.12, dangerW: 0.15, cover: false, terrW: 0, noise: KN.eNoise ?? 5, idle: 0.35, stopP: 0.35, rear: 0 },
   };
@@ -7680,10 +7680,14 @@ const AI = (() => {
       // an enemy capital we cannot see is not an open door: no capital bonus for walking at it blind
       if (!PR.x3 && city && city.cap && s.owner[k] !== ctx.side && !vis) sc -= 400;
     }
+    // v0.80: units not attacking slip round a lone enemy unit to the hexes behind it (cutting its way back), when it's safe to stand there
+    if (PR.v80 && !PR.y1 && !PR.y4 && ctx.loneP && ctx.loneP.length && !t.range && t.d >= 2 && dg < 1) {
+      for (const lp of ctx.loneP) if (E.dist(lp, [c, r]) === 2 && ctx.depth(c, r) > ctx.depth(lp[0], lp[1])) { sc += friends >= 1 || dg === 0 ? 1.6 : 0.8; break; }
+    }
     // v0.78: no shuttling: going back to the hex it stood on two turns ago costs
     if (PR.v78 && u.aiH && u.aiH[0] === k && k !== K(u.c, u.r)) sc -= 6;
     // v0.78: a unit holding one of our cities near the fight does not wander off it (and back) for a small gain
-    if (PR.v78) { const ck = K(u.c, u.r), ct = ctx.m.cities[ck]; if (ct && k !== ck && s.owner[ck] === ctx.side && (ctx.cityThreat[ck] || 0) > 0.05) sc -= 2 + (ct.vp || 1); }
+    if (PR.v78) { const ck = K(u.c, u.r), ct = ctx.m.cities[ck]; if (ct && k !== ck && s.owner[ck] === ctx.side && (ctx.cityThreat[ck] || 0) > 0.05 && !(PR.v80 && !PR.y2 && ctx.atkShort && ct.owner !== ctx.side && !ct.cap && !ctx.enemyEnter.has(ck) && (ctx.cityThreat[ck] || 0) <= 0.15 && t.a >= 4)) sc -= 2 + (ct.vp || 1); }
     return sc;
   }
 
@@ -7809,7 +7813,20 @@ const AI = (() => {
   // ---------- movement planning ----------
   function planMoves(s, side, ctx) {
     const m = ctx.m, P_ = PR;
-    if (desperate(s, side)) { ctx.objW *= 1.6; ctx.adv = Math.max(ctx.adv || 0, 0.5); }
+    // v0.80: spent = few units left against many, or desperate after 2+ turns with no attack: regroup around our capital and big cities instead of throwing the rest away
+    const spent = PR.v80 && !PR.y3 && (ctx.matRatio < 0.45 || (desperate(s, side) && PASSIVE[side] && PASSIVE[side].q >= 2)) && !ctx.push;
+    ctx.spent = spent;
+    if (spent) { ctx.objW *= 0.35; ctx.defW *= 2.2; ctx.adv = 0; }
+    else if (desperate(s, side)) { ctx.objW *= 1.6; ctx.adv = Math.max(ctx.adv || 0, 0.5); }
+    if (PR.v80) {
+      // lone enemy units: nobody of theirs next to them (ranked first for attack and encirclement)
+      const en = s.units.filter(u => u.side !== side && !u.sea && !E.TYPES[u.type].air);
+      const lu = en.filter(u => !en.some(o => o.id !== u.id && E.dist([o.c, o.r], [u.c, u.r]) <= 1));
+      ctx.lone = new Set(lu.map(u => u.id)); ctx.loneP = lu.map(u => [u.c, u.r]);
+      // an attacker still short of its target does not leave strong units sitting in cities it has taken
+      const v = goal(ctx.sc);
+      ctx.atkShort = ctx.role === 'attacker' && v.type === 'target' && E.vp(s, side) < v.vp;
+    }
     const mine = s.units.filter(u => u.side === side && !u.moved && !u.sea && !u.tr);
     PUSH[side] = !!ctx.push;
     if (PR.v78) { for (const u of mine) {
@@ -7872,6 +7889,7 @@ const AI = (() => {
             }
           }
         }
+        if (PR.v80 && !PR.y2 && ctx.atkShort && ct.owner !== side && !ct.cap && !canEnter && !twoTurns && hf.a >= 4 && !here.moved) continue;   // v0.80: free to push on (not marked used)
         if (!here.moved) used.add(here.id);
         continue;
       }
@@ -8066,7 +8084,12 @@ const AI = (() => {
         if (group.length >= 6) break;
         const free = cand.o.filter(z => z.stay || !gTaken.has(z.k));
         if (!free.length) continue;
-        free.sort((x, y) => (y.stay ? 1 : 0) - (x.stay ? 1 : 0) || (y.adj - x.adj) ||
+        const lone = PR.v80 && !PR.y1 && ctx.lone && ctx.lone.has(tgt.id);
+        if (lone) {   // v0.80: against a lone unit, the moving attackers take the hexes that shut its way out first
+          const blocks = k => { const [kc, kr] = P(k); let n = 0; for (const [c, r] of E.nbrs(m, tgt.c, tgt.r)) { const h = K(c, r); if (E.hexInfo(m, h).impass || occAll.has(h) || gTaken.has(h)) continue; if (h === k || E.dist([kc, kr], [c, r]) === 1) n++; } return n; };
+          for (const z of free) z.blk = z.stay ? 0 : blocks(z.k);
+        }
+        free.sort((x, y) => (y.stay ? 1 : 0) - (x.stay ? 1 : 0) || (lone ? (y.blk - x.blk) : 0) || (y.adj - x.adj) ||
           (E.hexInfo(m, y.k).def - E.hexInfo(m, x.k).def) || ((ctx.threat.get(x.k) || 0) - (ctx.threat.get(y.k) || 0)));
         const pick = free[0];
         group.push({ u: cand.u, adj: pick.adj, k: pick.k });
@@ -8079,7 +8102,9 @@ const AI = (() => {
         let expo = 0;
         if (flag('exposeG')) for (const g of group) if (!g.stay) expo += danger(ctx, g.u, g.k, 1);
         const tired = flag('restTired') && (s.camp || s.fatigue) ? group.reduce((t, g) => t + ((g.u.fat || 0) >= 2 ? KN.tiredCost * (g.u.fat - 1) : 0), 0) : 0;
-        const score = r.ev - group.length * P_.unitCost - expo * KN.expW - tired;
+        const loneT = PR.v80 && !PR.y1 && ctx.lone && ctx.lone.has(tgt.id);
+        const trapped = loneT && !canRetreat(s, tgt, blocked, myPos);
+        const score = r.ev - group.length * P_.unitCost * (loneT ? kn('loneUC') : 1) - expo * KN.expW - tired + (loneT ? kn('loneB') : 0) + (trapped ? kn('trapB') : 0);
         if (!best || score > best.score) best = { score, ev: r.ev, members: group.slice() };
       }
       return best;
@@ -8090,7 +8115,8 @@ const AI = (() => {
     for (const { t } of ranked) {
       const g = buildGroup(t, new Set());
       const quiet = (PR.v78 && PASSIVE[side] && PASSIVE[side].q >= 2) ? Math.min(PASSIVE[side].q - 1, 3) * 0.15 : 0;
-      if (!g || g.score < (PR.v78 && ctx.push ? P_.planThresh * 0.4 : P_.planThresh - quiet)) continue;
+      const lt = PR.v80 && !PR.y1 && ctx.lone && ctx.lone.has(t.id) ? kn('loneTh') : 1;
+      if (!g || g.score < (PR.v78 && ctx.push ? P_.planThresh * 0.4 : (P_.planThresh - quiet) * lt)) continue;
       for (const mm of g.members) {
         used.add(mm.u.id);
         if (mm.k !== K(mm.u.c, mm.u.r)) { plan.set(mm.u.id, mm.k); SRC.set(mm.u.id, 'grp'); taken.add(mm.k); }
@@ -8220,7 +8246,8 @@ const AI = (() => {
           if (PR.v79 && !PR.x5 && od.col === 3 && od.mult > 1 && od.mult < 2) oddsPen = 2;
         }
         const tired = flag('restTired') && (s.camp || s.fatigue) ? mem.reduce((t, x) => t + ((x.u.fat || 0) >= 2 ? KN.tiredCost * (x.u.fat - 1) : 0), 0) : 0;
-        const score = r.ev - mem.length * (DESP ? P_.unitCost * 0.3 : P_.unitCost) - tired - oddsPen;
+        const isLone = PR.v80 && !PR.y1 && !s.units.some(o => o.side !== side && o.id !== t.id && E.dist([o.c, o.r], [t.c, t.r]) <= 1);   // v0.80: a lone enemy unit is worth finishing
+        const score = r.ev - mem.length * (DESP ? P_.unitCost * 0.3 : P_.unitCost) * (isLone ? kn('loneUC') : 1) - tired - oddsPen + (isLone ? kn('loneB') * 0.5 : 0);
         if (depth === 0 && TR) { const c0 = { score: Math.round(score * 100) / 100, ev: Math.round(r.ev * 100) / 100, target: [t.c, t.r], tgt: t.name || t.type, attackers: mem.map(x => x.u.name || x.u.type) }; cands.push(c0); cands.sort((a, b) => b.score - a.score); if (cands.length > 3) cands.length = 3; }
         if (!best || score > best.score) best = { score, ev: r.ev, target: [t.c, t.r], attackers: mem.map(x => x.u.id) };
       }
@@ -9579,7 +9606,7 @@ const TerrainArt = (() => {
 // ===================== HEX STRIKE UI (formerly Hexfront) =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.79.0', BUILD = '2026-12-18';
+  const VERSION = '0.80.0', BUILD = '2026-12-18';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hex Strike v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
