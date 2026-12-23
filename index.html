@@ -7391,7 +7391,7 @@ const AI = (() => {
   // Difficulty levels. cover: fill gaps in the line; terrW: value of defensive ground; noise: random error in
   // choosing hexes; idle: chance a spare unit just stays put. Randomness uses the AI's own seed, never the game's dice.
   const PROFILES = {
-    hard: { v80: true, v79: true, x1: 1, v78: true, armFree: true, armSwap: true, sup: 1, lone: 1, fline: 1, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
+    hard: { v82: true, v80: true, v79: true, x1: 1, v78: true, armFree: true, armSwap: true, sup: 1, lone: 1, fline: 1, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
     normal: { attackThresh: 0.5, planThresh: 0.9, unitCost: 0.12, dangerW: 0.5, cover: false, terrW: 0.25, noise: KN.nNoise ?? 2, idle: 0.12, stopP: 0.1, rear: 0.5 },
     easy: { attackThresh: 1.0, planThresh: 1.8, unitCost: 0.12, dangerW: 0.15, cover: false, terrW: 0, noise: KN.eNoise ?? 5, idle: 0.35, stopP: 0.35, rear: 0 },
   };
@@ -7686,6 +7686,18 @@ const AI = (() => {
       // an enemy capital we cannot see is not an open door: no capital bonus for walking at it blind
       if (!PR.x3 && city && city.cap && s.owner[k] !== ctx.side && !vis) sc -= 400;
     }
+    if (PR.v82) {
+      // (2) never end a move outside our own supply unless taking a city that wins; a unit already cut off heads back to it
+      if (ctx.supply && !t.air && u.type !== 'drn') {
+        const city = ctx.m.cities[k], winsHere = city && city.cap && s.owner[k] !== ctx.side;
+        if (!ctx.supply.has(k) && !winsHere) sc -= 7 + (u.oos ? 4 : 0);
+        else if (u.oos && ctx.supply.has(k)) sc += 5;
+      }
+      // (1) our own cities in enemy hands pull harder: go back for them
+      { const city = ctx.m.cities[k]; if (city && city.owner === ctx.side && s.owner[k] !== ctx.side && ctx.even) sc += 4 * (city.vp || 1); }
+      // (4) a reduced unit not in contact goes next to an HQ so it can take replacements next turn
+      if (u.steps < 2 && !E.TYPES[u.type].steps && ctx.canRep && dg < 1 && ctx.hqs.some(h => E.dist(h, [c, r]) <= 1)) sc += 4;
+    }
     // v0.80: units not attacking slip round a lone enemy unit to the hexes behind it (cutting its way back), when it's safe to stand there
     if (PR.v80 && !PR.y1 && !PR.y4 && ctx.loneP && ctx.loneP.length && !t.range && t.d >= 2 && dg < 1) {
       for (const lp of ctx.loneP) if (E.dist(lp, [c, r]) === 2 && ctx.depth(c, r) > ctx.depth(lp[0], lp[1])) { sc += friends >= 1 || dg === 0 ? 1.6 : 0.8; break; }
@@ -7824,6 +7836,15 @@ const AI = (() => {
     ctx.spent = spent;
     if (spent) { ctx.objW *= 0.35; ctx.defW *= 2.2; ctx.adv = 0; }
     else if (desperate(s, side)) { ctx.objW *= 1.6; ctx.adv = Math.max(ctx.adv || 0, 0.5); }
+    if (PR.v82) {
+      // v0.82 (1) not outnumbered: attack more, dig in less
+      ctx.even = (ctx.matRatio || 1) >= 0.9 && !spent;
+      if (ctx.even && ctx.role !== 'defender') ctx.objW *= 1.3;
+      // v0.82 (2) where our supply reaches this turn
+      try { ctx.supply = E.supplyNet(s, side); } catch (e) { ctx.supply = null; }
+      // v0.82 (4) reduced units should get next to an HQ to take replacements (campaigns with points, or 2 a turn elsewhere)
+      ctx.canRep = s.camp ? (s.camp.rp && s.camp.rp[side] >= 1) : true;
+    }
     if (PR.v80) {
       // lone enemy units: nobody of theirs next to them (ranked first for attack and encirclement)
       const en = s.units.filter(u => u.side !== side && !u.sea && !E.TYPES[u.type].air);
@@ -8066,6 +8087,7 @@ const AI = (() => {
     }
 
     function buildGroup(tgt, extraTaken) {
+      let g0ttk = 1;
       const tk = K(tgt.c, tgt.r);
       const opts = [];
       for (const u of mine) {
@@ -8093,12 +8115,30 @@ const AI = (() => {
         const lone = PR.v80 && !PR.y1 && ctx.lone && ctx.lone.has(tgt.id);
         if (lone) {   // v0.80: against a lone unit, the moving attackers take the hexes that shut its way out first
           const blocks = k => { const [kc, kr] = P(k); let n = 0; for (const [c, r] of E.nbrs(m, tgt.c, tgt.r)) { const h = K(c, r); if (E.hexInfo(m, h).impass || occAll.has(h) || gTaken.has(h)) continue; if (h === k || E.dist([kc, kr], [c, r]) === 1) n++; } return n; };
-          for (const z of free) z.blk = z.stay ? 0 : blocks(z.k);
+          // v0.82 (3): how long the kill takes and whether help is near decide how much exposure the ring may take
+          let ttk = 1;
+          if (PR.v82) {
+            const hiT = E.hexInfo(m, K(tgt.c, tgt.r)), mult = (hiT.def || 1) * (tgt.dig === 'dug' ? 1.5 : 1) * (ctx.m.cities[K(tgt.c, tgt.r)] ? 1.3 : 1);
+            const df = E.factors(s, tgt).d * mult, af = opts.slice(0, 6).reduce((a, o) => a + E.factors(s, o.u).a, 0) + 0.01;
+            const ratio = af / Math.max(0.5, df);
+            const perTurn = ratio >= 5 ? 2 : ratio >= 3 ? 1.3 : ratio >= 2 ? 1 : 0.6;   // steps we can expect to strip per turn
+            ttk = Math.max(1, Math.ceil(tgt.steps / perTurn));
+            const allow = ttk <= 1 ? 99 : ttk === 2 ? 3 : 1;   // enemy units that may reach a ring hex
+            for (const z of free) {
+              if (z.stay) { z.blk = 0; continue; }
+              const eN = Math.max(0, (ctx.threatN.get(z.k) || 0) - 1);   // not counting the target itself
+              const help = mine.filter(o => !used.has(o.id) && !opts.some(f => f.u === o) && E.dist([o.c, o.r], P(z.k)) <= 3).length;
+              const covered = help >= eN;
+              z.blk = (eN <= allow || covered) ? blocks(z.k) : 0;
+              z.risk = eN * Math.min(ttk, 2) * (covered ? 0.4 : 1);
+            }
+          } else for (const z of free) z.blk = z.stay ? 0 : blocks(z.k);
+          g0ttk = ttk;
         }
         free.sort((x, y) => (y.stay ? 1 : 0) - (x.stay ? 1 : 0) || (lone ? (y.blk - x.blk) : 0) || (y.adj - x.adj) ||
           (E.hexInfo(m, y.k).def - E.hexInfo(m, x.k).def) || ((ctx.threat.get(x.k) || 0) - (ctx.threat.get(y.k) || 0)));
         const pick = free[0];
-        group.push({ u: cand.u, adj: pick.adj, k: pick.k });
+        group.push({ u: cand.u, adj: pick.adj, k: pick.k, risk: pick.risk || 0 });
         gTaken.add(pick.k);
         // can the defender retreat once we are in position?
         const myPos = s.units.filter(x => x.side === side && !group.some(g => g.u.id === x.id)).map(x => [x.c, x.r]).concat(group.map(g => P(g.k)), [...taken].map(P));
@@ -8109,8 +8149,10 @@ const AI = (() => {
         if (flag('exposeG')) for (const g of group) if (!g.stay) expo += danger(ctx, g.u, g.k, 1);
         const tired = flag('restTired') && (s.camp || s.fatigue) ? group.reduce((t, g) => t + ((g.u.fat || 0) >= 2 ? KN.tiredCost * (g.u.fat - 1) : 0), 0) : 0;
         const loneT = PR.v80 && !PR.y1 && ctx.lone && ctx.lone.has(tgt.id);
+        const tkk = PR.v82 && loneT ? Math.max(1, g0ttk) : 1;   // v0.82: the lone/trap bonuses shrink with the turns the kill will take
+        const ringRisk = PR.v82 && loneT ? group.reduce((a, z) => a + (z.risk || 0), 0) * 0.25 : 0;
         const trapped = loneT && !canRetreat(s, tgt, blocked, myPos);
-        const score = r.ev - group.length * P_.unitCost * (loneT ? kn('loneUC') : 1) - expo * KN.expW - tired + (loneT ? kn('loneB') : 0) + (trapped ? kn('trapB') : 0);
+        const score = r.ev - group.length * P_.unitCost * (loneT ? kn('loneUC') : 1) - expo * KN.expW - tired + (loneT ? kn('loneB') / tkk : 0) + (trapped ? kn('trapB') / tkk : 0) - ringRisk;
         if (!best || score > best.score) best = { score, ev: r.ev, members: group.slice() };
       }
       return best;
@@ -8122,7 +8164,7 @@ const AI = (() => {
       const g = buildGroup(t, new Set());
       const quiet = (PR.v78 && PASSIVE[side] && PASSIVE[side].q >= 2) ? Math.min(PASSIVE[side].q - 1, 3) * 0.15 : 0;
       const lt = PR.v80 && !PR.y1 && ctx.lone && ctx.lone.has(t.id) ? kn('loneTh') : 1;
-      if (!g || g.score < (PR.v78 && ctx.push ? P_.planThresh * 0.4 : (P_.planThresh - quiet) * lt)) continue;
+      if (!g || g.score < (PR.v78 && ctx.push ? P_.planThresh * 0.4 : (P_.planThresh - quiet) * lt * (PR.v82 && ctx.even ? 0.7 : 1))) continue;
       for (const mm of g.members) {
         used.add(mm.u.id);
         if (mm.k !== K(mm.u.c, mm.u.r)) { plan.set(mm.u.id, mm.k); SRC.set(mm.u.id, 'grp'); taken.add(mm.k); }
@@ -8260,7 +8302,9 @@ const AI = (() => {
     }
     // passive-streak relief: after two quiet turns the threshold eases so massed troops actually fight
     const idle = (PASSIVE[side] && PASSIVE[side].q >= 2) ? Math.min(PASSIVE[side].q - 1, 3) * 0.12 : 0;
-    const th = DESP ? Math.min(P_.attackThresh, -0.1) : P_.attackThresh - idle;
+    // v0.82 (1): not outnumbered (our line strength at least 0.9 of theirs) means a lower bar for attacking
+    const strong = PR.v82 && (() => { const st = x => s.units.filter(u => u.side === x && !u.sea && !E.TYPES[u.type].air).reduce((a, u) => a + u.steps * Math.max(1, E.TYPES[u.type].a), 0); return st(side) >= 0.9 * st(E.other(side)); })();
+    const th = DESP ? Math.min(P_.attackThresh, -0.1) : (P_.attackThresh - idle) * (strong ? 0.6 : 1);
     note('attackChoice', { threshold: Math.round(th * 100) / 100, desperate: !!DESP, best: cands, result: best && best.score >= th ? 'attack' : best ? 'below threshold' : 'no eligible attack' });
     return best && best.score >= th ? best : null;
   }
@@ -8709,11 +8753,11 @@ const AI = (() => {
         const hel = h => enemies.filter(u => u.type === 'hel' && u.c === h[0] && u.r === h[1]).length;
         const near = h => Math.min(99, ...mine.map(u => E.dist([u.c, u.r], h)));
         bases.sort((x, y) => hel(y) * 6 - near(y) * 0.3 - (hel(x) * 6 - near(x) * 0.3));
-        if (hel(bases[0]) > 0 || (s.turn % 3 === 0 && near(bases[0]) <= 8)) doA({ t: 'af_strat', plane: bm.id, hex: bases[0] });
+        if (hel(bases[0]) > 0 || (!PR.v82 && s.turn % 3 === 0 && near(bases[0]) <= 8)) doA({ t: 'af_strat', plane: bm.id, hex: bases[0] });   // v0.82: no airfield raids for their own sake; bombers go to the front
       }
     }
     // 2. strikes with what is left
-    for (let n = 0; n < 2 && F.left > 0; n++) {
+    for (let n = 0; n < (PR.v82 ? 4 : 2) && F.left > 0; n++) {
       if (!enemies.length || (PR.stopP && rnd() < PR.stopP)) break;
       const pl = fresh().filter(p => E.afNum(p, 't') >= 2 && E.afNum(p, 'a') < 4 && (p.fat || 0) <= 2).sort((x, y) => E.afBombA(y) - E.afBombA(x))[0];
       if (!pl) break;
@@ -8725,7 +8769,7 @@ const AI = (() => {
         const sc2 = (mc ? Math.pow(0.35, Math.min(2, mc)) : 1) * (E.afBombA(pl) / Math.max(0.5, E.defense(v, t).d)) * (near ? 1.5 : 1) * (t.dig === 'dug' ? 1.3 : 1) * (t.steps < 2 ? 1.3 : 1) * (['aaa', 'adu', 'drn', 'rdu', 'hq', 'hel'].includes(t.type) ? 1.4 : 1);
         if (!best || sc2 > best.v) best = { v: sc2, hex: [t.c, t.r] };
       }
-      if (!best || best.v < 0.8 || doA({ t: 'af_bomb', plane: pl.id, hex: best.hex }).error) break;
+      if (!best || best.v < (PR.v82 ? 0.55 : 0.8) || doA({ t: 'af_bomb', plane: pl.id, hex: best.hex }).error) break;
       mine.length;
     }
   }
@@ -9612,7 +9656,7 @@ const TerrainArt = (() => {
 // ===================== HEX STRIKE UI (formerly Hexfront) =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.81.0', BUILD = '2026-12-18';
+  const VERSION = '0.82.0', BUILD = '2026-12-18';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hex Strike v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
