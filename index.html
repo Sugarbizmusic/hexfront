@@ -9816,7 +9816,7 @@ const TerrainArt = (() => {
 // ===================== HEX STRIKE UI (formerly Hexfront) =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.84.0', BUILD = '2026-12-18';
+  const VERSION = '0.84.1', BUILD = '2026-12-18';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hex Strike v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -9840,7 +9840,7 @@ const TerrainArt = (() => {
   const svg = $('map'), gStatic = $('gStatic'), gDyn = $('gDyn');
 
   let state = null, sel = null, target = null, atk = new Set(), info = null, undo = [];
-  let pickBW = { theme: 'n', dens: 'n' }, pickMode = 'screen', pickMe = 'A', pickDensity = 'light';
+  let pickBW = { theme: 'n', dens: 'n' }, pickMode = 'screen', pickMe = 'A', pickDensity = 'normal';
   // game kind from the tab the battle was picked in (v0.50): scenarios play the base rules, campaigns and theaters everything
   const pickKind = () => newTab === 'camp' ? 'campaign' : newTab === 'theater' ? 'theater' : 'scenario';
   // the turn counts a game offers: scenarios 12/20, theaters 12/20/27 (+ any count 4-40), Border War 12/20/27; historical campaigns are fixed
@@ -13035,7 +13035,8 @@ const TerrainArt = (() => {
       ${(() => { const tc = turnChoices(pickScen), kind = pickKind();
         const len = tc ? `<div class="who" style="margin:8px 0"><span class="nm">Length</span><div class="seg" role="group" aria-label="Length">${tc.map(n => `<button type="button" data-turns="${n}" aria-pressed="${pickTurns === n}">${n}</button>`).join('')}${kind === 'theater' ? `<button type="button" data-tstep="-1" aria-label="One fewer turn">−</button><button type="button" tabindex="-1" style="min-width:84px;color:var(--ink);cursor:default">${pickTurns} turns</button><button type="button" data-tstep="1" aria-label="One more turn">+</button>` : ''}</div></div>`
           : `<div class="who" style="margin:8px 0"><span class="nm">Length</span><span style="color:var(--muted);font-size:14px">${sc2.maxTurns} turns, fixed: this campaign follows the historical calendar.</span></div>`;
-        const troops = `<div class="who" style="margin:8px 0"><span class="nm">Troops</span><div class="seg" role="group" aria-label="Troops"><button type="button" data-dens="light" aria-pressed="${pickDensity === 'light'}">Normal</button><button type="button" data-dens="normal" aria-pressed="${pickDensity === 'normal'}">Large</button><button type="button" data-dens="dense" aria-pressed="${pickDensity === 'dense'}">Dense</button></div></div><p style="margin:0 0 6px;font-size:13px;color:var(--muted)">${pickDensity === 'light' ? 'Normal: the standard force. Open fronts with room to manoeuvre.' : pickDensity === 'normal' ? 'Large: the full listed order of battle. Fuller lines, longer games.' : 'Dense: extra units on top of the full order of battle. Solid lines, slugging matches.'}</p>`;
+        const troops = `<div class="who" style="margin:8px 0"><span class="nm">Troops</span><div class="seg" role="group" aria-label="Troops"><button type="button" data-dens="light" aria-pressed="${pickDensity === 'light'}">${sc2.campaign ? 'Normal' : 'Light'}</button><button type="button" data-dens="normal" aria-pressed="${pickDensity === 'normal'}">${sc2.campaign ? 'Large' : 'Normal'}</button><button type="button" data-dens="dense" aria-pressed="${pickDensity === 'dense'}">Dense</button></div></div><p style="margin:0 0 6px;font-size:13px;color:var(--muted)">${sc2.campaign ? (pickDensity === 'light' ? 'Normal: the standard force. Open fronts with room to manoeuvre.' : pickDensity === 'normal' ? 'Large: the full listed order of battle. Fuller lines, longer games.' : 'Dense: extra units on top of the full order of battle. Solid lines, slugging matches.')
+          : (pickDensity === 'light' ? 'Light: three line units on each side sit this one out. Wide open fronts, fast games.' : pickDensity === 'normal' ? 'Normal: the standard force for this map.' : 'Dense: extra units take the field. Solid lines, slugging matches.')}</p>`;
         return len + troops + `<p style="margin:0 0 8px;font-size:13px;color:var(--muted)">${esc(KIND_FEATURES[kind])}</p>`; })()}
       <div class="setup"><h3>Who commands each side?</h3><div class="sides2">${['A', 'B'].map(sd => `<div class="sidecard" style="border-top-color:${sc2.sides[sd].color}">
       <div class="nm">${sideFlagSVG(pickScen, sd, 'mflag big')}<span>${esc(sc2.sides[sd].name)}<small>${sd === 'A' ? 'moves first' : 'moves second'}</small></span></div>
@@ -13839,11 +13840,11 @@ const TerrainArt = (() => {
   document.querySelectorAll('dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
   $('scenCards').addEventListener('click', e => {
     const th = e.target.closest('[data-theater]');
-    if (th) { const t = E.THEATERS[th.dataset.theater]; pickTheater = t.id; pickScen = t.maps[t.start]; pickDensity = 'light'; pickTurns = 20; renderSetup(); return; }
+    if (th) { const t = E.THEATERS[th.dataset.theater]; pickTheater = t.id; pickScen = t.maps[t.start]; pickDensity = 'normal'; pickTurns = 20; renderSetup(); return; }
     const card = e.target.closest('[data-scen]'); if (!card) return;
     pickScen = card.dataset.scen; pickTheater = null;
     if (pickScen.startsWith('bw-')) pickScen = BorderGen.newId(BorderGen.parse(pickScen).turns, pickBW.theme, pickBW.dens);
-    pickDensity = 'light';   // v0.83.1: the old Light is the default (shown as Normal)
+    pickDensity = E.SCEN[pickScen].campaign ? 'light' : 'normal';   // v0.84.1: campaigns default to the old Light (shown as Normal); scenarios keep Normal
     { const tc = turnChoices(pickScen); pickTurns = pickScen.startsWith('bw-') ? BorderGen.parse(pickScen).turns : tc ? (tc.includes(E.SCEN[pickScen].maxTurns) ? E.SCEN[pickScen].maxTurns : tc[0]) : E.SCEN[pickScen].maxTurns; }
     if (E.SCEN[pickScen].campaign) pickFog = true; renderSetup();
     $('newDlg').querySelector('.dlg').scrollTop = 0;
