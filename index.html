@@ -642,6 +642,14 @@ button.wide { width: 100%; padding: 13px 12px; border-radius: 8px; }
 .rpbar button, .rpbar select { font: 600 14px var(--ui); padding: 7px 11px; min-height: 36px; }
 body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
 .srow-h{}h4.era{margin:14px 0 2px;font:700 12px/1 var(--ui);letter-spacing:.18em;text-transform:uppercase;color:var(--accent,#c9a227)}h5.army{margin:8px 0 4px;font:600 12px/1 var(--ui);letter-spacing:.08em;color:var(--muted)}
+  /* v0.84.2: the Admin subsection of the menu */
+  .adminsec { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 4px; }
+  .adminsec > summary { cursor: pointer; list-style: none; padding: 10px 12px; font-weight: 700; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; font-size: 14px; }
+  .adminsec > summary::-webkit-details-marker { display: none; }
+  .adminsec > summary::before { content: '▸ '; }
+  .adminsec[open] > summary::before { content: '▾ '; }
+  .adminsec > summary small { display: block; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; margin-top: 2px; }
+  .adminsec > button { margin-left: 10px; width: calc(100% - 10px); }
 </style>
 </head>
 <body>
@@ -708,12 +716,15 @@ body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
     <button type="button" data-menu="load">Load turn <small>Paste a code from your opponent</small></button>
     <button type="button" data-menu="rules">Rules and tables <small>Full rules, terrain, combat results</small></button>
     <button type="button" data-menu="slots">Save and load <small>Three save slots on this device</small></button>
-    <button type="button" data-menu="logs">Game logs <small>Detailed record of games against the computer, to send for analysis</small></button>
-    <button type="button" data-menu="exppb">Export playback <small>Save this game's moves to watch later or send for analysis</small></button>
-    <button type="button" data-menu="playpb">Playback player <small>Watch a saved game back, move by move</small></button>
     <button type="button" data-menu="brief">Turn briefing <small>This turn's staff report</small></button>
-    <button type="button" data-menu="tex">Terrain textures <small id="texState"></small></button>
-    <button type="button" data-menu="layout" id="menuLayout">Layout editor <small>Rearrange your units before the battle starts</small></button>
+    <details class="adminsec" id="adminSec"><summary>Admin <small>Testing and development tools</small></summary>
+      <button type="button" data-menu="launch">Launch games only <small id="launchState"></small></button>
+      <button type="button" data-menu="logs">Game logs <small>Detailed record of games against the computer, to send for analysis</small></button>
+      <button type="button" data-menu="exppb">Export playback <small>Save this game's moves to watch later or send for analysis</small></button>
+      <button type="button" data-menu="playpb">Playback player <small>Watch a saved game back, move by move</small></button>
+      <button type="button" data-menu="tex">Terrain textures <small id="texState"></small></button>
+      <button type="button" data-menu="layout" id="menuLayout">Layout editor <small>Rearrange your units before the battle starts</small></button>
+    </details>
   </div>
   <div class="row"><button type="button" data-close>Close</button></div>
   <p class="ver" id="verTag"></p>
@@ -9816,7 +9827,7 @@ const TerrainArt = (() => {
 // ===================== HEX STRIKE UI (formerly Hexfront) =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.84.1', BUILD = '2026-12-18';
+  const VERSION = '0.84.2', BUILD = '2026-12-18';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hex Strike v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -12969,6 +12980,11 @@ const TerrainArt = (() => {
     fareast: ['Future Wars', 'Asian Front'], fareast20: ['Future Wars', 'Asian Front'], pacific: ['Future Wars', 'Asian Front'],
     es3s: ['Civil War 2K', 'Union and Alliance'],
   };
+  // v0.84.2: launch line-up. FREE: the Border War scenario and campaign, Road to the Rhine; WW2 pack: the WWII scenarios and campaigns.
+  // Admin > "Launch games only" (on by default) hides everything else (never deleted) and shows Theaters as coming soon.
+  const LAUNCH = new Set(['generic', 'europe', 'desert', 'torch', 'stalingrad', 'kursk', 'bulge', 'moscow', 'mgarden']);
+  const isLaunch = id => LAUNCH.has(id) || id.startsWith('bw-');
+  let launchOnly = (() => { try { return localStorage.getItem('hexfront.launchOnly') !== '0'; } catch (e) { return true; } })();
   const SHEET_ORDER = { scen: ['generic', 'desert', 'torch', 'stalingrad', 'kursk', 'europe', 'bulge', 'fulda', 'bugline', 'finland', 'fareast', 'es3s'],
     camp: ['bw-27-n-n-1', 'moscow', 'mgarden', 'pacific', 'fareast20', 'vistula', 'finland20'] };
   const groupOf = id => GROUPS[id] || (id.startsWith('bw-') ? GROUPS.generic : [/civil war|2k/i.test((E.SCEN[id] || {}).setting || '') ? 'Civil War 2K' : 'Future', 'Other']);
@@ -12976,6 +12992,10 @@ const TerrainArt = (() => {
   // Compact list: one row per front; details open only when one is chosen.
   function renderNewList() {
     $('newTabs').querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === newTab));
+    if (newTab === 'theater' && launchOnly) {
+      $('scenCards').innerHTML = `<p class="empty" style="margin:8px 0">Coming soon: theaters, chains of five battles where each victory carries the war one map deeper into the loser's country.</p>`;
+      return;
+    }
     if (newTab === 'theater') {
       $('scenCards').innerHTML = `<p class="empty" style="margin:0 0 4px">A theater is a chain of five battles. The war opens on the middle map; each victory carries it one map deeper into the loser’s country, and the war is won by winning the final battle at either end.</p>` +
         Object.values(E.THEATERS).map(t => { const s2 = E.SCEN[t.maps[t.start]]; return `<button type="button" class="srow" data-theater="${t.id}"><span class="sw">${sideFlagSVG(t.maps[t.start], 'A', 'mflag')}${sideFlagSVG(t.maps[t.start], 'B', 'mflag')}</span>
@@ -12983,7 +13003,7 @@ const TerrainArt = (() => {
         <div class="tmaps"><small>Look at a single map:</small>${t.maps.map((id, i) => `<button type="button" class="tmap" data-scen="${id}">${i + 1}. ${esc(E.SCEN[id].name.replace(/^.*?: /, ''))}</button>`).join('')}</div>`; }).join('');
       return;
     }
-    const list = SHEET_ORDER[newTab === 'camp' ? 'camp' : 'scen'].filter(id => E.SCEN[id]);
+    const list = SHEET_ORDER[newTab === 'camp' ? 'camp' : 'scen'].filter(id => E.SCEN[id] && (!launchOnly || isLaunch(id)));
     $('scenCards').innerHTML = `<p class="empty" style="margin:0 0 4px">${newTab === 'camp'
       ? 'Long battles of 20 to 27 weekly turns on big maps, with weather, reinforcements, replacements, fatigue, morale, experience, headquarters, engineers and air recon. Best played over several sittings: save to a slot from the menu.'
       : 'Short battles of 12 or 20 turns on one front. Scenarios play the base rules only: terrain, zones of control, supply, combat odds and victory cities, with no weather, fatigue, morale, drones or air force.'}</p>` + list.map((id, i) => {
@@ -13814,11 +13834,12 @@ const TerrainArt = (() => {
   $('verTag').textContent = `Hex Strike v${VERSION} · ${BUILD}`;
   $('menuBtn').addEventListener('click', () => { $('verTag').textContent = `Hex Strike v${VERSION} · ${BUILD} · ${diag()}`; });
   $('brandVer').textContent = `v${VERSION}`;
-  $('menuBtn').addEventListener('click', () => { $('texState').textContent = useTex ? 'On: painted terrain' : 'Off: plain colours'; $('menuLayout').hidden = !(layoutAvail() || mode === 'layout'); $('menuLayout').firstChild.textContent = mode === 'layout' ? 'Finish layout ' : 'Layout editor '; closeViewMenu(); $('menuDlg').showModal(); });
+  $('menuBtn').addEventListener('click', () => { $('launchState').textContent = launchOnly ? 'On: only the launch line-up is listed' : 'Off: every map and campaign is listed'; $('texState').textContent = useTex ? 'On: painted terrain' : 'Off: plain colours'; $('menuLayout').hidden = !(layoutAvail() || mode === 'layout'); $('menuLayout').firstChild.textContent = mode === 'layout' ? 'Finish layout ' : 'Layout editor '; closeViewMenu(); $('menuDlg').showModal(); });
   $('menuDlg').addEventListener('click', e => {
     const b = e.target.closest('[data-menu]'); if (!b) return;
     $('menuDlg').close();
     const what = b.dataset.menu;
+    if (what === 'launch') { launchOnly = !launchOnly; try { localStorage.setItem('hexfront.launchOnly', launchOnly ? '1' : '0'); } catch (e) { /* private mode */ } toast2(launchOnly ? 'Launch games only: the other maps are hidden.' : 'Every map and campaign is listed again.'); return; }
     if (what === 'new') openNew();
     else if (what === 'title') showSplash();
     else if (what === 'how') $('howDlg').showModal();
