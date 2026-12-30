@@ -6459,6 +6459,8 @@ const Engine = (() => {
       if (wk.from !== K(u.c, u.r)) { u.work = null; return; }
       if ((wk.task === 'fortify' || wk.task === 'seize' || wk.task === 'heied') && --wk.left > 0) { u.moved = true; u.mvd = true; return; }   // v0.52.6: still at work: it stays put this turn
       if (wk.task === 'demolish' && --wk.left > 0) { u.moved = true; u.mvd = true; return; }
+      // v0.89: the engineers hold the charges while their own side's units are still on the bridge (Arnhem: the 9th SS lost on its own bridge)
+      if (wk.task === 'demolish' && s.units.some(o => o.side === side && o !== u && K(o.c, o.r) === k)) { wk.left = 1; u.moved = true; u.mvd = true; log(s, 'move', `${unitLabel(s, u)} holds the charges: friendly units are still on the bridge in hex ${hexName(wk.hex)}`); return; }
       if (wk.task === 'demolish') {
         W.blown[k] = 1; delete W.bridges[k]; cow(s, u.side).infra += 15; log(s, 'move', `${unitLabel(s, u)} blows the bridge in hex ${hexName(wk.hex)}`);
         for (const x of s.units.filter(o => K(o.c, o.r) === k)) { s.units = s.units.filter(o => o !== x); log(s, 'loss', `${unitLabel(s, x)} was on the bridge when it blew: lost`); }
@@ -7643,7 +7645,7 @@ const AI = (() => {
   const ENV = (typeof process !== 'undefined' && process.env) ? process.env : {};
   const AI_FLAGS = { noGuard: true, ghosts: true, camp: true, rear: true, line: true };
   if (ENV.NF) for (const f of ENV.NF.split(',').filter(Boolean)) { if (f[0] === '-') delete AI_FLAGS[f.slice(1)]; else AI_FLAGS[f] = true; }
-  const KN = { hqLone: 3, massPen: 3, rearW: 1.2, rearF: 0.25, isoW: 3.5, flankW: 1.0, hqW: 3, hurtW: 4, artT: 3, expW: 0.5, coverW: 1.0, armorSafe: 1.6, cutW: 0.3, minCol: 3, terrW: 1.2, passes: 1, campDecay: 0.85, tiredCost: 0.6, failK: 0.8, advW: 0.12, fatW: 0.8, restW: 0.8, vmIn: 1.8, vmOut: 0.6, vmHold: 0.5, samples: 2, vpW: 4, capW: 6, loneUC: 0.3, loneB: 1.2, trapB: 2, loneTh: 0.4 };
+  const KN = { hqLone: 3, massPen: 3, rearW: 1.2, rearF: 0.25, isoW: 3.5, flankW: 1.0, hqW: 3, hurtW: 4, artT: 3, expW: 0.5, coverW: 1.0, armorSafe: 1.6, cutW: 0.3, minCol: 3, terrW: 1.2, passes: 1, campDecay: 0.85, tiredCost: 0.6, failK: 0.8, advW: 0.12, fatW: 0.8, restW: 0.8, vmIn: 1.8, vmOut: 0.6, vmHold: 0.5, samples: 2, vpW: 4, capW: 6, loneUC: 0.3, loneB: 1.2, trapB: 2, loneTh: 0.4, pocketB: 1.2, pocketTh: 0.5, pocketR: 3, prizeB: 0.8, ctrK: 0.7, hqAir: 2.5 };
   if (ENV.NK) Object.assign(KN, JSON.parse(ENV.NK));
   const DANGER_K = KN.DK ?? 0.7, GUARD_K = KN.GK ?? 0.6;
   const E = (typeof Engine !== 'undefined') ? Engine : require('./engine.js');
@@ -7652,7 +7654,7 @@ const AI = (() => {
   // Difficulty levels. cover: fill gaps in the line; terrW: value of defensive ground; noise: random error in
   // choosing hexes; idle: chance a spare unit just stays put. Randomness uses the AI's own seed, never the game's dice.
   const PROFILES = {
-    hard: { v88: true, v87: true, v86: true, v85: true, v83: true, v82: true, v80: true, v79: true, x1: 1, v78: true, armFree: true, armSwap: true, sup: 1, lone: 1, fline: 1, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
+    hard: { v89: true, v88: true, v87: true, v86: true, v85: true, v83: true, v82: true, v80: true, v79: true, x1: 1, v78: true, armFree: true, armSwap: true, sup: 1, lone: 1, fline: 1, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
     normal: { attackThresh: 0.5, planThresh: 0.9, unitCost: 0.12, dangerW: 0.5, cover: false, terrW: 0.25, noise: KN.nNoise ?? 2, idle: 0.12, stopP: 0.1, rear: 0.5 },
     easy: { attackThresh: 1.0, planThresh: 1.8, unitCost: 0.12, dangerW: 0.15, cover: false, terrW: 0, noise: KN.eNoise ?? 5, idle: 0.35, stopP: 0.35, rear: 0 },
   };
@@ -7830,7 +7832,29 @@ const AI = (() => {
     // depth: how far a hex lies from our own home edge, toward the enemy (0 on the edge)
     const depth = (c, r) => home === 'W' ? c : home === 'E' ? m.W - 1 - c : home === 'N' ? r : m.H - 1 - r;
     const along = (c, r) => E.lat(sc, c, r);
-    return { cityPot, emptyCity, claimed: new Set(), massed, rally, siege, push, turnsLeft, m, sc, side, enemy, role, ownPot, adv, depth, along, camp, enemyAt, enemyEnter, threatList, myCap, matRatio, objW, defW, threat, threatN, pot, guard, cityThreat, supply, supplyPen, enemyPos, cityDist };
+    // v0.89: counter mode: in a graded campaign the side that is not scored defends, but once the scored side is past the draw
+    // (or into the draw band in the second half) it hits back: lower bars for attacks and attack groups, more pull toward lost cities
+    let counter = false;
+    if (PR.v89 && !PR.z1 && sc.victory && sc.victory.type === 'grades' && sc.victory.side !== side) {
+      const gr = sc.victory.grades, dr = gr.find(g => g.side == null), up = gr.filter(g => g.side === sc.victory.side).map(g => g.min).sort((a, b) => a - b)[0];
+      const scv = E.campScore(s);
+      if (dr && ((up != null && scv >= up) || (scv >= dr.min && s.turn >= 0.5 * (s.maxTurns || sc.maxTurns || 99)))) { counter = true; objW *= 1.25; }
+    }
+    // v0.89: pockets: enemy ground units cut off from supply, or airborne units with no friendly ground unit of theirs within 3 hexes
+    const pocket = new Set();
+    if (PR.v89 && !PR.z2) {
+      const en = s.units.filter(u => u.side === enemy && !u.sea && !E.TYPES[u.type].air && u.type !== 'unk');
+      for (const e of en) {
+        const abn = ['abn', 'aas', 'acv'].includes(e.type) && !en.some(o => o.id !== e.id && !['abn', 'aas', 'acv', 'hq', 'fhq'].includes(o.type) && E.dist([o.c, o.r], [e.c, e.r]) <= 3);
+        if (e.oos || (e.oosT || 0) > 0 || abn) pocket.add(e.id);
+      }
+    }
+    // v0.89: bridges our own engineers are rigging: nobody stops on them (the 9th SS was lost on the Arnhem bridge)
+    const rigged = new Set(s.units.filter(u => u.side === side && u.work && u.work.task === 'demolish').map(u => K(...u.work.hex)));
+    const enemyBomb = !!(s.af && s.af[enemy] && (s.af[enemy].planes || []).some(p => E.afNum(p, 't') >= 2 && E.afNum(p, 'a') < 4));
+    const ctx0 = { counter, pocket, rigged, enemyBomb, cityPot, emptyCity, claimed: new Set(), massed, rally, siege, push, turnsLeft, m, sc, side, enemy, role, ownPot, adv, depth, along, camp, enemyAt, enemyEnter, threatList, myCap, matRatio, objW, defW, threat, threatN, pot, guard, cityThreat, supply, supplyPen, enemyPos, cityDist };
+    BCTX[side] = ctx0;
+    return ctx0;
   }
 
   function minEnemyDist(ctx, h) { let d = 99; for (const p of ctx.enemyPos) d = Math.min(d, E.dist(p, h)); return d; }
@@ -7918,6 +7942,7 @@ const AI = (() => {
     if (ctx.claimed && ctx.claimed.size) for (const ck of ctx.claimed) potK -= (ctx.cityPot.get(ck).get(k) || 0) * (k === ck ? 1 : 0.9);   // v0.87
     sc += ctx.objW * Math.max(0, potK) * (t.range ? 0.5 : 1) * 2.2;
     sc += ctx.defW * (ctx.guard.get(k) || 0) * 2.2;
+    if (PR.v89 && ctx.rigged && ctx.rigged.has(k)) sc -= 60;
     const fragile = t.d <= 3 && t.a >= 5 && !t.range;
     const dg = danger(ctx, u, k, friends, friendSet), dcol = DCOL;
     sc -= dg * PR.dangerW * (flag('armorSafe') && fragile ? kn('armorSafe') : 1);
@@ -8057,6 +8082,12 @@ const AI = (() => {
     if (u.type === 'hq' || u.type === 'fhq') { if (de <= 3) v -= (4 - de) * kn('hqW'); if (ctx.aaas.some(a => E.dist(a, [c, r]) <= 2)) v += 1.5; }
     // v0.87: an HQ stays tucked in behind friends: never alone, and well back from the front where air strikes and raids find it
     if (PR.v87 && (u.type === 'hq' || u.type === 'fhq')) { if (friends === 0) v -= kn('hqLone'); if (de <= 5) v -= (6 - de) * 0.8; }
+    // v0.89: enemy bombers about: an HQ sits under flak cover, in a town or among friends (the 1st Parachute Army HQ was bombed out five times)
+    if (PR.v89 && !PR.z4 && ctx.enemyBomb && (u.type === 'hq' || u.type === 'fhq')) {
+      const flak = ctx.aaas.some(a => E.dist(a, [c, r]) <= 1), town = !!ctx.m.cities[k];
+      if (!flak) v -= kn('hqAir') * (town ? 0.5 : 1) * (friends >= 2 ? 0.6 : 1);
+      if (de <= 3) v -= kn('hqAir') * 0.5;
+    }
     if (t.range && de >= 2) v += hi.def * kn('artT');
     // v0.78: guns belong within range of the enemy (behind the line, not in it), not parked out of reach
     if (PR.v78 && t.range && !E.isShip(u) && u.type !== 'drn') { let n = 0; for (const e of ctx.enemyPos || []) if (E.dist(e, [c, r]) <= t.range) n++; if (de >= 2) v += Math.min(3, n) * 1.6; }
@@ -8186,7 +8217,7 @@ const AI = (() => {
     const enemies = s.units.filter(u => u.side !== side && !u.sea);
     const reach = new Map(mine.map(u => [u.id, E.reachable(s, u)]));
     const occAll = E.occMap(s);
-    const used = new Set(), taken = new Set();
+    const used = new Set(), taken = new Set(PR.v89 ? ctx.rigged : []);
     const plan = new Map(); // unit id -> dest key
     const mustLeave = new Set();   // v0.75: units handing their hex over to a relief (armour swapped out of a garrison)
 
@@ -8243,6 +8274,7 @@ const AI = (() => {
         if (used.has(u.id) || !reach.get(u.id).has(ck)) continue;
         // v0.88: garrison duty goes to the weakest unit that can reach the city, never to elite armour or an HQ (Kursk: the LSSAH sent to Belgorod)
         if (PR.v88 && (E.TYPES[u.type].elite || ['hq', 'fhq', 'aaa', 'sup'].includes(u.type))) continue;
+        if (PR.v89 && !ct.cap && (ct.vp || 0) <= 1 && E.TYPES[u.type].a >= 5 && !E.TYPES[u.type].range) continue;   // v0.89: no panzer division minds a one-point town (9th SS sent to Zwolle)
         const f = E.factors(s, u), sc = PR.v88 ? -(f.a + f.d * 0.3) - (E.TYPES[u.type].range ? 3 : 0) + (f.d >= 2 ? 1 : -2) : f.d * 2 - f.a * 0.5 - (E.TYPES[u.type].range ? 3 : 0) - (u.steps < 2 ? 2 : 0);
         if (!best || sc > best.sc) best = { u, sc };
       }
@@ -8253,6 +8285,7 @@ const AI = (() => {
         for (const u of mine) {
           if (used.has(u.id) || E.TYPES[u.type].range) continue;
           if (PR.v88 && (E.TYPES[u.type].elite || ['hq', 'fhq', 'aaa', 'sup'].includes(u.type))) continue;
+          if (PR.v89 && !ct.cap && (ct.vp || 0) <= 1 && E.TYPES[u.type].a >= 5 && !E.TYPES[u.type].range) continue;   // v0.89: no panzer division minds a one-point town (9th SS sent to Zwolle)
           for (const k of reach.get(u.id).keys()) {
             if (taken.has(k)) continue;
             const d = ctx.cityDist[ck].get(k); if (d == null) continue;
@@ -8478,7 +8511,7 @@ const AI = (() => {
         const tkk = PR.v82 && loneT ? Math.max(1, g0ttk) : 1;   // v0.82: the lone/trap bonuses shrink with the turns the kill will take
         const ringRisk = PR.v82 && loneT ? group.reduce((a, z) => a + (z.risk || 0), 0) * 0.25 : 0;
         const trapped = loneT && !canRetreat(s, tgt, blocked, myPos);
-        const score = r.ev - group.length * P_.unitCost * (loneT ? kn('loneUC') : 1) - expo * KN.expW - tired + (loneT ? kn('loneB') / tkk : 0) + (trapped ? kn('trapB') / tkk : 0) - ringRisk;
+        const score = r.ev - group.length * P_.unitCost * (loneT ? kn('loneUC') : 1) - expo * KN.expW - tired + (loneT ? kn('loneB') / tkk : 0) + (trapped ? kn('trapB') / tkk : 0) - ringRisk + targetBonus(ctx, tgt);
         if (!best || score > best.score) best = { score, ev: r.ev, members: group.slice() };
       }
       return best;
@@ -8489,11 +8522,57 @@ const AI = (() => {
     for (const { t } of ranked) {
       const g = buildGroup(t, new Set());
       const quiet = (PR.v78 && PASSIVE[side] && PASSIVE[side].q >= 2) ? Math.min(PASSIVE[side].q - 1, 3) * 0.15 : 0;
-      const lt = PR.v80 && !PR.y1 && ctx.lone && ctx.lone.has(t.id) ? kn('loneTh') : 1;
+      const lt = (PR.v80 && !PR.y1 && ctx.lone && ctx.lone.has(t.id) ? kn('loneTh') : 1) * (ctx.pocket.has(t.id) ? kn('pocketTh') : 1) * (ctx.counter ? kn('ctrK') : 1);
       if (!g || g.score < (PR.v78 && ctx.push ? P_.planThresh * 0.4 : (P_.planThresh - quiet) * lt * (PR.v82 && ctx.even ? 0.7 : 1) * (ctx.siege ? 0.5 : 1))) continue;
       for (const mm of g.members) {
         used.add(mm.u.id);
         if (mm.k !== K(mm.u.c, mm.u.r)) { plan.set(mm.u.id, mm.k); SRC.set(mm.u.id, 'grp'); taken.add(mm.k); }
+      }
+    }
+
+    // v0.89: COUNTER-ATTACK ON POCKETS. Enemy units cut off, or airborne units on their own, are what a defender destroys:
+    // units within two turns' march converge on the pocket's weakest unit and stand two hexes off it (out of its reach where
+    // possible), so next turn they can attack it together at 3:1 or better. Arnhem: II SS Panzer Corps and the 1st Airborne.
+    if (PR.v89 && !PR.z2 && ctx.pocket.size) pocketPlan();
+    function pocketPlan() {
+      const pk = enemies.filter(e => ctx.pocket.has(e.id));
+      const groups = [];
+      for (const e of pk) { const g = groups.find(g => g.some(x => E.dist([x.c, x.r], [e.c, e.r]) <= 2)); if (g) g.push(e); else groups.push([e]); }
+      const busyMax = Math.ceil(mine.length * 0.45); let busy = 0;
+      const lineU = u => { const t = E.TYPES[u.type]; return t.a >= 2 && !t.air && !['hq', 'fhq', 'aaa', 'drn', 'rdu', 'rad', 'sup', 'eng', 'adu', 'mp', 'alc', 'hel'].includes(u.type); };
+      // easiest pocket first: weakest defender against the strength we can bring
+      const plans = groups.map(g => {
+        const tgt = g.slice().sort((a, b) => E.defense(s, a).d - E.defense(s, b).d)[0], tp = [tgt.c, tgt.r];
+        const need = E.defense(s, tgt).d * 3.2;
+        const cands = mine.filter(u => !used.has(u.id) && !plan.has(u.id) && lineU(u) && !(u.garr) && !(m.cities[K(u.c, u.r)] && s.owner[K(u.c, u.r)] === side && (ctx.cityThreat[K(u.c, u.r)] || 0) > 0.3))
+          .map(u => ({ u, d: E.dist([u.c, u.r], tp), a: E.factors(s, u).a, mv: E.factors(s, u).m || E.TYPES[u.type].m }))
+          .filter(x => x.d <= Math.max(3, x.mv * 2 + 1)).sort((a, b) => a.d - b.d || b.a - a.a);
+        const have = cands.reduce((t, x) => t + x.a, 0);
+        return { g, tgt, tp, need, cands, ok: have >= need, val: g.reduce((t, e) => t + unitVal(e), 0) / (1 + need) };
+      }).filter(x => x.ok).sort((a, b) => b.val - a.val);
+      for (const pl of plans) {
+        let got = 0;
+        // units already next to the target hold their ground; the rest close to two hexes
+        for (const x of pl.cands) {
+          if (got >= pl.need * 1.15 || busy >= busyMax) break;
+          if (used.has(x.u.id) || plan.has(x.u.id)) continue;
+          const r0 = reach.get(x.u.id); let best = null;
+          const opts = [[K(x.u.c, x.u.r), null], ...r0];
+          for (const [k] of opts) {
+            if (taken.has(k) && k !== K(x.u.c, x.u.r)) continue;
+            const p = P(k), d = E.dist(p, pl.tp);
+            if (d < 1) continue;
+            const pocketReach = pl.g.some(e => E.dist([e.c, e.r], p) <= 1);
+            const dg = danger(ctx, x.u, k, 1, null), dc = DCOL;
+            if (dc >= 4 && ctx.massed(k)) continue;
+            const sc = -Math.abs(d - (d <= 1 && x.d <= 1 ? 1 : 2)) * 3 - dg * 0.8 + E.hexInfo(m, k).def * 1.5 - (ctx.supply && !ctx.supply.has(k) ? 5 : 0) - (pocketReach && x.d > 1 ? 1 : 0) - (ctx.rigged.has(k) ? 50 : 0);
+            if (!best || sc > best.sc) best = { k, sc, d };
+          }
+          if (!best || best.d > x.d) continue;   // never further away than it already is
+          used.add(x.u.id); busy++; got += x.a;
+          if (best.k !== K(x.u.c, x.u.r)) { plan.set(x.u.id, best.k); taken.add(best.k); }
+          SRC.set(x.u.id, 'pocket');
+        }
       }
     }
 
@@ -8630,7 +8709,7 @@ const AI = (() => {
         }
         const tired = flag('restTired') && (s.camp || s.fatigue) ? mem.reduce((t, x) => t + ((x.u.fat || 0) >= 2 ? KN.tiredCost * (x.u.fat - 1) : 0), 0) : 0;
         const isLone = PR.v80 && !PR.y1 && !s.units.some(o => o.side !== side && o.id !== t.id && E.dist([o.c, o.r], [t.c, t.r]) <= 1);   // v0.80: a lone enemy unit is worth finishing
-        const score = r.ev - mem.length * (DESP ? P_.unitCost * 0.3 : P_.unitCost) * (isLone ? kn('loneUC') : 1) * (SIEGE[side] ? 0.6 : 1) - tired - oddsPen * (SIEGE[side] ? 0.5 : 1) + (isLone ? kn('loneB') * 0.5 : 0);
+        const score = r.ev - mem.length * (DESP ? P_.unitCost * 0.3 : P_.unitCost) * (isLone ? kn('loneUC') : 1) * (SIEGE[side] ? 0.6 : 1) - tired - oddsPen * (SIEGE[side] ? 0.5 : 1) + (isLone ? kn('loneB') * 0.5 : 0) + (BCTX[side] ? targetBonus(BCTX[side], t) * 0.6 : 0);
         if (depth === 0 && TR) { const c0 = { score: Math.round(score * 100) / 100, ev: Math.round(r.ev * 100) / 100, target: [t.c, t.r], tgt: t.name || t.type, attackers: mem.map(x => x.u.name || x.u.type) }; cands.push(c0); cands.sort((a, b) => b.score - a.score); if (cands.length > 3) cands.length = 3; }
         if (!best || score > best.score) best = { score, ev: r.ev, target: [t.c, t.r], attackers: mem.map(x => x.u.id) };
       }
@@ -8639,11 +8718,19 @@ const AI = (() => {
     const idle = (PASSIVE[side] && PASSIVE[side].q >= 2) ? Math.min(PASSIVE[side].q - 1, 3) * 0.12 : 0;
     // v0.82 (1): not outnumbered (our line strength at least 0.9 of theirs) means a lower bar for attacking
     const strong = PR.v82 && (() => { const st = x => s.units.filter(u => u.side === x && !u.sea && !E.TYPES[u.type].air).reduce((a, u) => a + u.steps * Math.max(1, E.TYPES[u.type].a), 0); return st(side) >= 0.9 * st(E.other(side)); })();
-    const th = DESP ? Math.min(P_.attackThresh, -0.1) : (P_.attackThresh - idle) * (strong ? 0.6 : 1);
+    const th = DESP ? Math.min(P_.attackThresh, -0.1) : (P_.attackThresh - idle) * (strong ? 0.6 : 1) * (BCTX[side] && BCTX[side].counter ? kn('ctrK') : 1);
     note('attackChoice', { threshold: Math.round(th * 100) / 100, desperate: !!DESP, best: cands, result: best && best.score >= th ? 'attack' : best ? 'below threshold' : 'no eligible attack' });
     return best && best.score >= th ? best : null;
   }
-  const PASSIVE = {}, PUSH = {}, SIEGE = {};
+  const PASSIVE = {}, PUSH = {}, SIEGE = {}, BCTX = {}, MISSMEM = new Map();
+  // v0.89: what makes a target worth extra: a pocket (cut off, or airborne on its own) and the soft, valuable units (guns, HQs, flak, radar, supply)
+  function targetBonus(ctx, t) {
+    if (!PR.v89 || !ctx) return 0;
+    let b = 0;
+    if (ctx.pocket && ctx.pocket.has(t.id)) b += kn('pocketB');
+    if (!PR.z3 && ['art', 'hq', 'fhq', 'aaa', 'rad', 'sup', 'rdu', 'adu'].includes(t.type)) b += kn('prizeB');
+    return b;
+  }
   // v0.79: where each unit stood the last two turns. takeTurn works on a copy of the game, so this cannot live on the unit itself (v0.78 stored it there and it was lost every turn)
   const HMEM = new Map();
   const hmemOf = (side, u) => HMEM.get(side + ':' + u.id);
@@ -8848,6 +8935,7 @@ const AI = (() => {
   }
 
   function takeTurn(real) {
+    if (real.turn <= 1) for (const k of [...MISSMEM.keys()]) if (k.startsWith(real.active + ':')) MISSMEM.delete(k);   // v0.89: a new game
     if (real.phase === 'setup') {   // the computer keeps the automatic set-up, and takes the combat specialists on offer that suit the foe
       const sp = real.spec && real.spec[real.active], out = [];
       if (sp && sp.left > 0) {
@@ -9116,10 +9204,17 @@ const AI = (() => {
         if (t.type === 'unk' || !clearPath([t.c, t.r]) || E.airHot(s, side, [t.c, t.r])) continue;   // v0.63: back off a target that has cost two planes
         const near = mine.some(u => E.dist([u.c, u.r], [t.c, t.r]) <= 3);
         const mc = memCap([t.c, t.r]);
-        const sc2 = (mc ? Math.pow(0.35, Math.min(2, mc)) : 1) * (E.afBombA(pl) / Math.max(0.5, E.defense(v, t).d)) * (near ? 1.5 : 1) * (t.dig === 'dug' ? 1.3 : 1) * (t.steps < 2 ? 1.3 : 1) * (['aaa', 'adu', 'drn', 'rdu', 'hq', 'hel'].includes(t.type) ? 1.4 : 1);
-        if (!best || sc2 > best.v) best = { v: sc2, hex: [t.c, t.r] };
+        let sc2 = (mc ? Math.pow(0.35, Math.min(2, mc)) : 1) * (E.afBombA(pl) / Math.max(0.5, E.defense(v, t).d)) * (near ? 1.5 : 1) * (t.dig === 'dug' ? 1.3 : 1) * (t.steps < 2 ? 1.3 : 1) * (['aaa', 'adu', 'drn', 'rdu', 'hq', 'hel'].includes(t.type) ? 1.4 : 1);
+        if (PR.v89 && !PR.z5) {
+          // v0.89: soften what the ground troops can hit (next to our units), go for pockets, and stop hammering a target that keeps getting missed (KG 30 and the Ninth Army HQ, six misses running)
+          const adj = mine.some(u => !E.TYPES[u.type].air && !u.sea && E.dist([u.c, u.r], [t.c, t.r]) === 1);
+          const ms = (MISSMEM.get(side + ':' + t.id) || 0);
+          sc2 *= (adj ? 1.35 : 1) * (BCTX[side] && BCTX[side].pocket && BCTX[side].pocket.has(t.id) ? 1.3 : 1) * Math.pow(0.6, Math.min(3, ms));
+        }
+        if (!best || sc2 > best.v) best = { v: sc2, hex: [t.c, t.r], id: t.id, st: t.steps };
       }
       if (!best || best.v < (PR.v82 ? 0.55 : 0.8) || doA({ t: 'af_bomb', plane: pl.id, hex: best.hex }).error) break;
+      if (PR.v89) { const after = view().units.find(u => u.id === best.id), key = side + ':' + best.id; if (after && after.steps >= best.st) MISSMEM.set(key, (MISSMEM.get(key) || 0) + 1); else MISSMEM.delete(key); }
       mine.length;
     }
   }
@@ -10006,7 +10101,7 @@ const TerrainArt = (() => {
 // ===================== HEX STRIKE UI (formerly Hexfront) =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.88.0', BUILD = '2026-12-30';
+  const VERSION = '0.89.0', BUILD = '2026-12-30';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hex Strike v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
