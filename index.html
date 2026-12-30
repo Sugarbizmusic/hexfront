@@ -502,6 +502,11 @@ button.wide { width: 100%; padding: 13px 12px; border-radius: 8px; }
 .aftile b { font: 700 19px/1 var(--ui); letter-spacing: .06em; color: #e0a526; }
 .aftile span { font: 600 13px/1.15 var(--ui); color: var(--muted); }
 .aftile.sel { border-color: #e0a526; background: rgba(224,165,38,.14); }
+.passon { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 6px; }
+.passon button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px; min-height: 76px; }
+.passon button b { font-size: 17px; }
+.passon button small { font-size: 12px; font-weight: 400; opacity: .85; line-height: 1.25; }
+@media (max-width: 560px) { .passon { grid-template-columns: 1fr; } .passon button { min-height: 58px; } }
 .aftile { position: relative; }
 .aftile .sqsh { position: absolute; top: 4px; left: 5px; }
 .uc-tile { position: relative; }
@@ -814,10 +819,11 @@ body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
 
 <dialog id="sendDlg"><div class="dlg">
   <h2>Send this turn</h2>
-  <p>Copy the text below into an email to your opponent. They open Hex Strike, choose Load turn and paste it. Dice are stored in the code, so reloading cannot re-roll a battle.</p>
-  <textarea id="sendText" readonly aria-label="Turn code"></textarea>
+  <p>Paste the message into an email or a text to your opponent. The link opens Hex Strike with your turn loaded; the turn file is a backup they can open the same way. Dice are stored in the turn, so reloading cannot re-roll a battle.</p>
+  <textarea id="sendText" readonly aria-label="Turn message"></textarea>
   <div class="err" id="sendMsg" aria-live="polite"></div>
-  <div class="row"><button type="button" class="primary" id="copyMail">Copy email text</button><button type="button" id="copyCode">Copy code only</button><button type="button" id="shareTurn" hidden>Share…</button><button type="button" id="qrTurn">Show QR codes</button><button type="button" data-close>Close</button></div>
+  <div class="row"><button type="button" class="primary" id="copyMail">Copy message</button><button type="button" id="dlTurn">Save turn file</button><button type="button" id="mailApp">Open email app</button><button type="button" id="shareTurn" hidden>Share…</button></div>
+  <div class="row"><button type="button" id="copyCode">Copy code only</button><button type="button" id="qrTurn">Show QR codes</button><button type="button" data-close>Close</button></div>
 </div></dialog>
 
 <dialog id="qrDlg"><div class="dlg">
@@ -838,9 +844,9 @@ body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
 
 <dialog id="loadDlg"><div class="dlg">
   <h2>Load a turn</h2>
-  <p>Paste the code (or the whole email) from your opponent, or choose a saved .txt file.</p>
+  <p>Tap the link your opponent sent, or open the turn file they attached. You can also paste the message (or just the code) here, or choose the turn file.</p>
   <textarea id="loadText" aria-label="Paste turn code" placeholder="HXF1.…"></textarea>
-  <input type="file" id="loadFile" accept=".txt,.json,text/plain,application/json">
+  <input type="file" id="loadFile" accept=".html,.htm,.txt,.json,text/html,text/plain,application/json">
   <div class="err" id="loadErr" aria-live="polite"></div>
   <div class="row"><button type="button" class="primary" id="loadGo">Load</button><button type="button" id="scanGo">Scan QR codes</button><button type="button" data-close>Cancel</button></div>
 </div></dialog>
@@ -10101,7 +10107,7 @@ const TerrainArt = (() => {
 // ===================== HEX STRIKE UI (formerly Hexfront) =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.89.0', BUILD = '2026-12-30';
+  const VERSION = '0.90.0', BUILD = '2026-12-30';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hex Strike v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -12177,7 +12183,7 @@ const TerrainArt = (() => {
     if (a.t === 'advance' && PHONE.matches && tray === 'battle') closeTray();
     if (r.ask) { showCollapse(); return r; }
     if (state.winner) showWinner();
-    else if (a.t === 'endTurn' || a.t === 'setupDone' || a.t === 'collapse') { if (isAI(state.active)) runAI(); else if (state.mode === 'email') { persist(); showWaiting(true); } else if (hasAI()) { smartFit(); setTimeout(() => openBrief(), 400); const kv = state.camp && sc().campaign.kiev; toast2(kv && kv.side === state.active && !state.camp.kievDone && state.turn >= kv.from && state.turn <= kv.to ? `Your turn. The Kiev decision is open until turn ${kv.to}: see Orders on Panzer Group 2's HQ.` : `Your turn: ${sideOf(state.active).name}`); } else showHandoff(); }
+    else if (a.t === 'endTurn' || a.t === 'setupDone' || a.t === 'collapse') { if (isAI(state.active)) runAI(); else if (state.mode === 'email') { persist(); showPassOn(); } else if (hasAI()) { smartFit(); setTimeout(() => openBrief(), 400); const kv = state.camp && sc().campaign.kiev; toast2(kv && kv.side === state.active && !state.camp.kievDone && state.turn >= kv.from && state.turn <= kv.to ? `Your turn. The Kiev decision is open until turn ${kv.to}: see Orders on Panzer Group 2's HQ.` : `Your turn: ${sideOf(state.active).name}`); } else showHandoff(); }
     return r;
   }
   function onHex(c, r) {
@@ -12898,19 +12904,32 @@ const TerrainArt = (() => {
   // ---------- cover screens ----------
   function cover(html, opaque) { $('coverBox').innerHTML = html; $('cover').classList.toggle('opaque', !!opaque); $('cover').classList.add('show'); const b = $('coverBox').querySelector('button'); if (b) b.focus(); }
   function hideCover() { $('cover').classList.remove('show'); if (PHONE.matches) smartFit(); }
-  function showHandoff(kicker) {
+  function showHandoff(kicker, passed) {
     const side = sideOf(state.active), oos = state.units.filter(u => u.side === state.active && u.oos).length;
     cover(`<div class="kicker">${esc(kicker || `Turn ${state.turn} of ${E.turnsOf(state)}`)}</div><div class="flagbig">${flagSVG(state.active, true)}</div><h2>${esc(side.name)}</h2>
 
-      <p>${state.mode === 'email' ? 'Your turn.' : `Pass the device to ${esc(side.name)}${state.fog ? ' (the map stays hidden until they start)' : ''}.`}${oos ? ` ${oos} of your units are out of supply.` : ''}</p>
+      <p>${state.mode === 'email' && !passed ? 'Your turn.' : `Pass the device to ${esc(side.name)}${state.fog ? ' (the map stays hidden until they start)' : ''}.`}${oos ? ` ${oos} of your units are out of supply.` : ''}</p>
       <div class="row"><button type="button" class="primary" data-cv="start">Start ${esc(side.short)} turn</button></div>`, state.fog && !hasAI());
   }
   function showWaiting(justSent) {
     const opp = sideOf(state.active), me = sideOf(mySide());
     cover(`<div class="kicker">Play by email · you command ${esc(me.name)}</div><div class="flagbig">${flagSVG(state.active, true)}</div><h2>${esc(opp.name)} to play</h2>
       <p>${justSent ? 'Your turn is done. Send the turn code to your opponent, then load their reply when it comes back.' : `Waiting for ${esc(opp.name)}'s turn. Load their reply when it arrives.`} The map stays hidden in the meantime.</p>
-      <div class="row"><button type="button" class="primary" data-cv="send">Send turn by email</button><button type="button" data-cv="load">Load reply</button><button type="button" data-cv="new">New game</button></div>`, true);
+      <div class="row"><button type="button" class="primary" data-cv="passon">Send the turn again</button><button type="button" data-cv="load">Load reply</button><button type="button" data-cv="new">New game</button></div>`, true);
     if (justSent) openSend();
+  }
+  // v0.90: the end of a turn in a game played by email or text: pass the phone, email it, or text it
+  function showPassOn() {
+    const nx = sideOf(state.active), me = sideOf(E.other(state.active));
+    cover(`<div class="kicker">Turn done · ${esc(me.name)}</div><div class="flagbig">${flagSVG(state.active, true)}</div><h2>Pass the turn to ${esc(nx.name)}</h2>
+      <p>Choose how your opponent gets it. Email and text send a link that opens the game with your turn loaded, plus the turn as an attached file.</p>
+      <div class="passon">
+        <button type="button" class="primary" data-cv="ppass"><b>Pass the phone</b><small>They're here: hand them this device</small></button>
+        <button type="button" class="primary" data-cv="pmail"><b>Email</b><small>Send the turn to their inbox</small></button>
+        <button type="button" class="primary" data-cv="ptext"><b>Text</b><small>Send it as a message</small></button>
+      </div>
+      <div class="row"><button type="button" data-cv="pmore">Other ways (copy code, file, QR)</button></div>
+      <div class="err" id="passMsg" aria-live="polite"></div>`, true);
   }
   // The chain of battles in a theater, with the current one marked; the Alliance (A) pushes toward index 0, the Union (B) toward the end.
   function theaterLadder(t, at, done) {
@@ -13025,10 +13044,13 @@ const TerrainArt = (() => {
     const g = document.createElementNS(NS, 'g'); g.id = 'rpOv'; $('gFx').appendChild(g);
     const fr = rp.live.rp.frames, f = fr[rp.i], pv = fr[rp.i - 1]; if (!pv) return;
     if (rp.arrows !== false) {
-      const was = {}; for (const [id, c, r] of pv.u) was[id] = [c, r];
+      const was = {}, wasM = {}; for (const [id, c, r, , mk] of pv.u) { was[id] = [c, r]; wasM[id] = mk; }
       const mover = pv.a || 'A';
-      for (const [id, c, r] of f.u) {
+      // v0.90: under fog only the moves this side could see (at the start or the end of the move) get an arrow
+      const L0 = rp.live, bit = rp.who === 'A' ? 1 : rp.who === 'B' ? 2 : 3, hide = L0.fog && !L0.winner && rp.who;
+      for (const [id, c, r, , mk] of f.u) {
         const w = was[id]; if (!w || (w[0] === c && w[1] === r)) continue;
+        if (hide && !((mk | (wasM[id] || 0)) & bit)) continue;
         const inf = rp.live.rp.info[id]; if (!inf || inf.side !== mover) continue;
         const [x1, y1] = center(w[0], w[1]), [x2, y2] = center(c, r), col = sideOf(mover).color || '#fff';
         const ln = document.createElementNS(NS, 'line');
@@ -13053,7 +13075,7 @@ const TerrainArt = (() => {
     el.innerHTML = `<div class="rptop"><b>${esc(rpTitle(rp.i))}</b><span>${esc(sideOf('A').short || sideOf('A').name)} ${A} VP · ${esc(sideOf('B').short || sideOf('B').name)} ${B} VP</span></div>
       <input type="range" min="0" max="${n - 1}" value="${rp.i}" data-rp="seek" aria-label="Turn">
       <div class="rpbtns"><button type="button" data-rp="first" aria-label="First turn">⏮</button><button type="button" data-rp="back" aria-label="Back one turn">◀</button><button type="button" class="primary" data-rp="play">${playing ? '⏸ Pause' : rp.i >= n - 1 ? '↻ Again' : '▶ Play'}</button><button type="button" data-rp="fwd" aria-label="Forward one turn">▶</button><button type="button" data-rp="last" aria-label="Last turn">⏭</button>
-      <select data-rp="speed" aria-label="Speed"><option value="2000"${rp.ms === 2000 ? ' selected' : ''}>Slow</option><option value="1000"${rp.ms === 1000 ? ' selected' : ''}>1 s a move</option><option value="400"${rp.ms === 400 ? ' selected' : ''}>Fast</option></select><button type="button" data-rp="arrows" aria-pressed="${rp.arrows !== false}">Arrows: ${rp.arrows !== false ? 'on' : 'off'}</button><button type="button" data-rp="exit">Back to the game</button></div>`;
+      <select data-rp="speed" aria-label="Speed"><option value="2000"${rp.ms === 2000 ? ' selected' : ''}>Slow</option><option value="1000"${rp.ms === 1000 ? ' selected' : ''}>1 s a move</option><option value="400"${rp.ms === 400 ? ' selected' : ''}>Fast</option></select><button type="button" data-rp="arrows" aria-pressed="${rp.arrows !== false}">Arrows: ${rp.arrows !== false ? 'on' : 'off'}</button><button type="button" data-rp="exit"${rp.last ? ' class="primary"' : ''}>${rp.last ? 'Start your turn' : 'Back to the game'}</button></div>`;
   }
   function rpPlay(on) {
     if (rp.timer) { clearInterval(rp.timer); rp.timer = null; }
@@ -13074,8 +13096,22 @@ const TerrainArt = (() => {
     if (w === 'first') rpShow(0); else if (w === 'last') rpShow(n - 1); else if (w === 'back') rpShow(rp.i - 1); else if (w === 'fwd') rpShow(rp.i + 1);
     else if (w === 'exit') endReplay();
   }
+  // v0.90: a new turn opens with the other side's last move played back (what this side could see), then the turn starts
+  function playbackDue() {
+    if (!state || hasAI() || state.winner || !state.rp) return false;
+    const fr = state.rp.frames, last = fr[fr.length - 1], prev = fr[fr.length - 2];
+    return fr.length >= 2 && prev && prev.a && prev.a !== state.active;
+  }
+  function watchLastMove() {
+    startReplay(false); if (!rp) { openBrief(); return; }
+    rp.last = true; const n = rp.live.rp.frames.length;
+    rpShow(n - 2);
+    setTimeout(() => { if (rp && rp.last && rp.i === n - 2) rpShow(n - 1); }, 1400);
+  }
   function endReplay() {
     if (!rp) return; if (rp.timer) clearInterval(rp.timer);
+    const wasLast = rp.last;
+    setTimeout(() => { if (wasLast && state && !state.winner) openBrief(); }, 60);
     state = rp.live; rp = null; document.body.classList.remove('replaying'); const el = $('rpBar'); if (el) el.hidden = true; { const ov = document.getElementById('rpOv'); if (ov) ov.remove(); }
     sel = null; render();
   }
@@ -13143,7 +13179,80 @@ const TerrainArt = (() => {
     if (!s || !E.SCEN[s.scen] || !Array.isArray(s.units)) throw new Error('That code is not a Hex Strike game.');
     return s;
   }
-  let lastMail = '', lastCode = '';
+  let lastMail = '', lastCode = '', lastLink = '', lastFile = null, lastHtml = '';
+  // v0.90: a turn carries only the recent history (the last two moves for the playback, the last two turns of the log);
+  // the receiver joins it onto the game it already has, so links stay short (about 4-9 KB)
+  function slimForSend(s0) {
+    const s = { ...s0 };
+    if (s.rp && s.rp.frames) {
+      const frames = s.rp.frames.slice(-2), ids = new Set(); for (const f of frames) for (const x of f.u) ids.add(x[0]);
+      s.rp = { frames, info: Object.fromEntries(Object.entries(s.rp.info || {}).filter(([id]) => ids.has(+id) || ids.has(id))), part: s0.rp.frames.length - frames.length };
+    }
+    if (Array.isArray(s.log)) { const ti = s.log.map((l, i) => (l.kind === 'turn' ? i : -1)).filter(i => i >= 0); const from = ti.length >= 3 ? ti[ti.length - 3] : 0; s.log = s.log.slice(from); s.logPart = from > 0; }
+    return s;
+  }
+  // put back the history this device already has for the same game
+  function joinLocal(s) {
+    let mine = null;
+    if (state && state.gid && state.gid === s.gid) mine = state;
+    else { try { const r = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (r && r.gid === s.gid) mine = r; } catch (e) { /* none */ } }
+    if (s.rp && s.rp.part) {
+      if (mine && mine.rp && mine.rp.frames) {
+        const first = s.rp.frames[0], cut = mine.rp.frames.findIndex(f => f.t === first.t && f.a === first.a);
+        const head = cut >= 0 ? mine.rp.frames.slice(0, cut) : mine.rp.frames;
+        s.rp = { frames: [...head, ...s.rp.frames], info: { ...mine.rp.info, ...s.rp.info } };
+      } else s.rp = { frames: s.rp.frames, info: s.rp.info };
+    }
+    if (s.logPart) {
+      if (mine && Array.isArray(mine.log) && s.log.length) {
+        const key = l => JSON.stringify(l), k0 = key(s.log[0]); let cut = -1;
+        for (let i = mine.log.length - 1; i >= 0; i--) if (key(mine.log[i]) === k0) { cut = i; break; }
+        if (cut >= 0) s.log = [...mine.log.slice(0, cut), ...s.log];
+      }
+      delete s.logPart;
+    }
+    return s;
+  }
+  const siteBase = () => location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
+  function turnNote(s) {
+    const status = state.winner ? `Game over: ${state.winner.reason}.` : `Turn ${state.turn}: ${sideOf(state.active).name} to play.`;
+    return { title: `Hex Strike: your turn (${s.name})`, status, score: `${s.sides.A.name} ${E.vp(state, 'A')} VP, ${s.sides.B.name} ${E.vp(state, 'B')} VP` };
+  }
+  async function buildTurn() {
+    const s = sc();
+    lastCode = await encode(slimForSend(state));
+    lastLink = siteBase() + 'turn/#t=' + lastCode;
+    const n = turnNote(s);
+    lastMail = `HEX STRIKE · ${s.name}\n${n.status}\nScore: ${n.score}.\n\nClick this link to play your turn:\n${lastLink}\n\n` +
+      `The turn is also attached as a file: open it to play, or in Hex Strike choose Load turn and pick it.\n`;
+    lastHtml = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#222"><p style="margin:0 0 6px"><b>HEX STRIKE</b> · ${esc(s.name)}</p><p style="margin:0 0 6px">${esc(n.status)}<br>Score: ${esc(n.score)}.</p>` +
+      `<p style="margin:14px 0"><a href="${esc(lastLink)}" style="display:inline-block;background:#3d4a2a;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">▶ Click here to play your turn</a></p>` +
+      `<p style="margin:0;color:#666;font-size:13px">If the link won't open, open the attached turn file, or in Hex Strike choose Load turn and pick it.</p></div>`;
+    // the attachment is a small web page: opening it starts Hex Strike with the turn loaded (and Load turn reads it too)
+    const page = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hex Strike: your turn</title>` +
+      `<script>location.replace(${JSON.stringify(lastLink)});<\/script></head><body style="font-family:Arial,sans-serif;background:#181d14;color:#eee;text-align:center;padding:40px 16px">` +
+      `<h1 style="font-size:24px">Hex Strike: your turn</h1><p>${esc(s.name)} · ${esc(n.status)}</p><p><a href="${esc(lastLink)}" style="display:inline-block;background:#e0a526;color:#111;padding:14px 22px;border-radius:8px;font-weight:bold;text-decoration:none;font-size:18px">Open my turn</a></p>` +
+      `<p style="color:#999;font-size:12px">Turn code (Hex Strike reads it from this file):</p><p style="word-break:break-all;color:#777;font-size:9px">${lastCode}</p></body></html>`;
+    lastFile = new File([page], `Hex Strike turn ${state.turn} ${state.active}.html`, { type: 'text/html' });
+    return { s, n };
+  }
+  // Email or Text: the system share sheet with the link and the file; where there is none, the send screen (copy, download, email app)
+  async function sendTurn(how) {
+    const pm = $('passMsg'); if (pm) pm.textContent = 'Preparing the turn…';
+    const { s, n } = await buildTurn();
+    const msg = how === 'text' ? `${n.title}. ${n.status}\nTap to play:` : lastMail;
+    const files = navigator.canShare && navigator.canShare({ files: [lastFile] }) ? [lastFile] : null;
+    try {
+      if (navigator.share && how === 'text') {
+        if (files) await navigator.share({ files, text: msg + '\n' + lastLink });
+        else await navigator.share({ title: n.title, text: msg, url: lastLink });
+        showWaiting(); return;
+      }
+      if (navigator.share && files && PHONE.matches) { await navigator.share({ files, title: n.title, text: lastMail }); showWaiting(); return; }
+    } catch (e) { if (e.name === 'AbortError') { if (pm) pm.textContent = 'Not sent. Choose again when ready.'; return; } }
+    if (how === 'text' && !navigator.share) { location.href = 'sms:?&body=' + encodeURIComponent(msg + '\n' + lastLink); showWaiting(); return; }
+    showWaiting(); openSend(true);
+  }
 
   // ---------- passing a turn in the same room: share sheet and QR codes ----------
   // Vendor libraries live next to index.html and load only when a QR screen opens.
@@ -13184,7 +13293,7 @@ const TerrainArt = (() => {
   // the system share sheet (AirDrop, Quick Share, messages…), where the device has one
   if (navigator.share) $('shareTurn').hidden = false;
   $('shareTurn').addEventListener('click', async () => {
-    try { await navigator.share({ title: 'Hex Strike turn', text: lastMail }); }
+    try { if (lastFile && navigator.canShare && navigator.canShare({ files: [lastFile] })) await navigator.share({ files: [lastFile], title: 'Hex Strike turn', text: lastMail }); else await navigator.share({ title: 'Hex Strike turn', text: lastMail, url: lastLink }); }
     catch (e) { if (e.name !== 'AbortError') { $('sendMsg').style.color = 'var(--danger)'; $('sendMsg').textContent = 'Sharing did not work here. Copy the text instead.'; } }
   });
   // camera scanner: collects every part, then loads the turn
@@ -13234,18 +13343,24 @@ const TerrainArt = (() => {
   function stopScan() { scanRun++; if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; } $('scanVideo').srcObject = null; }
   $('scanDlg').addEventListener('close', stopScan);
   $('scanGo').addEventListener('click', () => { $('loadDlg').close(); openScan(); });
-  async function openSend() {
+  async function openSend(fromEmail) {
     $('sendMsg').textContent = '';
-    lastCode = await encode(state);
-    const s = sc(), turnIdx = state.log.map((l, i) => (l.kind === 'turn' ? i : -1)).filter(i => i >= 0);
-    const fromIdx = turnIdx.length >= 2 ? turnIdx[turnIdx.length - 2] + 1 : 0;
-    const recent = state.log.slice(fromIdx, turnIdx[turnIdx.length - 1] ?? state.log.length).filter(l => l.kind !== 'turn').map(l => `- ${l.text}`);
-    const status = state.winner ? `Game over: ${state.winner.reason}.` : `Turn ${state.turn}: ${sideOf(state.active).name} to ${state.phase === 'move' ? 'move' : 'fight'}.`;
-    lastMail = `HEX STRIKE · ${s.name} (${s.setting})\n${status}\nScore: ${s.sides.A.name} ${E.vp(state, 'A')} VP, ${s.sides.B.name} ${E.vp(state, 'B')} VP.\n\n` +
-      (recent.length && !state.fog ? `Last turn:\n${recent.join('\n')}\n\n` : '') +
-      `To play: open Hex Strike, choose Load turn, and paste this whole email.\n\n${lastCode}\n`;
+    await buildTurn();
     $('sendText').value = lastMail;
     $('sendDlg').showModal();
+    if (fromEmail) { $('sendMsg').style.color = 'var(--muted)'; $('sendMsg').textContent = 'Copy the message (it pastes as a "Click here to play your turn" link), then paste it into an email. Add the turn file as a backup.'; }
+  }
+  // rich copy: the email gets a button-style link instead of the long address
+  async function copyRich() {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([lastHtml], { type: 'text/html' }), 'text/plain': new Blob([lastMail], { type: 'text/plain' }) })]);
+      $('sendMsg').style.color = 'var(--ok)'; $('sendMsg').textContent = 'Copied. Paste it into your email: it shows as a "Click here to play your turn" link.';
+    } catch (e) { copy(lastMail); }
+  }
+  function downloadTurnFile() {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(lastFile); a.download = lastFile.name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    $('sendMsg').style.color = 'var(--ok)'; $('sendMsg').textContent = 'Saved the turn file. Attach it to your email as a backup.';
   }
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); $('sendMsg').style.color = 'var(--ok)'; $('sendMsg').textContent = 'Copied. Paste it into your email.'; }
@@ -13254,17 +13369,40 @@ const TerrainArt = (() => {
   async function doLoad() {
     $('loadErr').textContent = '';
     try {
-      const s = await decode($('loadText').value);
-      setState(s); persist();
+      await loadTurnText($('loadText').value);
       $('loadDlg').close(); $('loadText').value = '';
+    } catch (e) { $('loadErr').textContent = e.message || 'That code could not be read.'; }
+  }
+  async function loadTurnText(text) {
+    {
+      const s = joinLocal(await decode(text));
+      if (state && state.gid && state.gid === s.gid && (state.turn > s.turn || (state.turn === s.turn && state.active === s.active && state.mode === 'email' && mySide() === state.active))) {
+        // an older (or the same) turn than this device already has: keep ours
+        toast('That turn is already loaded on this device.'); if (waiting()) showWaiting(); return;
+      }
+      setState(s); persist();
       if (state.mode === 'email' && !state.winner) {
         const mine = mySide();
         if (mine && mine !== state.active) { showWaiting(); return; } // our own code came back: nothing new
         setMySide(state.active); render();
       }
       if (state.winner) showWinner(); else showHandoff(`Loaded · Turn ${state.turn}`);
-    } catch (e) { $('loadErr').textContent = e.message || 'That code could not be read.'; }
+    }
   }
+  // v0.90: a turn link (…/turn/#t=HXF1.…~) opens the game with the turn loaded; another open tab of the game follows along
+  const hashTurn = (() => { try { const h = location.hash; if (/^#t=HXF/.test(h)) return decodeURIComponent(h.slice(3)); } catch (e) { /* none */ } return null; })();
+  async function bootHashTurn() {
+    if (!hashTurn) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
+    try { await loadTurnText(hashTurn); } catch (e) { toast('That turn link could not be read: ' + (e.message || 'damaged link') + '. Ask for the turn file instead.'); }
+  }
+  window.addEventListener('storage', e => {
+    if (e.key !== SAVE_KEY || !e.newValue || !state || aiBusy || rp) return;
+    try {
+      const s = JSON.parse(e.newValue);
+      if (s && s.gid && s.gid === state.gid && (s.turn !== state.turn || s.active !== state.active)) { setState(s); toast(`Turn ${s.turn} loaded in another tab: updated here.`); if (waiting()) showWaiting(); else if (state.winner) showWinner(); else showHandoff(`Loaded · Turn ${state.turn}`); }
+    } catch (x) { /* ignore */ }
+  });
 
   // ---------- new game ----------
   let newTab = 'scen';
@@ -13366,7 +13504,7 @@ const TerrainArt = (() => {
       <div class="setup"><h3>Who commands each side?</h3><div class="sides2">${['A', 'B'].map(sd => `<div class="sidecard" style="border-top-color:${sc2.sides[sd].color}">
       <div class="nm">${sideFlagSVG(pickScen, sd, 'mflag big')}<span>${esc(sc2.sides[sd].name)}<small>${sd === 'A' ? 'moves first' : 'moves second'}</small></span></div>
       <div class="seg" role="group" aria-label="${esc(sc2.sides[sd].name)}"><button type="button" data-who="${sd}:human" aria-pressed="${pickWho[sd] === 'human'}">Human</button><button type="button" data-who="${sd}:ai" aria-pressed="${pickWho[sd] === 'ai'}">Computer</button></div></div>`).join('')}</div>
-      ${pickWho.A === 'human' && pickWho.B === 'human' ? `<div class="who"><span class="nm">Two players</span><div class="seg" role="group" aria-label="Two players"><button type="button" data-pm="screen" aria-pressed="${pickMode === 'screen'}">Share this device</button><button type="button" data-pm="email" aria-pressed="${pickMode === 'email'}">Play by email</button></div></div>
+      ${pickWho.A === 'human' && pickWho.B === 'human' ? `<div class="who"><span class="nm">Two players</span><div class="seg" role="group" aria-label="Two players"><button type="button" data-pm="screen" aria-pressed="${pickMode === 'screen'}">Share this device</button><button type="button" data-pm="email" aria-pressed="${pickMode === 'email'}">By email or text</button></div></div>
       ${pickMode === 'email' ? `<div class="who"><span class="nm">You command</span><div class="seg" role="group" aria-label="You command">${['A', 'B'].map(sd => `<button type="button" data-me="${sd}" aria-pressed="${pickMe === sd}">${esc(sc2.sides[sd].short)}</button>`).join('')}</div></div>
       <p style="margin:0;font-size:13px;color:var(--muted)">This device only ever shows your side. After each turn the turn code is ready to email; your opponent loads it in Hex Strike and sends theirs back.${pickMe === 'B' ? ` ${esc(sc2.sides.A.name)} moves first, so you'll send the opening code straight away.` : ''}</p>` : ''}` : ''}
       ${pickScen.startsWith('bw-') ? bwOptions() : ''}
@@ -14181,7 +14319,9 @@ const TerrainArt = (() => {
   });
   $('loadGo').addEventListener('click', doLoad);
   $('loadFile').addEventListener('change', async e => { const f = e.target.files[0]; if (f) { $('loadText').value = await f.text(); doLoad(); } });
-  $('copyMail').addEventListener('click', () => copy(lastMail));
+  $('copyMail').addEventListener('click', () => copyRich());
+  $('dlTurn').addEventListener('click', () => downloadTurnFile());
+  $('mailApp').addEventListener('click', () => { const t = turnNote(sc()); location.href = `mailto:?subject=${encodeURIComponent(t.title)}&body=${encodeURIComponent('(Paste the turn message here, and attach the turn file.)')}`; });
   $('copyCode').addEventListener('click', () => copy(lastCode));
   document.querySelectorAll('dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
   $('scenCards').addEventListener('click', e => {
@@ -14252,7 +14392,12 @@ const TerrainArt = (() => {
     if (b.dataset.cv === 'ctog' && carryCtx) { const sd = carryCtx.humans[carryCtx.at], id = b.dataset.id, st = carryCtx.ids[sd], lim = E.carryLimit(state, sd, carryCtx.met[sd]); if (st.has(id)) st.delete(id); else if (st.size < lim) st.add(id); carryCtx.entries[sd] = E.carryList(state, sd).filter(it => st.has(it.id)); carryStep(); }
     if (b.dataset.cv === 'cdone' && carryCtx) { carryCtx.at++; carryStep(); }
     if (b.dataset.cv === 'surrender' || b.dataset.cv === 'fight') { hideCover(); act({ t: 'collapse', fight: b.dataset.cv === 'fight' }); }
-    if (b.dataset.cv === 'start') setTimeout(() => openBrief(), 60);
+    if (b.dataset.cv === 'start') { if (playbackDue()) setTimeout(() => watchLastMove(), 60); else setTimeout(() => openBrief(), 60); }
+    if (b.dataset.cv === 'passon') showPassOn();
+    if (b.dataset.cv === 'ppass') { setMySide(state.active); persist(); showHandoff(null, true); }
+    if (b.dataset.cv === 'pmail') sendTurn('email');
+    if (b.dataset.cv === 'ptext') sendTurn('text');
+    if (b.dataset.cv === 'pmore') { showWaiting(); openSend(); }
     if (b.dataset.cv === 'rewatch') startReplay(true);
     if (b.dataset.cv === 'exppb') recDownload(recs.cur);
     if (b.dataset.cv === 'cowrev') showCowReport();
@@ -14405,7 +14550,7 @@ const TerrainArt = (() => {
   }
   window.claude?.hot?.snapshot?.(() => ({ state }));
   // the title screen comes first; the saved game opens behind it only once the player picks (hot reloads and ?nosplash skip it)
-  const bootNow = d => (d && d.state) || /[?&]nosplash\b/.test(location.search) ? start(d) : (placePanels(), showSplash(() => start(d)));
+  const bootNow = d => (d && d.state) || /[?&]nosplash\b/.test(location.search) || hashTurn ? (start(d), bootHashTurn()) : (placePanels(), showSplash(() => start(d)));
   window.claude?.hot?.ready ? window.claude.hot.ready(bootNow) : bootNow(window.claude?.hot?.data ?? {});
   window.HexStrike = window.Hexfront = { get state() { return state; }, act, setState, openBrief, fx: { airMission, heli }, startCarry, showWinner, openTray, center, get S() { return S; } };
 })();
