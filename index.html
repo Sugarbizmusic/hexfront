@@ -6789,7 +6789,13 @@ const Engine = (() => {
     if (!r.error) {
       // v0.62: remember where battles were fought, for the replay's explosions
       if (a.t === 'attack' && a.target && !(r.flak && r.die === undefined && !r.intercepted) && !r.intercepted) (s.rpEv = s.rpEv || []).push([a.target[0], a.target[1], 'g', shot]);
-      else if ((a.t === 'af_bomb' || a.t === 'af_strat') && a.hex) (s.rpEv = s.rpEv || []).push([a.hex[0], a.hex[1], 'a']);
+      else if ((a.t === 'af_bomb' || a.t === 'af_strat' || a.t === 'af_cap') && r.plane && r.from) {
+        // v0.95: every sortie is recorded so the replay can fly it. 'a' = bombs fell (explosion), 'f' = flight only (patrol, intercepted, shot down)
+        const side = s.active, foe = other(side), I = r.intercept, F = r.flak;
+        const seen = !!I || (a.t !== 'af_cap' && (!s.fog || !!F || visibleHexes(s, foe).has(K(a.hex[0], a.hex[1]))));
+        const info = { side, type: r.type, plane: r.plane, from: r.from, mask: (side === 'A' ? 1 : 2) | (seen ? (foe === 'A' ? 1 : 2) : 0), cap: !!r.cap, at: I ? I.at : null, down: !!(I ? I.mineDead : F && F.dead), hit: !!(I && (I.mineDead || I.theirDead)) };
+        (s.rpEv = s.rpEv || []).push([a.hex[0], a.hex[1], r.strike ? 'a' : 'f', info]);
+      }
       replayTrack(s);
     }
     return r;
@@ -7724,7 +7730,7 @@ const AI = (() => {
   const ENV = (typeof process !== 'undefined' && process.env) ? process.env : {};
   const AI_FLAGS = { noGuard: true, ghosts: true, camp: true, rear: true, line: true };
   if (ENV.NF) for (const f of ENV.NF.split(',').filter(Boolean)) { if (f[0] === '-') delete AI_FLAGS[f.slice(1)]; else AI_FLAGS[f] = true; }
-  const KN = { hqLone: 3, massPen: 3, rearW: 1.2, rearF: 0.25, isoW: 3.5, flankW: 1.0, hqW: 3, hurtW: 4, artT: 3, expW: 0.5, coverW: 1.0, armorSafe: 1.6, cutW: 0.3, minCol: 3, terrW: 1.2, passes: 1, campDecay: 0.85, tiredCost: 0.6, failK: 0.8, advW: 0.12, fatW: 0.8, restW: 0.8, vmIn: 1.8, vmOut: 0.6, vmHold: 0.5, samples: 2, vpW: 4, capW: 6, loneUC: 0.3, loneB: 1.2, trapB: 2, loneTh: 0.4, pocketB: 1.2, pocketTh: 0.5, pocketR: 3, prizeB: 0.8, ctrK: 0.7, hqAir: 2.5 };
+  const KN = { hqLone: 3, massPen: 3, rearW: 1.2, rearF: 0.25, isoW: 3.5, flankW: 1.0, hqW: 3, hurtW: 4, artT: 3, expW: 0.5, coverW: 1.0, armorSafe: 1.6, cutW: 0.3, minCol: 3, terrW: 1.2, passes: 1, campDecay: 0.85, tiredCost: 0.6, failK: 0.8, advW: 0.12, fatW: 0.8, restW: 0.8, vmIn: 1.8, vmOut: 0.6, vmHold: 0.5, samples: 2, vpW: 4, capW: 6, loneUC: 0.3, loneB: 1.2, trapB: 2, loneTh: 0.4, pocketB: 1.2, pocketTh: 0.5, pocketR: 3, prizeB: 0.8, ctrK: 0.7, hqAir: 2.5, focusW: 0.3, focusR: 7, defRatio: 3, capF: 1.5 };
   if (ENV.NK) Object.assign(KN, JSON.parse(ENV.NK));
   const DANGER_K = KN.DK ?? 0.7, GUARD_K = KN.GK ?? 0.6;
   const E = (typeof Engine !== 'undefined') ? Engine : require('./engine.js');
@@ -7733,7 +7739,7 @@ const AI = (() => {
   // Difficulty levels. cover: fill gaps in the line; terrW: value of defensive ground; noise: random error in
   // choosing hexes; idle: chance a spare unit just stays put. Randomness uses the AI's own seed, never the game's dice.
   const PROFILES = {
-    hard: { v89: true, v88: true, v87: true, v86: true, v85: true, v83: true, v82: true, v80: true, v79: true, x1: 1, v78: true, armFree: true, armSwap: true, sup: 1, lone: 1, fline: 1, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
+    hard: { v95: true, v89: true, v88: true, v87: true, v86: true, v85: true, v83: true, v82: true, v80: true, v79: true, x1: 1, v78: true, armFree: true, armSwap: true, sup: 1, lone: 1, fline: 1, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
     normal: { attackThresh: 0.5, planThresh: 0.9, unitCost: 0.12, dangerW: 0.5, cover: false, terrW: 0.25, noise: KN.nNoise ?? 2, idle: 0.12, stopP: 0.1, rear: 0.5 },
     easy: { attackThresh: 1.0, planThresh: 1.8, unitCost: 0.12, dangerW: 0.15, cover: false, terrW: 0, noise: KN.eNoise ?? 5, idle: 0.35, stopP: 0.35, rear: 0 },
   };
@@ -8115,6 +8121,11 @@ const AI = (() => {
     // v0.80: units not attacking slip round a lone enemy unit to the hexes behind it (cutting its way back), when it's safe to stand there
     if (PR.v80 && !PR.y1 && !PR.y4 && ctx.loneP && ctx.loneP.length && !t.range && t.d >= 2 && dg < 1) {
       for (const lp of ctx.loneP) if (E.dist(lp, [c, r]) === 2 && ctx.depth(c, r) > ctx.depth(lp[0], lp[1])) { sc += friends >= 1 || dg === 0 ? 1.6 : 0.8; break; }
+    }
+    // v0.95: units with nothing to hit close up on the main effort, so there is strength to feed in next turn
+    if (PR.v95 && ctx.focus && !t.range && t.a >= 2 && t.d >= 2 && !t.air && !SUPPORT) {
+      const d0 = E.dist([u.c, u.r], ctx.focus), d1 = E.dist([c, r], ctx.focus);
+      if (d0 <= kn('focusR') && u.steps >= 2) sc += kn('focusW') * (Math.min(d0, kn('focusR')) - Math.min(Math.max(2, d1), kn('focusR')));
     }
     // v0.78: no shuttling: going back to the hex it stood on two turns ago costs
     if (PR.v78 && u.aiH && u.aiH[0] === k && k !== K(u.c, u.r)) sc -= 6;
@@ -8518,6 +8529,45 @@ const AI = (() => {
       }
     }
 
+    // v0.95: FOCUS. Attacking a position means finding its weakest unit and bringing everything up on it, turn after turn.
+    // Weak = low defense for the strength we can bring, few steps, nowhere to retreat; an end of the line and a soft spot in
+    // the middle count the same. Spare units close up on it (hexScore) and the fighters patrol over it (afTurn). Which attacks
+    // to make is still decided on the odds: forcing every unit onto the focus tested worse (more losses, fewer wins).
+    function pickFocus() {
+      const prev = FOCUS.get(side);
+      const near = prev && s.turn - prev.t <= 2 && s.turn >= prev.t ? prev : null;
+      let best = null;
+      const landU = u => !u.sea && !E.TYPES[u.type].air;
+      for (const e of enemies) {
+        if (!landU(e) || e.type === 'unk') continue;
+        const ep = [e.c, e.r], def = Math.max(0.5, E.defense(s, e).d);
+        let att = 0, n = 0; const hexes = new Set();
+        for (const u of mine) {
+          if (used.has(u.id) || !landU(u)) continue;
+          const t = E.TYPES[u.type], a = E.factors(s, u).a; if (!a) continue;
+          if (t.range) { if (E.dist([u.c, u.r], ep) <= t.range || [...reach.get(u.id).keys()].some(k => E.dist(P(k), ep) <= t.range)) att += a; continue; }
+          let spot = E.dist([u.c, u.r], ep) === 1 ? K(u.c, u.r) : null;
+          if (!spot) for (const k of reach.get(u.id).keys()) if (!hexes.has(k) && !taken.has(k) && E.dist(P(k), ep) === 1) { spot = k; break; }
+          if (spot && n < 6) { hexes.add(spot); att += a; n++; }
+        }
+        if (!n) continue;
+        const ratio = att / def;
+        if (ratio < (ctx.role === 'defender' ? kn('defRatio') : 1.8)) continue;   // a side that is only defending still pinches off a weak unit that is well outmatched
+        const open = E.nbrs(m, e.c, e.r).filter(([c, r]) => !E.hexInfo(m, K(c, r)).impass && !occAll.has(K(c, r)) && !E.nbrs(m, c, r).some(([a, b]) => { const o = occAll.get(K(a, b)); return o && o.side === side; })).length;
+        const city = m.cities[K(e.c, e.r)];
+        let sc = Math.min(ratio, 8) + (e.steps < 2 ? 2 : 0) + (open ? 0 : 1.5) + (city && s.owner[K(e.c, e.r)] !== side ? Math.min(3, city.vp || 0) * 0.6 : 0)
+          + targetBonus(ctx, e) + (ctx.pot.get(K(e.c, e.r)) || 0) * ctx.objW;
+        if (near) { const d = E.dist(ep, near.p); sc += e.id === near.id ? 2.5 : d <= 2 ? 1.5 : d <= 4 ? 0.5 : 0; }
+        if (!best || sc > best.sc) best = { sc, e, ratio };
+      }
+      if (best) { FOCUS.set(side, { t: s.turn, id: best.e.id, p: [best.e.c, best.e.r] }); if (depth === 0) note('focus', { target: [best.e.c, best.e.r], tgt: best.e.name || best.e.type, ratio: Math.round(best.ratio * 10) / 10 }); }
+      else if (near) near.id = null;
+      return best && best.e;
+    }
+    const pressing = PR.v95 && !spent && (ctx.role !== 'defender' || kn('defRatio') < 9);
+    const focus = pressing ? pickFocus() : null;
+    ctx.focus = focus ? [focus.c, focus.r] : null;
+
     function buildGroup(tgt, extraTaken) {
       let g0ttk = 1;
       const tk = K(tgt.c, tgt.r);
@@ -8801,6 +8851,7 @@ const AI = (() => {
     note('attackChoice', { threshold: Math.round(th * 100) / 100, desperate: !!DESP, best: cands, result: best && best.score >= th ? 'attack' : best ? 'below threshold' : 'no eligible attack' });
     return best && best.score >= th ? best : null;
   }
+  const FOCUS = new Map();   // v0.95: the main effort of each side: { t: turn, id, p }
   const PASSIVE = {}, PUSH = {}, SIEGE = {}, BCTX = {}, MISSMEM = new Map();
   // v0.89: what makes a target worth extra: a pocket (cut off, or airborne on its own) and the soft, valuable units (guns, HQs, flak, radar, supply)
   function targetBonus(ctx, t) {
@@ -8896,9 +8947,24 @@ const AI = (() => {
       for (const k2 of R.keys()) { const d = E.dist(P(k2), P(k)); if (d < bd) { bd = d; bk = k2; } }
       if (bk) doA({ t: 'move', unit: id, to: P(bk) });
     }
+    // v0.95: guns that are not part of an attack this turn stand by for counter-battery fire when the enemy can get at the troops they cover
+    if (PR.v95 && !s.winner) counterBattery(s, side, doA);
     // everyone who stayed put digs in
     if (!s.winner) for (const u of s.units) if (u.side === side && !u.moved && u.dig !== 'dug') doA({ t: 'entrench', unit: u.id });
     if (!s.winner) doA({ t: 'phase' });
+  }
+  function counterBattery(s, side, doA) {
+    const fv = E.fogView(s, side), land = u => !u.sea && !E.TYPES[u.type].air;
+    const foes = fv.units.filter(u => u.side !== side && land(u) && !E.TYPES[u.type].range && E.TYPES[u.type].a > 0);
+    const own = s.units.filter(u => u.side === side && land(u) && !E.TYPES[u.type].range && E.TYPES[u.type].d >= 2);
+    for (const g of s.units.filter(u => u.side === side && !u.moved && !u.attacked && E.TYPES[u.type].range && land(u) && !['drn', 'msl', 'hel'].includes(E.TYPES[u.type].sym))) {
+      const rng = E.TYPES[g.type].range, at = [g.c, g.r];
+      // somebody to shoot at next to our own troops: the gun is worth more in the attack
+      const shoot = fv.units.some(e => e.side !== side && land(e) && E.dist(at, [e.c, e.r]) <= rng && own.some(o => E.dist([o.c, o.r], [e.c, e.r]) === 1));
+      if (shoot) continue;
+      const risk = foes.filter(e => E.dist(at, [e.c, e.r]) <= rng + 3 && own.some(o => E.dist(at, [o.c, o.r]) <= rng + 1 && E.dist([o.c, o.r], [e.c, e.r]) <= (E.TYPES[e.type].m || 3) + 1)).length;
+      if (risk) doA({ t: 'cb', unit: g.id });
+    }
   }
   function playCombat(s, side, doA, view) {
     let guard = 0;
@@ -9014,7 +9080,7 @@ const AI = (() => {
   }
 
   function takeTurn(real) {
-    if (real.turn <= 1) for (const k of [...MISSMEM.keys()]) if (k.startsWith(real.active + ':')) MISSMEM.delete(k);   // v0.89: a new game
+    if (real.turn <= 1) { FOCUS.delete(real.active); for (const k of [...MISSMEM.keys()]) if (k.startsWith(real.active + ':')) MISSMEM.delete(k); }   // v0.89: a new game
     if (real.phase === 'setup') {   // the computer keeps the automatic set-up, and takes the combat specialists on offer that suit the foe
       const sp = real.spec && real.spec[real.active], out = [];
       if (sp && sp.left > 0) {
@@ -9258,7 +9324,10 @@ const AI = (() => {
         const sc2 = (cd.front ? cd.w : cd.w / (1 + Math.max(0, d - 2))) * (aaaNear(cd.hex) ? 0.25 : 1);
         if (!best || sc2 > best.v) best = { v: sc2, hex: cd.hex };
       }
-      const sweep = fg.steps >= 2 && kc.find(c => c.af && E.AIRFRAMES[c.af] && E.AIRFRAMES[c.af].a < E.afNum(fg, 'a') - 1.5);
+      // v0.95: forward patrol over our main effort, so the attack has cover; an enemy patrol there of no better quality gets swept
+      const fpt = PR.v95 && FOCUS.get(side) && FOCUS.get(side).t === s.turn ? FOCUS.get(side).p : null;
+      if (fpt && kn('capF')) { const v0 = kn('capF') * (aaaNear(fpt) ? 0.5 : 1); if (!best || v0 > best.v) best = { v: v0, hex: fpt }; }
+      const sweep = fg.steps >= 2 && kc.find(c => c.af && E.AIRFRAMES[c.af] && (E.AIRFRAMES[c.af].a < E.afNum(fg, 'a') - 1.5 || (fpt && E.AIRFRAMES[c.af].a <= E.afNum(fg, 'a') && E.dist([c.c, c.r], fpt) <= c.R)));
       if (sweep) doA({ t: 'af_cap', plane: fg.id, hex: [sweep.c, sweep.r] });
       else if (best && !E.capHit(v, side, best.hex, kc)) doA({ t: 'af_cap', plane: fg.id, hex: best.hex });
     }
@@ -10180,7 +10249,7 @@ const TerrainArt = (() => {
 // ===================== HEX STRIKE UI (formerly Hexfront) =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.94.0', BUILD = '2026-12-30';
+  const VERSION = '0.95.0', BUILD = '2026-12-30';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hex Strike v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -11762,7 +11831,7 @@ const TerrainArt = (() => {
   let newsTimer = null;
   function queueNews() { if (!newsTimer) newsTimer = setTimeout(() => { newsTimer = null; showNews(); }, 350); }
   function showNews() {
-    if (!state || !state.camp || !state.camp.news || state.winner || state.phase === 'setup' || isAI(state.active) || aiBusy || waiting()) return;
+    if (rp || !state || !state.camp || !state.camp.news || state.winner || state.phase === 'setup' || isAI(state.active) || aiBusy || waiting()) return;
     const items = state.camp.news.filter(n => n.side === state.active && n.turn === state.turn && !n.seen);
     if (!items.length) return;
     if (document.querySelector('dialog[open]') || $('bm').classList.contains('show') || $('cover').classList.contains('show')) { queueNews(); return; }
@@ -13210,7 +13279,9 @@ const TerrainArt = (() => {
     const moves = rpMoves(i), same = (a, b) => a[0] === b[0] && a[1] === b[1], used = new Set();
     const steps = moves.filter(q => q.kind === 'm').sort((a, b) => topFirst(a.path[0], b.path[0])).map(m => ({ m }));
     const rest = moves.filter(q => q.kind !== 'm');
-    for (const ev of (f.ev || []).slice().sort((a, b) => topFirst(a, b))) {
+    const air = ev => ev[2] !== 'g' && ev[3], shownAir = ev => !rpHide() || !!(ev[3].mask & rpBit());
+    for (const ev of (f.ev || []).filter(ev => air(ev) && shownAir(ev))) steps.push({ ev, air: ev[3], after: [] });
+    for (const ev of (f.ev || []).filter(ev => !air(ev) && ev[2] !== 'f').sort((a, b) => topFirst(a, b))) {
       const after = [...rest.filter(q => !used.has(q) && q.kind === 'r' && same(q.path[0], ev)), ...rest.filter(q => !used.has(q) && q.kind === 'a' && same(q.path[q.path.length - 1], ev))];
       after.forEach(q => used.add(q));
       // a battle this side saw nothing of is left out
@@ -13219,7 +13290,7 @@ const TerrainArt = (() => {
     for (const m of rest.filter(q => !used.has(q)).sort((a, b) => topFirst(a.path[0], b.path[0]))) steps.push({ m });
     return steps;
   }
-  const rpDead = (f, st) => { const still = new Set(f.u.map(u => u[0])), by = (st.ev[3] && st.ev[3].by) || []; return q => !still.has(q.id) && ((q.c === st.ev[0] && q.r === st.ev[1]) || by.some(b => b[0] === q.id)); };
+  const rpDead = (f, st) => { const still = new Set(f.u.map(u => u[0])), by = (st.ev[3] && st.ev[3].by) || []; if (st.air && (f.ev || []).some(e => e[2] === 'g' && e[0] === st.ev[0] && e[1] === st.ev[1])) return () => false; return q => !still.has(q.id) && ((q.c === st.ev[0] && q.r === st.ev[1]) || by.some(b => b[0] === q.id)); };
   // the board k steps into turn i: the end of the turn before, with those steps already done
   function rpBoard(i, k) {
     const L = rp.live, f = L.rp.frames[i], pv = L.rp.frames[i - 1], hide = rpHide(), bit = rpBit(), steps = rpSteps(i);
@@ -13237,8 +13308,15 @@ const TerrainArt = (() => {
     for (const u of units) if (!shown.get(u.id)) { const g = rpEl(u.id); if (g) g.style.display = 'none'; }
     rp.shown = shown; rpOverlay(steps.slice(0, k));
   }
-  const rpLabel = (steps, k) => { const st = steps[k - 1]; if (!st) return ''; const kind = st.m ? 'Move' : 'Battle', of = steps.filter(q => !q.m === !st.m); return `${kind} ${of.indexOf(st) + 1}/${of.length}`; };
-  // animate one step over the board as it stands before it
+  const rpLabel = (steps, k) => { const st = steps[k - 1]; if (!st) return ''; const kind = st.m ? 'Move' : st.air ? 'Sortie' : 'Battle', of = steps.filter(q => !q.m === !st.m && !q.air === !st.air); return `${kind} ${of.indexOf(st) + 1}/${of.length}`; };
+  // v0.95: one sortie, flown as it was in play: out from its base, then the air battle, the flak or the bombs
+  async function rpSortie(ev, live) {
+    const [c, r, how, I] = ev, side = I.side, col = sideOf(side).color, kind = I.type === 'fgt' ? 'fgt' : 'fbm', art = artFor(I.type, side, I.plane), to = I.at || [c, r];
+    prepView(to);
+    if (I.cap && !I.at) await airMission(kind, side, col, I.from, to, { fate: 'stay', art });
+    else await airMission(kind, side, col, I.from, to, { fate: I.down ? 'down' : 'home', art, hit: how === 'a' && !I.at ? async (x, y) => { await burst(x, y, 50, 'fire'); await burst(x + 6, y - 4, 36, 'fire'); } : null });
+    if (I.at && live()) { const [x, y] = center(...I.at); await burst(x + 10, y - 8, I.hit ? 30 : 16, 'fire'); }
+  }
   async function rpRun(i, st, live) {
     const f = rp.live.rp.frames[i], hide = rpHide(), my = rp;
     const drive = async m => {
@@ -13255,6 +13333,11 @@ const TerrainArt = (() => {
       const u = state.units.find(q => q.id === m.id), end = m.path[m.path.length - 1]; if (u) { u.c = end[0]; u.r = end[1]; }
     };
     if (st.m) { await drive(st.m); return; }
+    if (st.air) {
+      await rpSortie(st.ev, live); if (!live()) return;
+      const dead = rpDead(f, st); for (const u of state.units.filter(dead)) { const g = rpEl(u.id); if (g) g.style.display = 'none'; }
+      return;
+    }
     const [c, r, , shot] = st.ev, [x, y] = center(c, r);
     prepView([c, r]);
     const there = state.units.filter(u => u.c === c && u.r === r);
@@ -13267,15 +13350,7 @@ const TerrainArt = (() => {
       by.filter(b => b[3] === 'h').forEach((b, n) => fire.push(heli(from(b), [c, r], n * 220, b[5])));
       by.filter(b => b[3] === 'd').forEach((b, n) => fire.push(kamikaze(from(b), [c, r], n * 260)));
       await Promise.all(fire); if (!live()) return;
-      // v0.94: a long, deep lunge that holds for a moment, so it is easy to see (on a phone too)
-      const pace = Math.max(0.7, my.ms / 120), gs = by.filter(b => b[3] === 'g').map(b => ({ g: rpEl(b[0]), a: center(b[1], b[2]) })).filter(q => q.g && q.g.style.display !== 'none');
-      if (gs.length) {
-        for (const q of gs) q.g.parentNode.appendChild(q.g);
-        const go = v => { for (const { g, a } of gs) rpPlaceUnit(g, a[0] + (x - a[0]) * v, a[1] + (y - a[1]) * v); };
-        await tween(550 * pace, t => go(ease(t) * 0.62)); if (!live()) return;
-        await wait(350 * pace); if (!live()) return;
-        await tween(350 * pace, t => go(0.62 * (1 - t))); await wait(150 * pace);
-      }
+      await Promise.all(by.filter(b => b[3] === 'g').map(b => lunge({ id: b[0], c: b[1], r: b[2] }, [c, r])));
       if (!live()) return;
     }
     await Promise.all([burst(x, y, 52, 'fire'), ...there.map(u => shake(u.id, 450))]);
@@ -13352,7 +13427,7 @@ const TerrainArt = (() => {
         }
       }
     }
-    for (const [c, r, kind] of blasts) {
+    for (const [c, r, kind] of blasts.filter(b => b[2] !== 'f' && (!rpHide() || !(b[3] && b[3].mask) || b[3].mask & rpBit()))) {
       const [x, y] = center(c, r), e = document.createElementNS(NS, 'g');
       e.setAttribute('transform', `translate(${x} ${y})`); e.setAttribute('class', 'rpBlast');
       const R = kind === 'a' ? 15 : 17, pts = [];

@@ -1890,3 +1890,23 @@ The checks already exist (ui ~2176–2197, askFirst), but the cover always reads
 - Attack lunge is longer, deeper (62%) and holds before the explosion.
 - Play by email: the game-over screen has Email results / Text results / Other ways, with a result email (tally, link, file).
 - Backlog: computer player does not use counter-battery yet.
+
+## v0.95.0 - replay lunge and sorties; computer focus on the weakest defender and counter-battery
+- Replay: ground attacks use the live battle lunge again (38% toward the target, 420 ms).
+- Replay: aircraft sorties are flown (patrols, bombing, interceptions, flak). engine.js records each sortie in rp ev as
+  [c, r, 'a' (bombs) | 'f' (flight only), {side,type,plane,from,mask,cap,at,down,hit}]. Sorties play before the turn's battles.
+  Fog: your own always show; enemy ones only if intercepted, hit by flak, or bombing a hex you can see. Old saved turns have no sortie data.
+- AI (ai.js, flag v95): pickFocus() finds the weakest reachable defender (persists turn to turn); spare line units close up on it
+  and fighters patrol over it (and sweep an equal enemy patrol covering it). Artillery with nothing useful to shoot stands by for
+  counter-battery. A side that is only defending focuses when 3:1 or better.
+- Tested and rejected: moving the focus attack to the front of the plan with lowered thresholds and piling every unit on it
+  (siege test: 41 wins of 112 v 47 before). Supply-cut targeting also tested worse.
+- Result: tools/v95siege.js (attacker against the v0.94 defender, 112 games) about 50 wins v 47 before, same enemy steps,
+  fewer own losses. tools/v95duel.js (84 games, both seats) 49% and 54%. A small gain, inside the noise of these tests.
+
+## Backlog (not built)
+- Computer player: British fall-back lines in North Africa and more frequent British attacks.
+- Computer player: sieges - bombard a turn or two, then assault.
+- Computer player: line tactics (hold one avenue while pushing two, pin and envelop, swap out hurt units in a siege).
+- Computer player: flanking groups that aim to cut enemy supply (a first try tested worse and was left out).
+
