@@ -502,6 +502,14 @@ button.wide { width: 100%; padding: 13px 12px; border-radius: 8px; }
 .aftile b { font: 700 19px/1 var(--ui); letter-spacing: .06em; color: #e0a526; }
 .aftile span { font: 600 13px/1.15 var(--ui); color: var(--muted); }
 .aftile.sel { border-color: #e0a526; background: rgba(224,165,38,.14); }
+.compose { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
+.compose button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 8px; }
+.compose button b { display: flex; align-items: center; gap: 7px; font-size: 16px; }
+.compose svg { width: 20px; height: 20px; }
+.compose small { font-size: 12px; font-weight: 400; opacity: .85; line-height: 1.25; }
+.mails { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.mails label { flex: 1 1 200px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
+.mails input { font: inherit; font-size: 16px; padding: 7px 9px; border: 1px solid var(--line, #888); border-radius: 6px; background: transparent; color: inherit; }
 .passon { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 6px; }
 .passon button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px; min-height: 76px; }
 .passon button b { font-size: 17px; }
@@ -728,7 +736,7 @@ body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
     <button type="button" data-menu="title">Title screen <small>Back to the start screen</small></button>
     <button type="button" data-menu="new">New game <small>Choose a front and opponents</small></button>
     <button type="button" data-menu="how">How to play <small>A turn, step by step</small></button>
-    <button type="button" data-menu="send">Send turn by email <small>Copy a turn code</small></button>
+    <button type="button" data-menu="send">Send turn by email <small>Gmail, Outlook or copy</small></button>
     <button type="button" data-menu="load">Load turn <small>Paste a code from your opponent</small></button>
     <button type="button" data-menu="rules">Rules and tables <small>Full rules, terrain, combat results</small></button>
     <button type="button" data-menu="slots">Save and load <small>Three save slots on this device</small></button>
@@ -820,6 +828,11 @@ body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
 <dialog id="sendDlg"><div class="dlg">
   <h2>Send this turn</h2>
   <p>Paste the message into an email or a text to your opponent. The link opens Hex Strike with your turn loaded; the turn file is a backup they can open the same way. Dice are stored in the turn, so reloading cannot re-roll a battle.</p>
+  <div class="mails"><label>Opponent's email<input type="email" id="sendTo" autocomplete="off"></label></div>
+  <div class="compose">
+    <button type="button" class="primary" id="gmailBtn"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3z M3 6l9 7 9-7" fill="none" stroke="currentColor" stroke-width="2"/></svg>Gmail</b><small id="gmailHint"></small></button>
+    <button type="button" class="primary" id="outlookBtn"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3z M3 6l9 7 9-7" fill="none" stroke="currentColor" stroke-width="2"/></svg>Outlook.com</b><small id="outlookHint"></small></button>
+  </div>
   <textarea id="sendText" readonly aria-label="Turn message"></textarea>
   <div class="err" id="sendMsg" aria-live="polite"></div>
   <div class="row"><button type="button" class="primary" id="copyMail">Copy message</button><button type="button" id="dlTurn">Save turn file</button><button type="button" id="mailApp">Open email app</button><button type="button" id="shareTurn" hidden>Share…</button></div>
@@ -4666,6 +4679,8 @@ const Engine = (() => {
     s.ev = (s.ev || []).filter(x => x.t >= s.turn - 1);
     s.ev.push({ t: s.turn, ...e });
   }
+  // v0.91: a unit's name as the briefing prints it (nationality adjective where it has one)
+  function briefName(s, u) { const n = nation(s.scen, u); return `${n && n.allied && n.name ? (n.adj || n.name) + ' ' : ''}${u.full || fullName(u.name, s.scen) || TYPES[u.type].name}`; }
   // A unit has used its attack for the turn; drones (strikes: 2) may strike twice before they are spent.
   function spend(s, u) { const n = u.type === 'drn' ? droneStrikes(s, u) : TYPES[u.type].strikes || 1; u.struck = (u.struck || 0) + 1; u.attacked = u.struck >= n; }
   function log(s, kind, text) {
@@ -5907,7 +5922,7 @@ const Engine = (() => {
   }
   // a plane loses n steps; at none it is gone for good (and so is its patrol circle)
   function afHurt(s, side, p, n, why) {
-    { const c = cow(s, side), fr = AIRFRAMES[p.af]; c.planes += n; c.crew += Math.round(n * 0.5); c.killed += Math.round(n * 0.5); c.equip += n * (fr && fr.cls === 'bmb' ? 110 : 70); }
+    { const c = cow(s, side), fr = AIRFRAMES[p.af]; event(s, { k: 'air', side: s.active, of: side, n, name: p.name }); c.planes += n; c.crew += Math.round(n * 0.5); c.killed += Math.round(n * 0.5); c.equip += n * (fr && fr.cls === 'bmb' ? 110 : 70); }
     p.steps -= n;
     const gone = p.steps <= 0;
     if (gone) { s.af[side].planes = s.af[side].planes.filter(x => x !== p); s.af.cap[side] = s.af.cap[side].filter(c => c.plane !== p.id); }
@@ -6039,7 +6054,7 @@ const Engine = (() => {
       if (!ov) return { error: 'Every airbase of yours is under an enemy air patrol. Fly a fighter patrol over it to break the patrol up first.' };
     }
     if (p.cv) s.af[side].cvLeft--; else s.af[side].left--;
-    p.used = true; p.fat = (p.fat || 0) + 1; histOf(s, p).sorties++;
+    p.used = true; p.fat = (p.fat || 0) + 1; histOf(s, p).sorties++; event(s, { k: 'sortie', side: s.active, of: s.active });
     const org = from || (p.cv && (() => { const cv = carrierOf(s, side); return cv && [cv.c, cv.r]; })()) || afBase(s, side) || airfieldHexes(s, side)[0], path = [org, ...legHexes(org, hex)], out = { ok: true, from: org, to: hex.slice(), path, type: p.type, plane: { id: p.id, type: p.type, af: p.af, name: p.name, full: p.full } };
     const ci = cap ? (() => { const c = capOverlap(s, side, hex); return c ? { cap: c, at: [c.c, c.r] } : null; })() : capHit(s, side, hex);
     if (ci) {   // a sweep (or an interception): the air battle, then both go home
@@ -6232,6 +6247,7 @@ const Engine = (() => {
   function loseStep(s, u) {
     cowLoss(s, u);
     u.steps -= 1;
+    event(s, { k: 'loss', side: s.active, of: u.side, id: u.id, name: briefName(s, u), at: [u.c, u.r], dead: u.steps <= 0 });
     if (isSub(u) && u.steps > 0) { delete u.dive; u.nodive = true; }   // v0.70.2: a hit boat surfaces and cannot dive until repaired
     if (s.camp) s.camp.lost[u.side]++;
     if (u.steps <= 0) {
@@ -7448,7 +7464,7 @@ const Engine = (() => {
         if (s.camp) {
           const lostT = !alive(s, tgt) || tgt.steps < stepsBefore.get(tgt.id);
           const lostA = us.some(u => !alive(s, u) || u.steps < stepsBefore.get(u.id));
-          const gain = u => { if (!alive(s, u) || u.lvl == null || u.lvl >= CAMP.xpMax) return; u.xp = (u.xp || 0) + 1; if (u.xp >= CAMP.xpNeed[u.lvl]) { u.xp = 0; u.lvl++; log(s, 'move', `${unitLabel(s, u)} is now ${CAMP.xpName[u.lvl]}`); } };
+          const gain = u => { if (!alive(s, u) || u.lvl == null || u.lvl >= CAMP.xpMax) return; u.xp = (u.xp || 0) + 1; if (u.xp >= CAMP.xpNeed[u.lvl]) { u.xp = 0; u.lvl++; log(s, 'move', `${unitLabel(s, u)} is now ${CAMP.xpName[u.lvl]}`); event(s, { k: 'promo', side: s.active, of: u.side, name: briefName(s, u), rank: CAMP.xpName[u.lvl] }); } };
           if (lostT) us.forEach(gain);
           if (lostA) gain(tgt);
           if (res === 'A1' || res === 'AE') us.filter(u => u.lvl === 0).forEach(u => shake(s, u, 'repulsed')); // green troops lose heart when an attack fails
@@ -7461,7 +7477,7 @@ const Engine = (() => {
         }
         {
           const lostOf = u => stepsBefore.get(u.id) - (alive(s, u) ? u.steps : 0);
-          event(s, { k: 'atk', side: s.active, at: from, res, attLost: us.reduce((t, u) => t + lostOf(u), 0), defLost: lostOf(tgt), vacated, city: cityName || null, def: tgt.name || TYPES[tgt.type].name, destroyed: !alive(s, tgt), retreated: alive(s, tgt) && vacated, advanced: false });
+          event(s, { k: 'atk', side: s.active, at: from, res, attLost: us.reduce((t, u) => t + lostOf(u), 0), defLost: lostOf(tgt), vacated, city: cityName || null, def: tgt.name || TYPES[tgt.type].name, dn: briefName(s, tgt), destroyed: !alive(s, tgt), retreated: alive(s, tgt) && vacated, advanced: false });
         }
         s.lastCombat = { target: from, die, res, col: o.fin, base: o.col, mult: o.mult, parts: o.parts, defBase: o.defBase, att: o.att, def: o.def, vacated, side: s.active, city: cityName, units: report(), turn: s.turn, held: inCap && (res === 'DR' || res === 'D1') };
         if (vacated && !tgt.sea) {
@@ -10107,7 +10123,7 @@ const TerrainArt = (() => {
 // ===================== HEX STRIKE UI (formerly Hexfront) =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.90.0', BUILD = '2026-12-30';
+  const VERSION = '0.91.0', BUILD = '2026-12-30';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hex Strike v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -12282,11 +12298,12 @@ const TerrainArt = (() => {
       const go = () => { const unmoved = state.units.filter(u => u.side === state.active && !u.moved).length; act({ t: 'phase' }); if (unmoved) toast2(`${unmoved} unit${unmoved > 1 ? 's' : ''} did not move or take orders.`); };
       // v0.53: unused recon flights are a likely slip: ask before leaving the movement phase
       const fl = flightsLeft();
-      if (state.fog && fl > 0 && !reconWhy() && !skipAsk) { askFirst(`You still have ${fl} intel drone flight${fl > 1 ? 's' : ''} to launch. Are you sure you want to go to combat?`, go); return; }
+      if (state.fog && fl > 0 && !reconWhy() && !skipAsk) { const w = sc().campaign || !sc().theaterMap ? 'recon' : 'intel drone'; askFirst('Go to combat?', `${w[0].toUpperCase() + w.slice(1)} flights still available`, `You still have ${fl} ${w} flight${fl > 1 ? 's' : ''} available.`, 'Go to combat', go); return; }
       go();
     } else {
-      const m = missionsLeft(), left = [m.af ? `Airforce sortie${m.af > 1 ? 's' : ''}` : '', m.drone ? `attack drone strike${m.drone > 1 ? 's' : ''}` : ''].filter(Boolean);
-      if (left.length && !skipAsk) { askFirst(`You still have ${left.join(' and ')} available. Are you sure you want to end your turn?`, () => act({ t: 'endTurn' })); return; }
+      const m = missionsLeft(), heads = [m.af ? 'air sorties' : '', m.drone ? 'attack drone missions' : ''].filter(Boolean);
+      const lines = [m.af ? `${m.af} air sortie${m.af > 1 ? 's' : ''}` : '', m.drone ? `${m.drone} attack drone mission${m.drone > 1 ? 's' : ''}` : ''].filter(Boolean);
+      if (lines.length && !skipAsk) { const h = heads.join(' and '); askFirst('End turn?', `${h[0].toUpperCase() + h.slice(1)} still available`, `You still have ${lines.join(' and ')} available.`, 'End turn', () => act({ t: 'endTurn' })); return; }
       act({ t: 'endTurn' });
     }
   }
@@ -12297,9 +12314,9 @@ const TerrainArt = (() => {
     return { af: E.afSorties(state, state.active), drone };
   }
   let skipAsk = false, askYes = null;
-  function askFirst(msg, yes) {
+  function askFirst(kicker, head, line, go, yes) {
     askYes = yes;
-    cover(`<div class="kicker">End turn?</div><h2>Missions still available</h2><p>${esc(msg)}</p><div class="row"><button type="button" class="primary" data-cv="askno">Go back</button><button type="button" data-cv="askyes">Yes, continue</button></div>`);
+    cover(`<div class="kicker">${esc(kicker)}</div><h2>${esc(head)}</h2><p>${esc(line)}</p><div class="row"><button type="button" class="primary" data-cv="askno">Go back</button><button type="button" data-cv="askyes">${esc(go)}</button></div>`);
   }
   function centerOn(c, r) {
     const [x, y] = center(c, r);
@@ -12549,12 +12566,49 @@ const TerrainArt = (() => {
     const t = edgeAxis === 'rows' ? r / m.H : c / m.W;
     return t < 1 / 3 ? (edgeAxis === 'rows' ? 'northern' : 'western') : t < 2 / 3 ? 'central' : (edgeAxis === 'rows' ? 'southern' : 'eastern');
   }
-  function briefing() {
-    const s = state, side = s.active, them = E.other(side), S = sc(), m = E.getMap(s.scen), v = V();
+  // v0.91: what happened since this side last gave orders (its own turn, then the enemy's), for the briefing and the turn email
+  function turnStats(side) {
+    const s = state, them = E.other(side), lastT = side === 'A' ? s.turn - 1 : s.turn;
+    const ev = (s.ev || []).filter(e => (e.side === side && e.t === s.turn - 1) || (e.side === them && e.t === lastT));
+    const mine = s.units.filter(u => u.side === side);
+    // enemy losses the reader can know of: from the reader's own turn, or next to the reader's troops
+    const known = e => e.side === side || !s.fog || mine.some(u => E.dist([u.c, u.r], e.at) <= 3);
+    const tally = list => {
+      const dead = list.filter(e => e.dead), gone = new Set(dead.map(e => e.id));
+      const hit = new Map(list.filter(e => !gone.has(e.id)).map(e => [e.id, e.name]));
+      return { dead: dead.map(e => e.name), hit: [...hit.values()], steps: list.length };
+    };
+    const planes = of => ev.filter(e => e.k === 'air' && e.of === of).reduce((a, e) => a + e.n, 0);
+    return {
+      my: tally(ev.filter(e => e.k === 'loss' && e.of === side)),
+      en: tally(ev.filter(e => e.k === 'loss' && e.of === them && known(e))),
+      promos: ev.filter(e => e.k === 'promo' && e.of === side),
+      took: ev.filter(e => e.k === 'cap' && e.side === side).map(e => e.name),
+      lost: ev.filter(e => e.k === 'cap' && e.side === them).map(e => e.name),
+      sorties: ev.filter(e => e.k === 'sortie' && e.of === side).length,
+      planesLost: planes(side), planesDown: planes(them), hasAir: !!s.af,
+      vp: E.vp(s, side), enVp: E.vp(s, them),
+    };
+  }
+  const SHOW_FRONT = false;   // the old "The front" paragraph: off until it is accurate
+  function briefing(forSide) {
+    const s = state, side = forSide || s.active, them = E.other(side), S = sc(), m = E.getMap(s.scen);
+    const v = forSide && (s.fog || s.units.some(q => E.TYPES[q.type].hides)) ? E.fogView(s, side) : V();
     const me = sideOf(side), en = sideOf(them), out = [];
     const axis = 'WE'.includes(S.sides.A.edge || 'W') ? 'rows' : 'cols';
     const lastT = side === 'A' ? s.turn - 1 : s.turn;
     const near = (a, b) => E.dist(a, b);
+    // where things happen: a region as seen from our own troops, and the nearest town
+    const lineU = s.units.filter(u => u.side === side && E.TYPES[u.type].d >= 2);
+    const region = (c, r) => {
+      if (lineU.length < 3) return `in the ${sectorName(m, c, r, axis)} sector`;
+      const la = lineU.map(u => E.lat(S, u.c, u.r)), lo = Math.min(...la), hi = Math.max(...la);
+      if (E.fwd(S, side, c, r) < Math.min(...lineU.map(u => E.fwd(S, side, u.c, u.r))) - 2) return 'behind our lines';
+      const f = (E.lat(S, c, r) - lo) / (hi - lo || 1);
+      return f < .34 ? (axis === 'rows' ? 'on the northern front' : 'on the western flank') : f > .66 ? (axis === 'rows' ? 'in the southern zone' : 'on the eastern front') : 'in the centre';
+    };
+    const cityAt = (c, r) => S.cities.map(x => ({ x, d: E.dist([x.c, x.r], [c, r]) })).filter(o => o.d <= 3).sort((a, b) => a.d - b.d || b.x.vp - a.x.vp)[0];
+    const cityPhrase = o => !o ? '' : o.d === 0 ? `in ${esc(o.x.name)}` : o.d === 1 ? `on the outskirts of ${esc(o.x.name)}` : `in the ${esc(o.x.name)} area`;
     // 1. enemy activity
     const evs = (s.ev || []).filter(e => e.t === lastT && e.side === them);
     const atk = evs.filter(e => e.k === 'atk'), caps = evs.filter(e => e.k === 'cap');
@@ -12564,30 +12618,31 @@ const TerrainArt = (() => {
       out.push(['Set-up', `Your basic troop layout is on the map now: the front-line garrisons, State Guard, HQs, air defence and the capital's defenders are in position. ${n ? `${n} units wait in the Set-up panel ${phone ? '(the Set-up button at the bottom of the map)' : 'in the side bar'}: your divisions, engineers and partisans.` : ''} ${phone ? 'Tap a tile, then tap a lit hex' : 'Drag each onto the map, or click it and click a lit hex'} to set your defense: divisions go at least 3 hexes behind the front (the red line), engineers 2, partisans anywhere in your area or behind enemy lines away from towns. ${phone ? 'Tap' : 'Click'} any unit for pre-battle orders: <b>Entrench</b> starts it dug in, engineers can bridge or blow a crossing. Anything you do not place takes its suggested spot when you press ${s.active === 'A' && !isAI('B') ? 'Set-up done' : 'Start battle'}.`]);
     }
     if (s.turn === 1 && side === 'A') out.push(['Situation', `${esc(S.situation || S.blurb.split('. ')[0])}.`]);
-    else if (!atk.length && !caps.length) out.push(['Enemy activity', `A quiet week: ${esc(en.name)} made no attacks on our lines.`]);
+    else if (!atk.length && !caps.length) out.push(['Enemy activity', `A quiet ${s.camp ? 'week' : 'turn'}: ${esc(en.name)} made no attacks on our lines.`]);
     else {
-      // one line per sector, describing the battle that went worst for us there
-      const hexName = e => e.city || `hex ${hexId(...e.at)}`;
-      const outcome = e => {
-        if (e.destroyed && e.advanced) return [8, `${esc(e.def)} was lost and the enemy advanced into ${esc(hexName(e))}`];
-        if (e.destroyed) return [7, `${esc(e.def)} was lost, but the enemy held its position`];
-        const took = e.advanced ? `, and the enemy moved into ${esc(hexName(e))}` : '';
-        if (e.retreated && e.defLost) return [6, `we pulled back with losses${took}`];
-        if (e.retreated) return [5, `we had to pull back${took}`];
-        if (e.defLost && e.attLost) return [3, `they were repulsed, but with losses on our side too`];
-        if (e.defLost) return [4, `we held, with losses`];
-        if (e.attLost) return [1, `they were repulsed`];
-        return [2, `we held`];
-      };
-      const by = {};
-      for (const e of atk) { const k = sectorName(m, e.at[0], e.at[1], axis); (by[k] = by[k] || []).push(e); }
-      const lines = Object.entries(by).map(([sec, es]) => {
-        const worst = es.map(outcome).sort((a, b) => b[0] - a[0])[0][1];
-        return [sec, es.length, worst];
-      }).map(([sec, n, how], i) => {
-        const what = n > 2 ? 'attacked in strength' : n > 1 ? 'made several attacks' : 'attacked';
-        return i === 0 ? `The enemy ${what} in the ${sec} sector: ${how}.` : `In the ${sec} sector the enemy ${what} as well: ${how}.`;
+      // one short report per place (region and town), the worst first
+      const by = new Map();
+      for (const e of atk) { const ct = cityAt(...e.at), k = `${region(...e.at)}|${ct ? ct.x.name : ''}`; if (!by.has(k)) by.set(k, { reg: region(...e.at), ct, es: [] }); const g = by.get(k); g.es.push(e); if (ct && ct.d < g.ct.d) g.ct = ct; }
+      const weight = g => g.es.reduce((a, e) => a + (e.destroyed ? 10 : 0) + (e.advanced ? 5 : 0) + (e.retreated ? 3 : 0) + e.defLost + e.attLost, 0);
+      const groups = [...by.values()].sort((a, b) => weight(b) - weight(a));
+      const lines = groups.slice(0, 4).map(g => {
+        const n = g.es.length, sum = k => g.es.reduce((a, e) => a + e[k], 0), dl = sum('defLost'), al = sum('attLost');
+        const won = g.es.some(e => e.destroyed || e.retreated || e.advanced), was = n > 1 ? 'were' : 'was';
+        const how = won ? (al && dl && al + dl >= 3 ? `${was} successful but with heavy losses on both sides` : al ? `${was} successful, though it cost them` : `${was} successful`)
+          : al && dl ? `${was} held off, with losses on both sides` : al ? `${was} thrown back with losses to the attacker` : dl ? `${was} held, but it cost us` : `made no headway`;
+        let t = `${n > 1 ? 'Enemy attacks' : 'An enemy attack'} ${g.reg}${g.ct ? ` ${cityPhrase(g.ct)}` : ''} ${how}.`;
+        const done = new Set();
+        for (const e of g.es) {
+          const nm = esc(e.dn || e.def); if (done.has(nm)) continue; done.add(nm);
+          const last = g.es.filter(x => (x.dn || x.def) === (e.dn || e.def));
+          if (last.some(x => x.destroyed)) t += ` The ${nm} was destroyed in the battle.`;
+          else if (last.some(x => x.retreated)) t += ` The ${nm} was forced to retreat.`;
+          else if (last.some(x => x.defLost)) t += ` The ${nm} took losses but held its ground.`;
+        }
+        const into = g.es.find(e => e.advanced && e.city); if (into) t += ` The enemy has moved into ${esc(into.city)}.`;
+        return t;
       });
+      if (groups.length > 4) lines.push('There was further fighting elsewhere along the line.');
       // breakthrough: an enemy unit now stands behind our line, with our units further forward on either side
       const fwd = (u, sd) => E.fwd(S, sd, u.c, u.r), lat = u => E.lat(S, u.c, u.r);
       const ours = s.units.filter(u => u.side === side && E.TYPES[u.type].d >= 2);
@@ -12600,14 +12655,11 @@ const TerrainArt = (() => {
       const said = lines.join(' ');
       lostCities.splice(0, lostCities.length, ...lostCities.filter(c => !said.includes(c)));
       if (lostCities.length) lines.push(`${atk.length ? 'We' : 'There were no major attacks, but we'} lost ${andList(lostCities.map(esc))}.`);
-      out.push(['Enemy activity', lines.join(' ')]);
+      out.push(['Enemy activity', lines.join('<br>')]);
     }
     // ---- field reports: what can be read from the map (enemy only where we can see) ----
     const fwdOf = (u, sd) => E.fwd(S, sd, u.c, u.r);       // toward the enemy, for side sd
-    const where = (c, r) => {
-      const ct = S.cities.filter(x => E.dist([x.c, x.r], [c, r]) <= 4).sort((a, b) => E.dist([a.c, a.r], [c, r]) - E.dist([b.c, b.r], [c, r]))[0];
-      return `${ct ? `near ${esc(ct.name)}` : `in hex ${hexId(c, r)}`}, in the ${sectorName(m, c, r, axis)} sector`;
-    };
+    const where = (c, r) => `${cityPhrase(cityAt(c, r)) || `in hex ${hexId(c, r)}`}, ${region(c, r)}`;
     const natName = u => { const n = E.nation(s.scen, u); return n && n.allied && n.name ? `${n.adj || n.name} ` : ''; };
     const fullOf = u => esc(u.full || u.name || E.TYPES[u.type].name);
     const clusters = (us, d) => { const g = []; for (const u of us) { const h = g.find(x => x.some(w => E.dist([w.c, w.r], [u.c, u.r]) <= d)); if (h) h.push(u); else g.push([u]); } return g; };
@@ -12666,24 +12718,48 @@ const TerrainArt = (() => {
     for (const l of arrivals) if (l.text.startsWith(en.name)) { const a = arr(l); if (a) field.push(`Enemy reinforcements are reported: ${a.n === 1 ? 'one new unit' : `${a.n} new units`} ${a.at ? `arriving at ${esc(a.at)}` : 'arriving at the map edge'}.`); }
     if (field.length) {
       const i = out.findIndex(x => x[0] === 'Enemy activity');
-      if (i >= 0) out[i][1] += ' ' + field.join(' '); else out.push(['Enemy activity', field.join(' ')]);
+      if (i >= 0) out[i][1] += '<br>' + field.join(' '); else out.push(['Enemy activity', field.join(' ')]);
     }
     const ours = (s.ev || []).filter(e => e.side === side && e.k === 'cap' && e.t === (side === 'A' ? s.turn - 1 : s.turn - 1));
-    // 2. weather now and next week
-    if (s.camp) {
-      const w = E.weather(s), w2 = E.weather(s, s.turn + 1), sp = S.campaign.supply && S.campaign.supply[side];
-      let t = `${WX_TEXT[w][0]} ${WX_TEXT[w][1][0].toUpperCase() + WX_TEXT[w][1].slice(1)}.`;
-      if (s.turn < E.turnsOf(s)) {
-        if (w2 !== w) {
-          t += ` <b>Forecast: ${WX_TEXT[w2][0].replace('.', '').toLowerCase()} next week</b>, ${WX_TEXT[w2][1]}.`;
-          if (w2 === 'mud' && sp && sp.mud && sp.mud < sp.range) {
+    // 2. our own troops
+    {
+      const st = turnStats(side), t = [], list = a => andList(a.slice(0, 5).map(x => `the ${esc(x)}`)) + (a.length > 5 ? ` and ${a.length - 5} more` : '');
+      const n = (k, w) => `${k || 'no'} ${w}${k === 1 ? '' : 's'}`;
+      if (st.my.steps || st.en.steps) t.push(`Since your last orders we lost ${n(st.my.dead.length, 'unit')} and ${n(st.my.steps, 'step')}; the enemy lost ${n(st.en.dead.length, 'unit')} and ${n(st.en.steps, 'step')}.`);
+      else if (s.turn > 1) t.push('No ground losses on either side since your last orders.');
+      if (st.my.dead.length) t.push(`<b>Destroyed:</b> ${list(st.my.dead)}.`);
+      if (st.my.hit.length) t.push(`<b>Below strength:</b> ${list(st.my.hit)}.`);
+      if (st.en.dead.length) t.push(`<b>Enemy units we destroyed:</b> ${list(st.en.dead)}.`);
+      if (st.planesLost || st.planesDown) t.push(`In the air we lost ${n(st.planesLost, 'plane step')} and took ${st.planesDown || 'none'} from the enemy.`);
+      if (st.promos.length) t.push(`<b>Promoted:</b> ${andList(st.promos.map(p => `the ${esc(p.name)} to ${esc(p.rank)}`))}.`);
+      const mine = s.units.filter(u => u.side === side);
+      if (s.camp || s.fatigue) {
+        const shaken = mine.filter(u => u.mor === 1).length, broken = mine.filter(u => u.mor === 2).length;
+        t.push(shaken || broken ? `Morale: ${andList([broken ? `${n(broken, 'unit')} broken` : '', shaken ? `${n(shaken, 'unit')} shaken` : ''].filter(Boolean))}.` : 'Morale is steady.');
+        const ex = mine.filter(u => (u.fat || 0) >= 3), tired = mine.filter(u => (u.fat || 0) === 2);
+        if (ex.length) t.push(`<b>Exhausted, needing rest:</b> ${list(ex.map(u => unitName(u)))}.`);
+        if (tired.length) t.push(`${n(tired.length, 'unit')} ${tired.length === 1 ? 'is' : 'are'} tired.`);
+        if (!ex.length && !tired.length) t.push('The troops are fresh.');
+      }
+      if (s.phase !== 'setup' && t.length) out.push(['Our forces', t.join(' ')]);
+    }
+    // 3. weather this turn and next
+    {
+      const w = E.weather(s), lines = [], eff = k => (WX_TEXT[k] ? `: ${WX_TEXT[k][1]}` : '');
+      if (!w) lines.push('Weather plays no part on this battlefield.');
+      else {
+        lines.push(`This turn: ${esc(E.wxLabel(s, w))}${eff(w)}.`);
+        if (s.turn < E.turnsOf(s)) {
+          const w2 = E.weather(s, s.turn + 1), sp = S.campaign && S.campaign.supply && S.campaign.supply[side];
+          lines.push(w2 === w ? 'Next turn: no change forecast.' : `<b>Next turn: ${esc(E.wxLabel(s, w2))}</b>${eff(w2)}.`);
+          if (w2 === 'mud' && w !== 'mud' && sp && sp.mud && sp.mud < sp.range) {
             const now = E.supplyNet(s, side), wet = E.supplyNet(s, side, { wx: 'mud' });
             const cut = s.units.filter(u => u.side === side && now.has(E.K(u.c, u.r)) && !wet.has(E.K(u.c, u.r)));
-            t += ` Supply will reach only ${sp.mud} hexes instead of ${sp.range}.${cut.length ? ` <b>${cut.length} of our units would be cut off</b> where they stand (${cut.slice(0, 4).map(u => esc(unitName(u))).join(', ')}${cut.length > 4 ? '…' : ''}); the Supply view marks in orange the ground that loses supply.` : ''}`;
+            lines.push(`Supply will reach only ${sp.mud} hexes instead of ${sp.range}.${cut.length ? ` <b>${cut.length} of our units would be cut off</b> where they stand (${cut.slice(0, 4).map(u => esc(unitName(u))).join(', ')}${cut.length > 4 ? '…' : ''}).` : ''}`);
           }
-        } else t += ' Forecast: no change next week.';
+        }
       }
-      out.push(['Weather', t]);
+      out.push(['Weather', lines.join(' ')]);
     }
     // 3. assessment
     {
@@ -12705,10 +12781,10 @@ const TerrainArt = (() => {
         const a = E.vp(s, side), b = E.vp(s, them);
         t = a > b ? `We lead on victory points, ${a} to ${b}.` : a < b ? `We trail on victory points, ${a} to ${b}.` : `Victory points are level at ${a} each.`;
       }
-      out.push(['Assessment', t]);
+      out.push([S.campaign ? 'Campaign assessment' : 'Scenario assessment', t]);
     }
     // 4. the front
-    {
+    if (SHOW_FRONT) {
       const mine = s.units.filter(u => u.side === side), seen = v.units.filter(u => u.side === them);
       const theirCities = S.cities.filter(c => s.owner[E.K(c.c, c.r)] === them).map(c => ({ c, d: Math.min(99, ...mine.map(u => near([u.c, u.r], [c.c, c.r]))) })).filter(x => x.d <= 4).sort((a, b) => a.d - b.d || b.c.vp - a.c.vp);
       const ourCities = S.cities.filter(c => s.owner[E.K(c.c, c.r)] === side).map(c => ({ c, d: Math.min(99, ...seen.map(u => near([u.c, u.r], [c.c, c.r]))) })).filter(x => x.d <= 3).sort((a, b) => a.d - b.d || b.c.vp - a.c.vp);
@@ -12737,20 +12813,16 @@ const TerrainArt = (() => {
         if (pressed.length) t.push(`<b>${pressed.map(u => esc(unitName(u))).join(', ')} ${pressed.length === 1 ? 'is' : 'are'} surrounded and under pressure, and will lose strength each turn.</b>`);
       }
       for (const l of arrivals) if (l.text.startsWith(me.name)) { const a = arr(l); if (a) t.push(`Reinforcements have arrived: ${a.n === 1 ? 'one unit' : `${a.n} units`} ${a.at ? `at ${esc(a.at)}` : 'at the map edge'}.`); }
-      if (s.camp) {
-        const ex = s.units.filter(u => u.side === side && (u.fat || 0) >= 3), tired = s.units.filter(u => u.side === side && (u.fat || 0) === 2);
-        if (ex.length) t.push(`<b>Exhausted, needing rest:</b> ${ex.slice(0, 5).map(u => esc(unitName(u))).join(', ')}${ex.length > 5 ? ` and ${ex.length - 5} more` : ''}. A unit that stays put, in supply and away from the enemy, recovers fastest.`);
-        else if (tired.length >= 3) t.push(`${tired.length} units are tired; a week out of the line would do them good.`);
-      }
-      if (t.length) out.push(['Supply and readiness', t.join(' ')]);
+      if (t.length) out.push(['Supply', t.join(' ')]);
     }
     return out;
   }
   const andList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
   const unitName = u => u.name || E.TYPES[u.type].name;
+  const BRIEF_ORDER = ['Set-up', 'Situation', 'Enemy activity', 'The front', 'Our forces', 'Supply', 'Weather', 'Campaign assessment', 'Scenario assessment'];
   function openBrief(force) {
     if (!state || state.winner || (!force && !briefOn() && state.phase !== 'setup') || isAI(state.active) || waiting()) return;
-    const ORDER = ['Situation', 'Enemy activity', 'The front', 'Supply and readiness', 'Weather', 'Assessment'];
+    const ORDER = BRIEF_ORDER;
     const S = sc(), items = briefing().sort((x, y) => ORDER.indexOf(x[0]) - ORDER.indexOf(y[0]));
     const sd = sideOf(state.active);
     // a crest: the side's flag on a shield inside a ring of laurel
@@ -13218,20 +13290,48 @@ const TerrainArt = (() => {
     const status = state.winner ? `Game over: ${state.winner.reason}.` : `Turn ${state.turn}: ${sideOf(state.active).name} to play.`;
     return { title: `Hex Strike: your turn (${s.name})`, status, score: `${s.sides.A.name} ${E.vp(state, 'A')} VP, ${s.sides.B.name} ${E.vp(state, 'B')} VP` };
   }
+  // v0.91: a headline from what really happened, to get the other player back to the table
+  function headline(side, st) {
+    if (state.winner) return 'The battle is over. See how it ended.';
+    const lastT = side === 'A' ? state.turn - 1 : state.turn, atk = (state.ev || []).filter(e => e.k === 'atk' && e.t === lastT && e.side !== side);
+    if (st.lost.length) return `${st.lost[0]} has fallen! Will you take it back?`;
+    if (st.my.dead.length) return `The ${st.my.dead[0]} is gone. Time to hit back.`;
+    if (st.en.dead.length) return `You destroyed the ${st.en.dead[0]}. Press your advantage!`;
+    if (atk.length && !atk.some(e => e.retreated || e.destroyed || e.advanced)) return 'Your line held! Now it is your move.';
+    if (atk.length) return 'The enemy is attacking. Your troops need orders!';
+    if (state.turn === 1) return 'The armies are in place. War is at your door.';
+    return 'All quiet at the front… for now.';
+  }
+  const plain = h => h.replace(/<br>/g, '\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  let lastSubject = '', lastText = '';
   async function buildTurn() {
-    const s = sc();
+    const s = sc(), side = state.active;
     lastCode = await encode(slimForSend(state));
     lastLink = siteBase() + 'turn/#t=' + lastCode;
-    const n = turnNote(s);
-    lastMail = `HEX STRIKE · ${s.name}\n${n.status}\nScore: ${n.score}.\n\nClick this link to play your turn:\n${lastLink}\n\n` +
-      `The turn is also attached as a file: open it to play, or in Hex Strike choose Load turn and pick it.\n`;
-    lastHtml = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#222"><p style="margin:0 0 6px"><b>HEX STRIKE</b> · ${esc(s.name)}</p><p style="margin:0 0 6px">${esc(n.status)}<br>Score: ${esc(n.score)}.</p>` +
-      `<p style="margin:14px 0"><a href="${esc(lastLink)}" style="display:inline-block;background:#3d4a2a;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">▶ Click here to play your turn</a></p>` +
-      `<p style="margin:0;color:#666;font-size:13px">If the link won't open, open the attached turn file, or in Hex Strike choose Load turn and pick it.</p></div>`;
+    const n = turnNote(s), st = turnStats(side), head = headline(side, st);
+    const th = state.theater && E.THEATERS[state.theater.id], name = th ? `${th.name}: ${s.name}` : s.name;
+    lastSubject = `Hex Strike · ${name} · ${state.winner ? 'the final result' : `Turn ${state.turn}: your move`}`;
+    const items = state.winner ? [] : briefing(side).sort((a, b) => BRIEF_ORDER.indexOf(a[0]) - BRIEF_ORDER.indexOf(b[0]));
+    const rows = [['Units lost', st.my.dead.length], ['Enemy units destroyed', st.en.dead.length], ['Steps lost', st.my.steps], ['Steps inflicted', st.en.steps],
+      ['Cities taken', st.took.join(', ') || 0], ['Cities lost', st.lost.join(', ') || 0],
+      ...(st.hasAir ? [['Air sorties flown', st.sorties], ['Plane steps lost', st.planesLost], ['Enemy plane steps downed', st.planesDown]] : []),
+      ['Promotions', st.promos.map(p => `${p.name} (${p.rank})`).join(', ') || 0], ['Score (you : enemy)', `${st.vp} : ${st.enVp} VP`]];
+    const call = 'Commander, your troops await their orders.';
+    lastMail = `HEX STRIKE · ${name}\n${head.toUpperCase()}\n${n.status}\n${call}\n\n▶ PLAY YOUR TURN:\n${lastLink}\n\nTHE LAST ROUND\n${rows.map(([k, v]) => `• ${k}: ${v}`).join('\n')}\n\n` +
+      items.map(([h, t]) => `${h.toUpperCase()}\n${plain(t)}`).join('\n\n') +
+      `\n\n▶ Play your turn:\n${lastLink}\n\nThe turn is also attached as a file: open it to play, or in Hex Strike choose Load turn and pick it.\n`;
+    const btn = `<p style="margin:16px 0"><a href="${esc(lastLink)}" style="display:inline-block;background:#3d4a2a;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:bold;font-size:16px">▶ Play your turn</a></p>`;
+    lastHtml = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#222;max-width:600px"><p style="margin:0;color:#777;font-size:12px;letter-spacing:2px">HEX STRIKE · ${esc(name.toUpperCase())}</p>` +
+      `<h2 style="margin:6px 0 4px;font-size:23px;line-height:1.25">${esc(head)}</h2><p style="margin:0">${esc(n.status)}<br>${esc(call)}</p>${btn}` +
+      `<table style="border-collapse:collapse;font-size:14px;min-width:300px"><tr><th colspan="2" style="background:#3d4a2a;color:#fff;text-align:left;padding:6px 10px">The last round</th></tr>` +
+      rows.map(([k, v]) => `<tr><td style="border:1px solid #ddd;padding:4px 10px">${esc(k)}</td><td style="border:1px solid #ddd;padding:4px 10px;font-weight:bold">${esc(String(v))}</td></tr>`).join('') + '</table>' +
+      items.map(([h, t]) => `<h3 style="margin:16px 0 4px;font-size:13px;letter-spacing:1px;color:#6b5a35">${esc(h.toUpperCase())}</h3><p style="margin:0;line-height:1.45">${t}</p>`).join('') +
+      `${btn}<p style="margin:0;color:#666;font-size:13px">If the link won't open, open the attached turn file, or in Hex Strike choose Load turn and pick it.</p></div>`;
+    lastText = `Hex Strike, ${name}: ${head}\n${n.status} Score ${st.vp}:${st.enVp}. Tap to play:`;
     // the attachment is a small web page: opening it starts Hex Strike with the turn loaded (and Load turn reads it too)
     const page = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hex Strike: your turn</title>` +
       `<script>location.replace(${JSON.stringify(lastLink)});<\/script></head><body style="font-family:Arial,sans-serif;background:#181d14;color:#eee;text-align:center;padding:40px 16px">` +
-      `<h1 style="font-size:24px">Hex Strike: your turn</h1><p>${esc(s.name)} · ${esc(n.status)}</p><p><a href="${esc(lastLink)}" style="display:inline-block;background:#e0a526;color:#111;padding:14px 22px;border-radius:8px;font-weight:bold;text-decoration:none;font-size:18px">Open my turn</a></p>` +
+      `<h1 style="font-size:24px">Hex Strike: your turn</h1><p>${esc(head)}</p><p>${esc(s.name)} · ${esc(n.status)}</p><p><a href="${esc(lastLink)}" style="display:inline-block;background:#e0a526;color:#111;padding:14px 22px;border-radius:8px;font-weight:bold;text-decoration:none;font-size:18px">Open my turn</a></p>` +
       `<p style="color:#999;font-size:12px">Turn code (Hex Strike reads it from this file):</p><p style="word-break:break-all;color:#777;font-size:9px">${lastCode}</p></body></html>`;
     lastFile = new File([page], `Hex Strike turn ${state.turn} ${state.active}.html`, { type: 'text/html' });
     return { s, n };
@@ -13240,7 +13340,7 @@ const TerrainArt = (() => {
   async function sendTurn(how) {
     const pm = $('passMsg'); if (pm) pm.textContent = 'Preparing the turn…';
     const { s, n } = await buildTurn();
-    const msg = how === 'text' ? `${n.title}. ${n.status}\nTap to play:` : lastMail;
+    const msg = how === 'text' ? lastText : lastMail;
     const files = navigator.canShare && navigator.canShare({ files: [lastFile] }) ? [lastFile] : null;
     try {
       if (navigator.share && how === 'text') {
@@ -13248,7 +13348,7 @@ const TerrainArt = (() => {
         else await navigator.share({ title: n.title, text: msg, url: lastLink });
         showWaiting(); return;
       }
-      if (navigator.share && files && PHONE.matches) { await navigator.share({ files, title: n.title, text: lastMail }); showWaiting(); return; }
+      if (navigator.share && files && PHONE.matches) { await navigator.share({ files, title: lastSubject, text: lastMail }); showWaiting(); return; }
     } catch (e) { if (e.name === 'AbortError') { if (pm) pm.textContent = 'Not sent. Choose again when ready.'; return; } }
     if (how === 'text' && !navigator.share) { location.href = 'sms:?&body=' + encodeURIComponent(msg + '\n' + lastLink); showWaiting(); return; }
     showWaiting(); openSend(true);
@@ -13293,7 +13393,7 @@ const TerrainArt = (() => {
   // the system share sheet (AirDrop, Quick Share, messages…), where the device has one
   if (navigator.share) $('shareTurn').hidden = false;
   $('shareTurn').addEventListener('click', async () => {
-    try { if (lastFile && navigator.canShare && navigator.canShare({ files: [lastFile] })) await navigator.share({ files: [lastFile], title: 'Hex Strike turn', text: lastMail }); else await navigator.share({ title: 'Hex Strike turn', text: lastMail, url: lastLink }); }
+    try { if (lastFile && navigator.canShare && navigator.canShare({ files: [lastFile] })) await navigator.share({ files: [lastFile], title: lastSubject, text: lastMail }); else await navigator.share({ title: lastSubject, text: lastMail, url: lastLink }); }
     catch (e) { if (e.name !== 'AbortError') { $('sendMsg').style.color = 'var(--danger)'; $('sendMsg').textContent = 'Sharing did not work here. Copy the text instead.'; } }
   });
   // camera scanner: collects every part, then loads the turn
@@ -13347,8 +13447,23 @@ const TerrainArt = (() => {
     $('sendMsg').textContent = '';
     await buildTurn();
     $('sendText').value = lastMail;
+    $('sendTo').value = (state.mail && state.mail[state.active]) || '';
+    for (const id of ['gmailHint', 'outlookHint']) $(id).textContent = `then ${pasteHint()}`;
     $('sendDlg').showModal();
-    if (fromEmail) { $('sendMsg').style.color = 'var(--muted)'; $('sendMsg').textContent = 'Copy the message (it pastes as a "Click here to play your turn" link), then paste it into an email. Add the turn file as a backup.'; }
+    if (fromEmail) { $('sendMsg').style.color = 'var(--muted)'; $('sendMsg').textContent = 'Gmail or Outlook copies the turn message for you: paste it into the new email. Add the turn file as a backup.'; }
+  }
+  // v0.91: Gmail / Outlook.com compose links take plain text only, so copy the rich message first, then open compose addressed and titled
+  const MAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  const touchDev = () => matchMedia('(pointer: coarse)').matches;
+  const pasteHint = () => (touchDev() ? 'tap in the message and choose Paste' : `click in the message and press ${/Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘V' : 'Ctrl+V'}`);
+  function composeMail(which) {
+    const to = $('sendTo').value.trim(), msg = $('sendMsg');
+    if (!MAIL_RE.test(to)) { msg.style.color = 'var(--danger)'; msg.textContent = "Enter your opponent's email address first."; $('sendTo').focus(); return; }
+    copyRich();   // started while this page still has focus
+    const q = encodeURIComponent, body = `(Delete this line, then ${pasteHint()}.)`;
+    const url = which === 'gmail' ? `https://mail.google.com/mail/?view=cm&fs=1&to=${q(to)}&su=${q(lastSubject)}&body=${q(body)}` : `https://outlook.live.com/mail/0/deeplink/compose?to=${q(to)}&subject=${q(lastSubject)}&body=${q(body)}`;
+    window.open(url, '_blank', 'noopener');
+    toast(`Message copied. In the new email, ${pasteHint()}.`);
   }
   // rich copy: the email gets a button-style link instead of the long address
   async function copyRich() {
@@ -13506,7 +13621,8 @@ const TerrainArt = (() => {
       <div class="seg" role="group" aria-label="${esc(sc2.sides[sd].name)}"><button type="button" data-who="${sd}:human" aria-pressed="${pickWho[sd] === 'human'}">Human</button><button type="button" data-who="${sd}:ai" aria-pressed="${pickWho[sd] === 'ai'}">Computer</button></div></div>`).join('')}</div>
       ${pickWho.A === 'human' && pickWho.B === 'human' ? `<div class="who"><span class="nm">Two players</span><div class="seg" role="group" aria-label="Two players"><button type="button" data-pm="screen" aria-pressed="${pickMode === 'screen'}">Share this device</button><button type="button" data-pm="email" aria-pressed="${pickMode === 'email'}">By email or text</button></div></div>
       ${pickMode === 'email' ? `<div class="who"><span class="nm">You command</span><div class="seg" role="group" aria-label="You command">${['A', 'B'].map(sd => `<button type="button" data-me="${sd}" aria-pressed="${pickMe === sd}">${esc(sc2.sides[sd].short)}</button>`).join('')}</div></div>
-      <p style="margin:0;font-size:13px;color:var(--muted)">This device only ever shows your side. After each turn the turn code is ready to email; your opponent loads it in Hex Strike and sends theirs back.${pickMe === 'B' ? ` ${esc(sc2.sides.A.name)} moves first, so you'll send the opening code straight away.` : ''}</p>` : ''}` : ''}
+      <div class="mails"><label>Your email<input type="email" data-mail="me" autocomplete="email" value="${esc(pickMail.me)}"></label><label>Opponent's email<input type="email" data-mail="them" autocomplete="off" value="${esc(pickMail.them)}"></label></div>
+      <p style="margin:0;font-size:13px;color:var(--muted)">Used to address each turn's email (you can change them when you send). This device only ever shows your side. After each turn the turn code is ready to email; your opponent loads it in Hex Strike and sends theirs back.${pickMe === 'B' ? ` ${esc(sc2.sides.A.name)} moves first, so you'll send the opening code straight away.` : ''}</p>` : ''}` : ''}
       ${pickScen.startsWith('bw-') ? bwOptions() : ''}
       <div class="who"><span class="nm">Fog of war</span><div class="seg" role="group" aria-label="Fog of war"><button type="button" data-fog="0" aria-pressed="${!pickFog}">Off</button><button type="button" data-fog="1" aria-pressed="${pickFog}">On</button></div></div>
       ${pickWho.A === 'ai' || pickWho.B === 'ai' ? `<div class="who"><span class="nm">Computer skill</span><div class="seg" role="group" aria-label="Computer skill">${LEVELS.map(([k, n]) => `<button type="button" data-lvl="${k}" aria-pressed="${pickLevel === k}">${n}</button>`).join('')}</div></div>` : ''}
@@ -13715,6 +13831,8 @@ const TerrainArt = (() => {
     if (vsAI(s) && !s.lid) s.lid = 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     aiToken++; aiBusy = false; E.migrate(s); closeIntel(); closeAf(); closeViewMenu(); sideView = { unit: null, view: 'main' };
     state = s; sel = null; target = null; atk.clear(); info = null; undo = []; mode = null; pop = null; $('pop').classList.remove('show');
+    // v0.91: a result or handoff screen from the last game must not stay over this one
+    $('cover').classList.remove('show'); askYes = null; for (const id of ['briefDlg', 'newsDlg']) if ($(id).open) $(id).close();
     staticFor = null; render();
     if (isAI(state.active) && !state.winner) runAI();
   }
@@ -14320,8 +14438,11 @@ const TerrainArt = (() => {
   $('loadGo').addEventListener('click', doLoad);
   $('loadFile').addEventListener('change', async e => { const f = e.target.files[0]; if (f) { $('loadText').value = await f.text(); doLoad(); } });
   $('copyMail').addEventListener('click', () => copyRich());
+  $('gmailBtn').addEventListener('click', () => composeMail('gmail'));
+  $('outlookBtn').addEventListener('click', () => composeMail('outlook'));
+  $('sendTo').addEventListener('change', () => { if (!state) return; state.mail = { ...(state.mail || {}), [state.active]: $('sendTo').value.trim() }; persist(); });
   $('dlTurn').addEventListener('click', () => downloadTurnFile());
-  $('mailApp').addEventListener('click', () => { const t = turnNote(sc()); location.href = `mailto:?subject=${encodeURIComponent(t.title)}&body=${encodeURIComponent('(Paste the turn message here, and attach the turn file.)')}`; });
+  $('mailApp').addEventListener('click', () => { location.href = `mailto:${encodeURIComponent($('sendTo').value.trim()).replace('%40', '@')}?subject=${encodeURIComponent(lastSubject)}&body=${encodeURIComponent('(Paste the turn message here, and attach the turn file.)')}`; });
   $('copyCode').addEventListener('click', () => copy(lastCode));
   document.querySelectorAll('dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
   $('scenCards').addEventListener('click', e => {
@@ -14336,6 +14457,9 @@ const TerrainArt = (() => {
     $('newDlg').querySelector('.dlg').scrollTop = 0;
   });
   $('newTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; newTab = b.dataset.tab; renderNewList(); });
+  const MY_MAIL_KEY = 'hexfront.mymail';
+  const pickMail = { me: (() => { try { return localStorage.getItem(MY_MAIL_KEY) || ''; } catch (e) { return ''; } })(), them: '' };
+  $('setup').addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.mail; if (k) pickMail[k] = e.target.value.trim(); });
   $('setup').addEventListener('click', e => {
     const b = e.target.closest('[data-who],[data-fog],[data-lvl],[data-bw],[data-pm],[data-me],[data-turns],[data-tstep],[data-dens]'); if (!b) return;
     if (b.dataset.pm) { pickMode = b.dataset.pm; if (pickMode === 'email') pickFog = true; }
@@ -14362,7 +14486,7 @@ const TerrainArt = (() => {
     g.level = { A: pickLevel, B: pickLevel };
     if (pickTheater) g.theater = { id: pickTheater, i: E.THEATERS[pickTheater].start, hist: [] };
     const email = pickWho.A === 'human' && pickWho.B === 'human' && pickMode === 'email';
-    if (email) { g.mode = 'email'; g.gid = seed().toString(36); }
+    if (email) { g.mode = 'email'; g.gid = seed().toString(36); g.mail = { [pickMe]: pickMail.me, [E.other(pickMe)]: pickMail.them }; pickMail.them = ''; try { if (pickMail.me) localStorage.setItem(MY_MAIL_KEY, pickMail.me); } catch (err) { /* ignore */ } }
     $('newDlg').close(); closeTray();
     setState(g); persist();
     if (!email && !isAI(g.active)) setTimeout(() => openBrief(), 500);
