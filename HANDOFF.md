@@ -1883,3 +1883,10 @@ The checks already exist (ui ~2176–2197, askFirst), but the cover always reads
 - Replay opens paused (Replay button, rewatch, and the other side's last move at turn start).
 - Play / Step back / Step forward side by side; one step = one unit's drive or one battle. Slider still jumps by turn.
 - Engine records per battle who attacked and which counter-battery guns fired (ev[3] = {by, cb}); replay shows shells, helicopters, drones and attack lunges. Older turns show explosions only.
+
+## v0.94.0 — replay skip triangles, bigger lunge, hold to step, email results (2026-12-31)
+- Triangles at each end of the replay progress bar jump half a turn (end positions, explosions shown).
+- One click on Step = one unit's full move or one battle (the one-hex idea was dropped); holding repeats; left/right arrow keys step too.
+- Attack lunge is longer, deeper (62%) and holds before the explosion.
+- Play by email: the game-over screen has Email results / Text results / Other ways, with a result email (tally, link, file).
+- Backlog: computer player does not use counter-battery yet.
