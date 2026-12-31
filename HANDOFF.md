@@ -1904,9 +1904,17 @@ The checks already exist (ui ~2176–2197, askFirst), but the cover always reads
 - Result: tools/v95siege.js (attacker against the v0.94 defender, 112 games) about 50 wins v 47 before, same enemy steps,
   fewer own losses. tools/v95duel.js (84 games, both seats) 49% and 54%. A small gain, inside the noise of these tests.
 
+## v0.96.0 - computer player: siege bombardment and line tactics (ai.js, flag v96, Hard level)
+- Siege: a weak spot with 1.5x or better defence that cannot be assaulted at 3:1 is shelled and bombed for one turn (bombT)
+  while the assault troops close up. Guns that can get in range are ordered up first and kept off counter-battery.
+- Two avenues: a second weak spot 4+ hexes to the side draws the nearer spare units.
+- Pin and envelop: after the first attacker, the next prefer hexes that close the target's way out.
+- Swap: one hurt unit in contact per turn drops back toward an HQ and an equal or stronger fresh one takes over.
+- Test: tools/v95siege.js 45 wins of 112 v 50 for v0.95 (48 with the siege switched off) - inside the noise, no gain shown.
+  tools/v95duel.js against v0.95: 52% and 49% (even). Added because the user asked for the behaviour, not for strength.
+  All four stacked in their first, looser form scored 42 wins, so they were tightened.
+
 ## Backlog (not built)
 - Computer player: British fall-back lines in North Africa and more frequent British attacks.
-- Computer player: sieges - bombard a turn or two, then assault.
-- Computer player: line tactics (hold one avenue while pushing two, pin and envelop, swap out hurt units in a siege).
 - Computer player: flanking groups that aim to cut enemy supply (a first try tested worse and was left out).
 
