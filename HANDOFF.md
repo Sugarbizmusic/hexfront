@@ -1846,3 +1846,35 @@ The checks already exist (ui ~2176–2197, askFirst), but the cover always reads
 - **Bug fixed:** setState clears the cover (old result screen over a new game).
 - **Confirms:** separate wording for recon flights (Go to combat) and air sorties / drone missions (End turn).
 - Not verified: Gmail and Outlook.com compose pages themselves (no network here), and the buttons on real phones.
+
+## Backlog: counter-battery rework (user 2026-12-30, after v0.91)
+- **Report:** an artillery unit set to Counter battery "didn't help" on the opponent's turn.
+- **What the code does now (read, not reproduced in the user's game):** cbSupport/defense() only adds +25% to a friendly DEFENDER within the gun's range (two batteries at most). It never harms the attacker, the +25% may not move the odds column, the gun gets no support when it is the one attacked, and a bombardment gets the bonus without using it up.
+- **Wanted:** the battery targets any enemy troop engaged in a battle within its range, once per turn. The damage to the enemy is listed in the battle calculations. A unit on counter-battery shows an icon on its counter.
+- **Proposed (user to confirm):** a bombardment roll against the strongest attacker in range (a hit costs a step), resolved with the battle and listed under the attacker in the preview/report. Alternative: a % penalty to the enemy's attack.
+
+## Backlog: replay rework (user 2026-12-30)
+- **Nav box:** much smaller on phone and desktop, and movable (drag it anywhere; remember the spot).
+- **Two parts per turn:** (1) movement, (2) combat.
+- **Movement:** every visible enemy unit drives hex by hex along its real path, quickly, one at a time, ordered by map position: always the northmost (highest) unit that has not moved goes next.
+- **Combat:** after the moves, with units lined up: explosions at each battle, then the winners advance, battles ordered top to bottom.
+- **Arrows:** follow the units' hex path (not straight lines) and default to off.
+- Note: rp.frames hold end-of-turn positions, so the engine must record each unit's path and each battle (place, result, retreats, advances) in the frame, fog-safe; slimForSend must keep them. Turns recorded before the change can't animate path by path.
+- **Update (user 2026-12-30), replaces the "Proposed" line above:** no separate bombardment roll. The counter-battery gun's **defense number** is added to the defender's defense total, the way attacking artillery adds to the attack. It replaces the +25%, and shows in the calculations. The gun takes no step loss from the battle result. Only if the attacking side has artillery within range of the gun does it have a % chance of being hit and losing a step (enemy counter-fire).
+  - Assumed unless the user says otherwise: the gun must have the attacking enemy in range; its number is added after terrain bonuses (not multiplied); once per turn per gun, two at most; counter-fire chance 1 in 6 per enemy battery in range, at most 3 in 6.
+- **Update 2 (user 2026-12-30):** range is a fraction, not all-or-nothing. The gun adds its defense number x (attackers within its range / all attackers). Example: 5 attackers, 2 out of range = defense number x 0.60 (artillery 2 -> 1.2). None in range = nothing added. All attacking units count, enemy artillery included, unless the user says otherwise. Each gun is worked out separately.
+- **Update 3 (user 2026-12-30), replaces "All attacking units count":** the fraction counts only the attacking GROUND troops. Artillery, missile batteries, drones, helicopters and aircraft are left out. So a pure bombardment (no ground troops) gets nothing from counter-battery.
+
+## Under discussion, do not build until confirmed: cost for leaving entrenchment (user 2026-12-30)
+- Idea: a unit that moves out of entrenchment loses movement: 1 point, or half (min 1). Claude suggested -1, min 1. The computer player would need to weigh it too.
+
+## Backlog: movement penalty for leaving entrenchment (user 2026-12-30, confirmed; replaces the "under discussion" note)
+- A unit that moves out of entrenchment has 1 less movement that turn (never below 1). The computer player weighs it too.
+- Decided (user 2026-12-30): no other change. Attacking already loses entrenchment (artillery excepted); a unit that holds against a ground attack stays entrenched.
+
+## v0.92.0 — counter-battery, trench penalty, new replay (2026-12-30)
+- Counter-battery: a gun on call adds its DEFENSE number to the defender's total × (attacking ground troops in its range / all attacking ground troops). Air, missiles, drones, helicopters and artillery don't count; nothing against pure bombardment. Once per enemy turn per gun, two guns max, shown in the battle calculations. Enemy batteries in range of the gun: 1 in 6 each (max 3 in 6) to cost it a step. Gun counter shows a crosshair badge.
+- Entrenched units get 1 less movement when leaving (minimum 1).
+- Replay: engine records every move path (frame.mv = [id, path, 'm'|'r'|'a', seen-mask per hex, side]). Each turn plays movement (top of map down, hex by hex), then combat (explosions, retreats, advances, top down). Small draggable box (position remembered), arrows off by default and follow paths, speed Slow/Normal/Fast. Turns saved before this build move in straight lines.
+- Tests: tools/cb92.js.
+- Backlog: computer player does not use counter-battery yet.
