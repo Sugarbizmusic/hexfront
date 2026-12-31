@@ -666,6 +666,9 @@ button.wide { width: 100%; padding: 13px 12px; border-radius: 8px; }
 #rpBar input[type=range] { display: block; height: 18px; margin: 0; }
 #rpBar .rpbtns { gap: 4px; margin-top: 2px; flex-wrap: nowrap; }
 #rpBar button { font-size: 12px; padding: 3px 7px; min-height: 28px; min-width: 32px; cursor: pointer; }
+#rpBar .rpsteps { margin: 4px 0; }
+#rpBar .rpsteps button { min-height: 42px; font-size: 15px; flex: 1; padding: 4px; }
+#rpBar .rpsteps button.primary { flex: 0 0 44px; }
 body.replaying #unitCard, body.replaying #hintbar { opacity: .5; }
 .srow-h{}h4.era{margin:14px 0 2px;font:700 12px/1 var(--ui);letter-spacing:.18em;text-transform:uppercase;color:var(--accent,#c9a227)}h5.army{margin:8px 0 4px;font:600 12px/1 var(--ui);letter-spacing:.08em;color:var(--muted)}
   /* v0.84.2: the Admin subsection of the menu */
@@ -6765,6 +6768,7 @@ const Engine = (() => {
     const hk = apply.hook, pre = hk ? (() => { const u = a.unit != null ? byId(s, a.unit) : null; return { n: s.logN || 0, turn: s.turn, side: s.active, phase: s.phase, from: u ? [u.c, u.r] : null, uname: u ? (u.name || u.type) : null, utype: u ? u.type : null, steps: u ? u.steps : null }; })() : null;
     if (apply.before) { try { apply.before(s, a); } catch (e) { /* the playback recorder must never break the game */ } }
     const tr0 = s.trails, trN = tr0 ? tr0.length : 0;
+    let shot = null; if (a.t === 'attack' && a.target && s.phase === 'combat') { try { shot = shotInfo(s, a); } catch (e) { /* the replay must never break the game */ } }
     const r = applyCore(s, a);
     if (!r.error && s.phase !== 'setup' && s.trails) {
       // v0.92: paths for the replay animation (m = move, r = retreat, a = advance)
@@ -6781,11 +6785,24 @@ const Engine = (() => {
     if (!r.error) updateSeen(s);
     if (!r.error) {
       // v0.62: remember where battles were fought, for the replay's explosions
-      if (a.t === 'attack' && a.target && !(r.flak && r.die === undefined && !r.intercepted) && !r.intercepted) (s.rpEv = s.rpEv || []).push([a.target[0], a.target[1], 'g']);
+      if (a.t === 'attack' && a.target && !(r.flak && r.die === undefined && !r.intercepted) && !r.intercepted) (s.rpEv = s.rpEv || []).push([a.target[0], a.target[1], 'g', shot]);
       else if ((a.t === 'af_bomb' || a.t === 'af_strat') && a.hex) (s.rpEv = s.rpEv || []).push([a.hex[0], a.hex[1], 'a']);
       replayTrack(s);
     }
     return r;
+  }
+  // v0.93: who fired or charged at a battle, for the replay. by/cb: [id, c, r, kind (a gun, h helicopter, d drone, g ground), from (where the shot appears to come from for a side that cannot see the unit, else null), side, to (counter-battery only)]
+  function shotInfo(s, a) {
+    const occ = occMap(s), tgt = occ.get(K(a.target[0], a.target[1])), us = (a.attackers || []).map(id => byId(s, id)).filter(Boolean);
+    if (!tgt || !us.length) return null;
+    const vis = {}, one = (u, to) => {
+      const foe = other(u.side), v = s.fog ? (vis[foe] = vis[foe] || visibleHexes(s, foe)) : null;
+      let from = null;
+      if (lurks(s, foe, u) || (v && !v.has(K(u.c, u.r)))) { const path = [[u.c, u.r], ...legHexes([u.c, u.r], to)], i = v ? path.findIndex(h => v.has(K(h[0], h[1]))) : -1; from = i > 0 ? path[i - 1] : to; }
+      return [u.id, u.c, u.r, u.type === 'hel' ? 'h' : u.type === 'drn' ? 'd' : TYPES[u.type].range ? 'a' : 'g', from, u.side];
+    };
+    const at = [tgt.c, tgt.r], near = us.find(u => !TYPES[u.type].range);
+    return { by: us.map(u => one(u, at)), cb: near ? cbSupport(s, tgt, us).map(o => [...one(o.gun, [near.c, near.r]), [near.c, near.r]]) : [] };
   }
   // ---------- v0.61 replay: a frame of unit positions at the start of every turn, plus a last one when the battle ends ----------
   // u: [id, c, r, steps, seenBy] (seenBy: bit 1 = side A could see it, bit 2 = side B), own: city hex -> side
@@ -10160,7 +10177,7 @@ const TerrainArt = (() => {
 // ===================== HEX STRIKE UI (formerly Hexfront) =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.92.0', BUILD = '2026-12-30';
+  const VERSION = '0.93.0', BUILD = '2026-12-30';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hex Strike v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {
@@ -13136,19 +13153,19 @@ const TerrainArt = (() => {
     for (const [id, c, r, steps, mask] of f.u) { if (hide && !(mask & bit)) continue; const inf = L.rp.info[id]; if (inf) units.push({ ...inf, c, r, steps, moved: false, attacked: false, dropped: false }); }
     return { ...L, units, owner: f.own, fog: false, winner: null, phase: 'combat', pending: null, trails: [], prevTrails: [], attacked: [], bombarded: [], lastCombat: null, lastAir: null, seen: { A: [], B: [] }, spot: { A: {}, B: {} }, turn: f.t, replayLabel: rpTitle(i) };
   }
-  function startReplay(auto) {
+  function startReplay() {
     if (!state || !state.rp || state.rp.frames.length < 2 || aiBusy || rp) return;
     let arrows = false, ms = 120; try { arrows = localStorage.getItem('hexfront.rparrows') === '1'; ms = Number(localStorage.getItem('hexfront.rpms')) || 120; } catch (e) { /* none */ }
-    rp = { live: state, i: 0, who: viewer(), ms, arrows, anim: 0, busy: false, paused: false, playing: false, phase: '' };
+    rp = { live: state, i: 0, who: viewer(), ms, arrows, anim: 0, k: 0, busy: false, playing: false, phase: '' };
     sel = null; target = null; atk.clear(); mode = null; closePop(); closeTray();
     let el = $('rpBar'); if (!el) { el = document.createElement('div'); el.id = 'rpBar'; el.className = 'rpbar'; $('mapwrap').appendChild(el); el.addEventListener('click', rpClick); el.addEventListener('input', rpClick); rpDraggable(el); }
     document.body.classList.add('replaying'); el.hidden = false;
-    rpShow(0); rpPlace(); if (auto) rpPlay(true);
+    rpShow(0); rpPlace();
   }
-  // a still picture of step i (and the end of any animation in progress)
+  // a still picture of the end of turn i (and the end of any animation in progress). The replay never plays until asked.
   function rpShow(i) {
-    const n = rp.live.rp.frames.length; rp.i = Math.max(0, Math.min(n - 1, i));
-    rp.anim++; rp.busy = false; rp.paused = false; rp.phase = '';
+    const n = rp.live.rp.frames.length; rp.i = Math.max(0, Math.min(n - 1, i)); rp.k = rpSteps(rp.i).length;
+    rp.anim++; rp.busy = false; rp.phase = '';
     state = rpClone(rp.i); render(); rpOverlay(); rpBar();
   }
   // v0.62: each step is one side's move. Title says who just moved; arrows show where units went; blasts mark every battle
@@ -13182,26 +13199,46 @@ const TerrainArt = (() => {
   const topFirst = (a, b) => { const [ax, ay] = center(...a), [bx, by] = center(...b); return ay - by || ax - bx; };
   const rpEl = id => gDyn.querySelector(`[data-uid="${id}"]`);
   const rpPlaceUnit = (g, x, y) => g && g.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`);
-  // v0.92: play step i: first every move, one unit at a time from the top of the map down, then every battle, top down
-  async function rpAnimate(i) {
-    const n = rp.live.rp.frames.length; if (i < 1 || i >= n) return;
-    if (REDUCED) { rpShow(i); return; }
-    const my = rp, tok = ++my.anim, live = () => rp === my && my.anim === tok;
-    const L = my.live, f = L.rp.frames[i], pv = L.rp.frames[i - 1], hide = rpHide(), bit = rpBit();
-    const moves = rpMoves(i), at = new Map(), shown = new Map();
-    for (const [id, c, r, steps, mask] of pv.u) { at.set(id, [c, r, steps]); shown.set(id, !hide || !!(mask & bit)); }
-    for (const m of moves) if (!at.has(m.id)) { const inF = f.u.find(u => u[0] === m.id); if (!inF) continue; at.set(m.id, [...m.path[0], inF[3]]); shown.set(m.id, m.vis[0]); }
-    my.i = i; my.busy = true; my.paused = false; my.phase = 'Movement';
-    // the board as it stood before the move; units this side cannot see yet are drawn but not shown
-    const movers = new Set(moves.map(m => m.id)), units = [];
-    for (const [id, [c, r, steps]] of at) { const inf = L.rp.info[id]; if (inf && (shown.get(id) || movers.has(id))) units.push({ ...inf, c, r, steps, moved: false, attacked: false, dropped: false }); }
-    state = { ...rpClone(i - 1), units, replayLabel: rpTitle(i) }; render(); rpBar();
-    for (const [id, v] of shown) if (!v) { const g = rpEl(id); if (g) g.style.display = 'none'; }
-    const held = async () => { while (live() && my.paused) await wait(100); return live(); };
+  // v0.93: turn i as single steps: each unit's drive (top of the map down), then each battle (top down) with its retreats and advance
+  function rpSteps(i) {
+    const f = rp.live.rp.frames[i]; if (i < 1 || !f) return [];
+    const moves = rpMoves(i), same = (a, b) => a[0] === b[0] && a[1] === b[1], used = new Set();
+    const steps = moves.filter(q => q.kind === 'm').sort((a, b) => topFirst(a.path[0], b.path[0])).map(m => ({ m }));
+    const rest = moves.filter(q => q.kind !== 'm');
+    for (const ev of (f.ev || []).slice().sort((a, b) => topFirst(a, b))) {
+      const after = [...rest.filter(q => !used.has(q) && q.kind === 'r' && same(q.path[0], ev)), ...rest.filter(q => !used.has(q) && q.kind === 'a' && same(q.path[q.path.length - 1], ev))];
+      after.forEach(q => used.add(q));
+      // a battle this side saw nothing of is left out
+      steps.push({ ev, after });
+    }
+    for (const m of rest.filter(q => !used.has(q)).sort((a, b) => topFirst(a.path[0], b.path[0]))) steps.push({ m });
+    return steps;
+  }
+  const rpDead = (f, st) => { const still = new Set(f.u.map(u => u[0])), by = (st.ev[3] && st.ev[3].by) || []; return q => !still.has(q.id) && ((q.c === st.ev[0] && q.r === st.ev[1]) || by.some(b => b[0] === q.id)); };
+  // the board k steps into turn i: the end of the turn before, with those steps already done
+  function rpBoard(i, k) {
+    const L = rp.live, f = L.rp.frames[i], pv = L.rp.frames[i - 1], hide = rpHide(), bit = rpBit(), steps = rpSteps(i);
+    const at = new Map(), shown = new Map(), movers = new Set();
+    for (const [id, c, r, n, mask] of pv.u) { at.set(id, [c, r, n]); shown.set(id, !hide || !!(mask & bit)); }
+    for (const m of rpMoves(i)) { movers.add(m.id); if (!at.has(m.id)) { const inF = f.u.find(u => u[0] === m.id); if (inF) { at.set(m.id, [...m.path[0], inF[3]]); shown.set(m.id, m.vis[0]); } } }
+    let units = [];
+    for (const [id, [c, r, n]] of at) { const inf = L.rp.info[id]; if (inf && (shown.get(id) || movers.has(id))) units.push({ ...inf, c, r, steps: n, moved: false, attacked: false, dropped: false }); }
+    const done = m => { const u = units.find(q => q.id === m.id), end = m.path[m.path.length - 1]; if (u) { u.c = end[0]; u.r = end[1]; } shown.set(m.id, m.vis[m.vis.length - 1]); };
+    for (const st of steps.slice(0, k)) {
+      if (st.m) done(st.m);
+      else { const dead = rpDead(f, st); units = units.filter(q => !dead(q)); st.after.forEach(done); }
+    }
+    state = { ...rpClone(i - 1), units, replayLabel: rpTitle(i) }; render();
+    for (const u of units) if (!shown.get(u.id)) { const g = rpEl(u.id); if (g) g.style.display = 'none'; }
+    rp.shown = shown; rpOverlay(steps.slice(0, k));
+  }
+  const rpLabel = (steps, k) => { const st = steps[k - 1]; if (!st) return ''; const kind = st.m ? 'Move' : 'Battle', of = steps.filter(q => !q.m === !st.m); return `${kind} ${of.indexOf(st) + 1}/${of.length}`; };
+  // animate one step over the board as it stands before it
+  async function rpRun(i, st, live) {
+    const f = rp.live.rp.frames[i], hide = rpHide(), my = rp;
     const drive = async m => {
-      if (!await held()) return;
-      const g = rpEl(m.id); if (!g) return;
-      const seenAt = m.vis.indexOf(true); prepView(m.path[seenAt]);
+      const g = rpEl(m.id); if (!g || !live()) return;
+      prepView(m.path[m.vis.indexOf(true)]);
       for (let k = 1; k < m.path.length; k++) {
         if (!live()) return;
         const [x1, y1] = center(...m.path[k - 1]), [x2, y2] = center(...m.path[k]), see = m.vis[k - 1] || m.vis[k];
@@ -13212,35 +13249,59 @@ const TerrainArt = (() => {
       g.style.display = m.vis[m.vis.length - 1] ? '' : 'none';
       const u = state.units.find(q => q.id === m.id), end = m.path[m.path.length - 1]; if (u) { u.c = end[0]; u.r = end[1]; }
     };
-    await wait(my.ms * 2); if (!live()) return;
-    for (const m of moves.filter(q => q.kind === 'm').sort((a, b) => topFirst(a.path[0], b.path[0]))) { await drive(m); if (!live()) return; }
-    // combat
-    const battles = (f.ev || []).slice().sort((a, b) => topFirst(a, b)), rest = moves.filter(q => q.kind !== 'm'), used = new Set();
-    if (battles.length || rest.length) { my.phase = 'Combat'; rpBar(); await wait(my.ms * 3); }
-    const same = (a, b) => a[0] === b[0] && a[1] === b[1];
-    const still = new Set(f.u.map(u => u[0]));
-    for (const [c, r] of battles) {
-      if (!await held()) return;
-      prepView([c, r]);
-      const there = state.units.filter(u => u.c === c && u.r === r), [x, y] = center(c, r);
-      await Promise.all([burst(x, y, 52, 'fire'), ...there.map(u => (rpEl(u.id) && shake(u.id, 450)) || null)]);
+    if (st.m) { await drive(st.m); return; }
+    const [c, r, , shot] = st.ev, [x, y] = center(c, r);
+    prepView([c, r]);
+    const there = state.units.filter(u => u.c === c && u.r === r);
+    if (shot) {
+      // guns fire (the attackers' and any on counter-battery), helicopters and drones go in, then the troops charge
+      const from = b => (!hide || b[5] === my.who || !b[4] ? [b[1], b[2]] : b[4]);
+      const by = shot.by || [], fire = [];
+      by.filter(b => b[3] === 'a').forEach((b, n) => fire.push(shell(from(b), [c, r], n * 160)));
+      (shot.cb || []).forEach((b, n) => fire.push(shell(from(b), b[6], 250 + n * 160)));
+      by.filter(b => b[3] === 'h').forEach((b, n) => fire.push(heli(from(b), [c, r], n * 220, b[5])));
+      by.filter(b => b[3] === 'd').forEach((b, n) => fire.push(kamikaze(from(b), [c, r], n * 260)));
+      await Promise.all(fire); if (!live()) return;
+      await Promise.all(by.filter(b => b[3] === 'g').map(b => lunge({ id: b[0], c: b[1], r: b[2] }, [c, r])));
       if (!live()) return;
-      for (const u of there) if (!still.has(u.id)) { const g = rpEl(u.id); if (g) g.style.display = 'none'; }
-      // the beaten pull back, then the winners move up
-      for (const m of rest.filter(q => q.kind === 'r' && same(q.path[0], [c, r]))) { used.add(m); await drive(m); }
-      for (const m of rest.filter(q => q.kind === 'a' && same(q.path[q.path.length - 1], [c, r]))) { used.add(m); await drive(m); }
-      if (!live()) return;
-      await wait(my.ms);
     }
-    for (const m of rest.filter(q => !used.has(q)).sort((a, b) => topFirst(a.path[0], b.path[0]))) { await drive(m); if (!live()) return; }
-    await wait(my.ms * 2); if (!live()) return;
-    rpShow(i);
+    await Promise.all([burst(x, y, 52, 'fire'), ...there.map(u => shake(u.id, 450))]);
+    if (!live()) return;
+    const dead = rpDead(f, st);
+    for (const u of state.units.filter(dead)) { const g = rpEl(u.id); if (g) g.style.display = 'none'; }
+    for (const m of st.after) { await drive(m); if (!live()) return; }
   }
-  function rpOverlay() {
+  // one step forward: finishes whatever is moving, then plays the next drive or battle
+  async function rpFwd() {
+    const my = rp, n = my.live.rp.frames.length;
+    let i = my.i, k = my.k;
+    if (k >= rpSteps(i).length) { if (i >= n - 1) { if (my.busy) rpShow(i); return false; } i++; k = 0; }
+    const steps = rpSteps(i);
+    if (!steps.length) { rpShow(i); return true; }
+    const tok = ++my.anim, live = () => rp === my && my.anim === tok;
+    rp.i = i; rp.k = k; rpBoard(i, k);
+    rp.k = k + 1; rp.busy = true; rp.phase = rpLabel(steps, k + 1); rpBar();
+    if (!REDUCED) await rpRun(i, steps[k], live);
+    if (!live()) return false;
+    rp.busy = false;
+    if (rp.k >= steps.length) { rp.anim++; state = rpClone(i); render(); rpOverlay(); rpBar(); }
+    else { rpBoard(i, rp.k); rpBar(); }
+    return true;
+  }
+  // one step back
+  function rpBack() {
+    const i = rp.i, k = rp.k;
+    if (i === 0) return;
+    if (k <= 1) { rpShow(i - 1); return; }
+    rp.anim++; rp.busy = false; rp.k = k - 1; rp.phase = rpLabel(rpSteps(i), k - 1); rpBoard(i, k - 1); rpBar();
+  }
+  // the blasts and (if wanted) path arrows for what has happened so far in this turn
+  function rpOverlay(part) {
     const old = document.getElementById('rpOv'); if (old) old.remove();
     const g = document.createElementNS(NS, 'g'); g.id = 'rpOv'; $('gFx').appendChild(g);
     const fr = rp.live.rp.frames, f = fr[rp.i], pv = fr[rp.i - 1]; if (!pv) return;
-    if (rp.arrows) for (const m of rpMoves(rp.i)) {
+    const moves = part ? part.flatMap(st => (st.m ? [st.m] : st.after)) : rpMoves(rp.i), blasts = part ? part.filter(st => st.ev).map(st => st.ev) : f.ev || [];
+    if (rp.arrows) for (const m of moves) {
       // the arrow follows the unit's own path, broken where it could not be seen
       const col = sideOf(m.side).color || '#fff', pts = m.path.map(h => center(...h));
       for (let k = 1; k < pts.length; k++) {
@@ -13254,7 +13315,7 @@ const TerrainArt = (() => {
         }
       }
     }
-    for (const [c, r, kind] of f.ev || []) {
+    for (const [c, r, kind] of blasts) {
       const [x, y] = center(c, r), e = document.createElementNS(NS, 'g');
       e.setAttribute('transform', `translate(${x} ${y})`); e.setAttribute('class', 'rpBlast');
       const R = kind === 'a' ? 15 : 17, pts = [];
@@ -13265,36 +13326,34 @@ const TerrainArt = (() => {
   }
   const RP_SPEEDS = [[230, 'Slow'], [120, 'Normal'], [60, 'Fast']];
   function rpBar() {
-    const n = rp.live.rp.frames.length, el = $('rpBar'), going = (rp.busy || rp.playing) && !rp.paused, spd = RP_SPEEDS.find(x => x[0] === rp.ms) || RP_SPEEDS[1];
+    const n = rp.live.rp.frames.length, el = $('rpBar'), going = rp.playing, spd = RP_SPEEDS.find(x => x[0] === rp.ms) || RP_SPEEDS[1];
     el.innerHTML = `<div class="rptop" title="Drag to move"><i aria-hidden="true">⠿</i><b>${esc(rpTitle(rp.i))}${rp.phase ? ` · ${rp.phase}` : ''}</b><button type="button" data-rp="exit" aria-label="Back to the game"${rp.last ? ' class="primary"' : ''}>${rp.last ? 'Start turn' : '✕'}</button></div>
       <input type="range" min="0" max="${n - 1}" value="${rp.i}" data-rp="seek" aria-label="Turn">
-      <div class="rpbtns"><button type="button" data-rp="back" aria-label="Back one turn">⏮</button><button type="button" class="primary" data-rp="play" aria-label="${going ? 'Pause' : 'Play'}">${going ? '⏸' : '▶'}</button><button type="button" data-rp="fwd" aria-label="Next turn">⏭</button><button type="button" data-rp="speed" aria-label="Speed">${spd[1]}</button><button type="button" data-rp="arrows" aria-pressed="${rp.arrows}" aria-label="Path arrows">➝ ${rp.arrows ? 'on' : 'off'}</button></div>`;
+      <div class="rpbtns rpsteps"><button type="button" class="primary" data-rp="play" aria-label="${going ? 'Pause' : 'Play'}">${going ? '⏸' : '▶'}</button><button type="button" data-rp="sback" aria-label="Step back">‹ Step</button><button type="button" data-rp="sfwd" aria-label="Step forward">Step ›</button></div>
+      <div class="rpbtns"><button type="button" data-rp="speed" aria-label="Speed">${spd[1]}</button><button type="button" data-rp="arrows" aria-pressed="${rp.arrows}" aria-label="Path arrows">Arrows ${rp.arrows ? 'on' : 'off'}</button></div>`;
   }
-  async function rpPlay(on) {
+  async function rpPlay() {
     const my = rp; if (!my) return;
-    if (!on) { my.playing = false; if (my.busy) my.paused = true; rpBar(); return; }
-    if (my.busy) { my.paused = false; my.playing = true; rpBar(); return; }
-    const n = my.live.rp.frames.length; if (my.i >= n - 1) rpShow(0);
-    my.playing = true;
-    while (rp === my && my.playing && my.i < n - 1) {
-      const want = my.i + 1; await rpAnimate(want);
-      if (rp !== my || my.i !== want) return;   // jumped elsewhere meanwhile
-      if (my.busy) return;
-      await wait(my.ms * 3);
+    if (my.i >= my.live.rp.frames.length - 1 && my.k >= rpSteps(my.i).length) rpShow(0);
+    my.playing = true; rpBar();
+    const run = my.run = (my.run || 0) + 1, on = () => rp === my && my.playing && my.run === run;
+    while (on()) {
+      if (!await rpFwd()) break;
+      if (on()) await wait(my.ms * (my.k >= rpSteps(my.i).length ? 4 : 1));
     }
-    if (rp === my) { my.playing = false; rpBar(); }
+    if (rp === my && my.run === run) { my.playing = false; rpBar(); }
   }
   function rpClick(e) {
     const b = e.target.closest('[data-rp]'); if (!b || !rp) return;
     const w = b.dataset.rp;
     if (w === 'seek') { rp.playing = false; rpShow(Number(b.value)); return; }
     if (e.type === 'input') return;
-    if (w === 'play') { rpPlay(!((rp.busy || rp.playing) && !rp.paused)); return; }
-    if (w === 'arrows') { rp.arrows = !rp.arrows; try { localStorage.setItem('hexfront.rparrows', rp.arrows ? '1' : '0'); } catch (x) { /* ignore */ } if (!rp.busy) rpOverlay(); rpBar(); return; }
+    if (w === 'play') { if (rp.playing) { rp.playing = false; rpBar(); } else rpPlay(); return; }
+    if (w === 'arrows') { rp.arrows = !rp.arrows; try { localStorage.setItem('hexfront.rparrows', rp.arrows ? '1' : '0'); } catch (x) { /* ignore */ } if (!rp.busy) rpOverlay(rp.k < rpSteps(rp.i).length ? rpSteps(rp.i).slice(0, rp.k) : null); rpBar(); return; }
     if (w === 'speed') { const k = RP_SPEEDS.findIndex(x => x[0] === rp.ms); rp.ms = RP_SPEEDS[(k + 1) % RP_SPEEDS.length][0]; try { localStorage.setItem('hexfront.rpms', rp.ms); } catch (x) { /* ignore */ } rpBar(); return; }
     rp.playing = false;
-    if (w === 'back') rpShow(rp.i - 1);
-    else if (w === 'fwd') { if (rp.busy) rpShow(rp.i); else if (rp.i < rp.live.rp.frames.length - 1) rpAnimate(rp.i + 1); }
+    if (w === 'sfwd') rpFwd();
+    else if (w === 'sback') rpBack();
     else if (w === 'exit') endReplay();
   }
   // v0.92: the replay box can be dragged anywhere over the map; its place is remembered (as a share of the free space)
@@ -13321,10 +13380,8 @@ const TerrainArt = (() => {
     return fr.length >= 2 && prev && prev.a && prev.a !== state.active;
   }
   function watchLastMove() {
-    startReplay(false); if (!rp) { openBrief(); return; }
-    rp.last = true; const my = rp, n = rp.live.rp.frames.length;
-    rpShow(n - 2);
-    setTimeout(() => { if (rp === my && !my.busy && my.i === n - 2) rpAnimate(n - 1); }, 900);
+    startReplay(); if (!rp) { openBrief(); return; }
+    rp.last = true; rpShow(rp.live.rp.frames.length - 2);
   }
   function endReplay() {
     if (!rp) return; rp.anim++; rp.playing = false;
@@ -13333,7 +13390,7 @@ const TerrainArt = (() => {
     state = rp.live; rp = null; document.body.classList.remove('replaying'); const el = $('rpBar'); if (el) el.hidden = true; { const ov = document.getElementById('rpOv'); if (ov) ov.remove(); }
     sel = null; render();
   }
-  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#rpOpen')) startReplay(false); });
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#rpOpen')) startReplay(); });
   // v0.62: end-of-theater report: a news-style paragraph, the cost of war and the top units
   function newsStory(nx) {
     const w = state.winner.side, W = w ? sideOf(w) : null, foe = w ? E.other(w) : null, sc2 = E.SCEN[state.scen];
@@ -14668,7 +14725,7 @@ const TerrainArt = (() => {
     if (b.dataset.cv === 'pmail') sendTurn('email');
     if (b.dataset.cv === 'ptext') sendTurn('text');
     if (b.dataset.cv === 'pmore') { showWaiting(); openSend(); }
-    if (b.dataset.cv === 'rewatch') startReplay(true);
+    if (b.dataset.cv === 'rewatch') startReplay();
     if (b.dataset.cv === 'exppb') recDownload(recs.cur);
     if (b.dataset.cv === 'cowrev') showCowReport();
     if (b.dataset.cv === 'toprev') showTopUnits();

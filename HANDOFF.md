@@ -1878,3 +1878,8 @@ The checks already exist (ui ~2176–2197, askFirst), but the cover always reads
 - Replay: engine records every move path (frame.mv = [id, path, 'm'|'r'|'a', seen-mask per hex, side]). Each turn plays movement (top of map down, hex by hex), then combat (explosions, retreats, advances, top down). Small draggable box (position remembered), arrows off by default and follow paths, speed Slow/Normal/Fast. Turns saved before this build move in straight lines.
 - Tests: tools/cb92.js.
 - Backlog: computer player does not use counter-battery yet.
+
+## v0.93.0 — replay stepping and combat animation (2026-12-31)
+- Replay opens paused (Replay button, rewatch, and the other side's last move at turn start).
+- Play / Step back / Step forward side by side; one step = one unit's drive or one battle. Slider still jumps by turn.
+- Engine records per battle who attacked and which counter-battery guns fired (ev[3] = {by, cb}); replay shows shells, helicopters, drones and attack lunges. Older turns show explosions only.
