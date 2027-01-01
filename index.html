@@ -7730,7 +7730,7 @@ const AI = (() => {
   const ENV = (typeof process !== 'undefined' && process.env) ? process.env : {};
   const AI_FLAGS = { noGuard: true, ghosts: true, camp: true, rear: true, line: true };
   if (ENV.NF) for (const f of ENV.NF.split(',').filter(Boolean)) { if (f[0] === '-') delete AI_FLAGS[f.slice(1)]; else AI_FLAGS[f] = true; }
-  const KN = { hqLone: 3, massPen: 3, rearW: 1.2, rearF: 0.25, isoW: 3.5, flankW: 1.0, hqW: 3, hurtW: 4, artT: 3, expW: 0.5, coverW: 1.0, armorSafe: 1.6, cutW: 0.3, minCol: 3, terrW: 1.2, passes: 1, campDecay: 0.85, tiredCost: 0.6, failK: 0.8, advW: 0.12, fatW: 0.8, restW: 0.8, vmIn: 1.8, vmOut: 0.6, vmHold: 0.5, samples: 2, vpW: 4, capW: 6, loneUC: 0.3, loneB: 1.2, trapB: 2, loneTh: 0.4, pocketB: 1.2, pocketTh: 0.5, pocketR: 3, prizeB: 0.8, ctrK: 0.7, hqAir: 2.5, focusW: 0.3, focusR: 7, defRatio: 3, capF: 1.5, bombT: 1, bombR: 3, bombGuns: 1, bombCol: 3, swapN: 1, gunW: 3, avenues: 1, sepL: 4, envelop: 1, swap: 1 };
+  const KN = { hqLone: 3, massPen: 3, rearW: 1.2, rearF: 0.25, isoW: 3.5, flankW: 1.0, hqW: 3, hurtW: 4, artT: 3, expW: 0.5, coverW: 1.0, armorSafe: 1.6, cutW: 0.3, minCol: 3, terrW: 1.2, passes: 1, campDecay: 0.85, tiredCost: 0.6, failK: 0.8, advW: 0.12, fatW: 0.8, restW: 0.8, vmIn: 1.8, vmOut: 0.6, vmHold: 0.5, samples: 2, vpW: 4, capW: 6, loneUC: 0.3, loneB: 1.2, trapB: 2, loneTh: 0.4, pocketB: 1.2, pocketTh: 0.5, pocketR: 3, prizeB: 0.8, ctrK: 0.7, hqAir: 2.5, focusW: 0.3, focusR: 7, defRatio: 3, capF: 1.5, bombT: 1, bombR: 3, bombGuns: 1, bombCol: 3, swapN: 1, gunW: 3, arStep: 5, arEdge: 1.15, arSide: 1.5, arBack: 0.65, arCol: 3, arCity: 7, arRatio: 2, arLead: 0, arShare: 0.22, arHurt: 4, arGap: 1, arTired: 2, arForm: 0.4, arDng: 0, arSup: 2, arCityD: 2, arLone: 4, arUntil: 99, arFrom: 1, avenues: 1, sepL: 4, envelop: 1, swap: 1 };
   if (ENV.NK) Object.assign(KN, JSON.parse(ENV.NK));
   const DANGER_K = KN.DK ?? 0.7, GUARD_K = KN.GK ?? 0.6;
   const E = (typeof Engine !== 'undefined') ? Engine : require('./engine.js');
@@ -7739,7 +7739,7 @@ const AI = (() => {
   // Difficulty levels. cover: fill gaps in the line; terrW: value of defensive ground; noise: random error in
   // choosing hexes; idle: chance a spare unit just stays put. Randomness uses the AI's own seed, never the game's dice.
   const PROFILES = {
-    hard: { v96: true, v95: true, v89: true, v88: true, v87: true, v86: true, v85: true, v83: true, v82: true, v80: true, v79: true, x1: 1, v78: true, armFree: true, armSwap: true, sup: 1, lone: 1, fline: 1, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
+    hard: { v97: true, v96: true, v95: true, v89: true, v88: true, v87: true, v86: true, v85: true, v83: true, v82: true, v80: true, v79: true, x1: 1, v78: true, armFree: true, armSwap: true, sup: 1, lone: 1, fline: 1, attackThresh: KN.attackThresh ?? 0.35, planThresh: KN.planThresh ?? 0.6, unitCost: KN.unitCost ?? 0.12, dangerW: KN.dangerW ?? 1.0, cover: true, terrW: KN.terrW, noise: 0, idle: 0, rear: 1 },
     normal: { attackThresh: 0.5, planThresh: 0.9, unitCost: 0.12, dangerW: 0.5, cover: false, terrW: 0.25, noise: KN.nNoise ?? 2, idle: 0.12, stopP: 0.1, rear: 0.5 },
     easy: { attackThresh: 1.0, planThresh: 1.8, unitCost: 0.12, dangerW: 0.15, cover: false, terrW: 0, noise: KN.eNoise ?? 5, idle: 0.35, stopP: 0.35, rear: 0 },
   };
@@ -8610,6 +8610,7 @@ const AI = (() => {
       else if (near) near.id = null;
       return best && best.e;
     }
+    const army = PR.v97 && String(s.scen).startsWith('bw-') ? armySetup() : null;
     const pressing = PR.v95 && !spent && (ctx.role !== 'defender' || kn('defRatio') < 9);
     const focus = pressing ? pickFocus() : null;
     ctx.focus = focus ? [focus.c, focus.r] : null;
@@ -8730,9 +8731,17 @@ const AI = (() => {
     for (const { t } of ranked) {
       const g = buildGroup(t, new Set());
       if (g && ctx.bomb && t.c === ctx.bomb[0] && t.r === ctx.bomb[1] && !g.members.every(x => E.TYPES[x.u.type].range) && E.oddsFor(s, K(t.c, t.r), g.members.map(x => x.u.id)).col < kn('bombCol')) continue;
+      // v0.97: the army plan only strikes with the odds (3:1, or 2:1 on a reduced unit) and does not chase far past its line
+      let odds = false;
+      if (army && g && !PR.xb) {
+        const att = g.members.reduce((a, x) => a + E.factors(s, x.u).a, 0), r = att / Math.max(0.5, E.defense(s, t).d);
+        if (r < (t.steps < 2 ? kn('arRatio') - 1 : kn('arRatio'))) continue;
+        if (ctx.depth(t.c, t.r) > army.L[army.zl(Math.round(ctx.along(t.c, t.r)))] + 5) continue;
+        odds = true;
+      }
       const quiet = (PR.v78 && PASSIVE[side] && PASSIVE[side].q >= 2) ? Math.min(PASSIVE[side].q - 1, 3) * 0.15 : 0;
       const lt = (PR.v80 && !PR.y1 && ctx.lone && ctx.lone.has(t.id) ? kn('loneTh') : 1) * (ctx.pocket.has(t.id) ? kn('pocketTh') : 1) * (ctx.counter ? kn('ctrK') : 1);
-      if (!g || g.score < (PR.v78 && ctx.push ? P_.planThresh * 0.4 : (P_.planThresh - quiet) * lt * (PR.v82 && ctx.even ? 0.7 : 1) * (ctx.siege ? 0.5 : 1))) continue;
+      if (!g || (!(odds && g.score > -0.5)) && g.score < (PR.v78 && ctx.push ? P_.planThresh * 0.4 : (P_.planThresh - quiet) * lt * (PR.v82 && ctx.even ? 0.7 : 1) * (ctx.siege ? 0.5 : 1))) continue;
       for (const mm of g.members) {
         used.add(mm.u.id);
         if (mm.k !== K(mm.u.c, mm.u.r)) { plan.set(mm.u.id, mm.k); SRC.set(mm.u.id, 'grp'); taken.add(mm.k); }
@@ -8788,7 +8797,206 @@ const AI = (() => {
     // v0.76: FRONT LINE. A defending (or even-handed) side holds a continuous line: one unit every second hex across the front,
     // one hex short of the enemy (zones of control close the gaps between them), on the best ground in each stretch. Units that
     // already hold a stretch stay; second-line units fill the empty stretches nearest them; units too far away march toward a stretch.
-    if (PR.fline && ctx.role !== 'attacker' && (ctx.role === 'defender' || PR.fline >= 2 || (PR.v83 && !ctx.push))) frontLine();   // v0.83: balanced sides (campaigns, Border War) hold a line too
+    if (army && !PR.xm && s.turn <= kn('arUntil') && s.turn >= kn('arFrom')) armyMoves(army);
+    else if (PR.fline && ctx.role !== 'attacker' && (ctx.role === 'defender' || PR.fline >= 2 || (PR.v83 && !ctx.push))) frontLine();   // v0.83: balanced sides (campaigns, Border War) hold a line too
+    // ---------- v0.97: ARMY PLAN (Border War). The player's own method: pick a main zone (north, centre or south),
+    // form a connected line in all three, mass the reserve in the main one, advance line by line, fall back when
+    // outnumbered, strike only with the odds, then close on the enemy capital. ----------
+    function armySetup() {
+      const land = Object.keys(m.terr).filter(k => !E.hexInfo(m, k).impass);
+      const lat = k => Math.round(ctx.along(...P(k))), dep = k => ctx.depth(...P(k));
+      let lo = 1e9, hi = -1e9; for (const k of land) { const l = lat(k); if (l < lo) lo = l; if (l > hi) hi = l; }
+      const zl = l => Math.max(0, Math.min(2, Math.floor((l - lo) * 3 / (hi - lo + 1))));
+      const rows = new Map(); for (const k of land) { const l = lat(k); if (!rows.has(l)) rows.set(l, []); rows.get(l).push(k); }
+      const foeSide = E.other(side);
+      const myCap = ctx.sc.cities.find(c => c.cap && c.owner === side), foeCap = ctx.sc.cities.find(c => c.cap && c.owner === foeSide);
+      if (!myCap || !foeCap) return null;
+      const capD = ctx.depth(myCap.c, myCap.r), goalD = ctx.depth(foeCap.c, foeCap.r), goalL = Math.round(ctx.along(foeCap.c, foeCap.r));
+      const width = Math.max(...land.map(dep));
+      // rating a zone for an advance: open ground, few water hexes to fight through, cities worth taking, close to our reserve
+      const rate = z => {
+        let n = 0, rough = 0, water = 0, vp = 0;
+        for (const k of land) { if (zl(lat(k)) !== z) continue; const d = dep(k); if (d < width * 0.3 || d > width * 0.85) continue; n++; const h = E.hexInfo(m, k); rough += h.def; if (m.river.has(k)) water++; }
+        for (const c of ctx.sc.cities) if (c.owner === foeSide && zl(Math.round(ctx.along(c.c, c.r))) === z) vp += c.vp;
+        const mid = lo + (z + 0.5) * (hi - lo + 1) / 3;
+        return vp * 1.0 - (rough / Math.max(1, n)) * 22 - (water / Math.max(1, n)) * 25 - Math.abs(mid - ctx.along(myCap.c, myCap.r)) * 0.35 - Math.abs(mid - goalL) * 0.15;
+      };
+      const start = [0, 1, 2].map(z => {
+        const rv = land.filter(k => m.river.has(k) && zl(lat(k)) === z).map(dep).filter(d => d > width * 0.3 && d < width * 0.7).sort((a, b) => a - b);
+        const river = rv.length ? rv[rv.length >> 1] : Math.round(width / 2);
+        return Math.max(capD + 3, Math.min(river - 3, capD + 11));
+      });
+      const prev = ARMY.get(side);
+      let mem = prev && prev.scen === s.scen && s.turn >= prev.t ? prev : null;
+      if (!mem) {
+        const main = [0, 1, 2].sort((a, b) => rate(b) - rate(a))[0];
+        const L = start.slice();
+        if (s.turn > 4) for (let z = 0; z < 3; z++) {   // the game was reopened: read the line off where our troops stand
+          const ds = s.units.filter(u => u.side === side && armyLine(u) && zl(Math.round(ctx.along(u.c, u.r))) === z).map(u => ctx.depth(u.c, u.r)).sort((a, b) => a - b);
+          if (ds.length) L[z] = Math.max(capD + 3, ds[Math.floor(ds.length * 0.7)]);
+        }
+        mem = { scen: s.scen, t: -1, main, L, moved: [0, 0, 0] };
+      }
+      const L = mem.L.slice(), moved = mem.moved.slice(), main = mem.main;
+      const strength = u => u.steps * Math.max(1, E.TYPES[u.type].a + E.TYPES[u.type].d) / 2;
+      const ownIn = z => s.units.filter(u => u.side === side && armyLine(u) && zl(Math.round(ctx.along(u.c, u.r))) === z);
+      const foeIn = (z, d) => enemies.filter(e => !E.TYPES[e.type].air && E.TYPES[e.type].a > 0 && zl(Math.round(ctx.along(e.c, e.r))) === z && ctx.depth(e.c, e.r) >= d - 2 && ctx.depth(e.c, e.r) <= d + 7);
+      const conv = () => L[main] >= goalD - 9;
+      // a connected chain of positions: the anchor is the best ground in the zone, every next one touches the chain
+      // (one row up or down, at most one hex forward or back of its neighbour), so each unit supports the next
+      const slotsFor = (z, d, step) => {
+        const ls = [...rows.keys()].filter(l => zl(l) === z).sort((a, b) => a - b);
+        if (!ls.length) return [];
+        const value = k => { const h = E.hexInfo(m, k), ct = m.cities[k]; return h.def * 3 + (m.river.has(k) ? 2 : 0) + (ct ? 2 + (s.owner[k] !== side ? 1 : 0) : 0) - Math.abs(dep(k) - d) * 1.5 - (ctx.supply && !ctx.supply.has(k) ? 6 : 0) - (ctx.enemyAt.has(k) ? 50 : 0); };
+        let mid = (ls[0] + ls[ls.length - 1]) / 2; if (conv() && z !== main) mid = (mid + goalL) / 2;
+        let anchor = null;
+        for (const k of land) { const l = lat(k); if (zl(l) !== z || Math.abs(dep(k) - d) > 2) continue; const v = value(k) - Math.abs(l - mid) * 0.8; if (!anchor || v > anchor.v) anchor = { k, v }; }
+        if (!anchor) return [];
+        const chain = [anchor.k], has = new Set(chain), need = step > 1 ? Math.max(3, Math.ceil(ls.length / 2)) : ls.length + 2;
+        const ends = [anchor.k, anchor.k];   // the low and the high end
+        while (chain.length < need) {
+          let best = null;
+          for (let e = 0; e < 2; e++) {
+            const from = P(ends[e]), dir = e ? 1 : -1;
+            for (const k of land) {
+              const h = P(k), dist = E.dist(from, h); if (dist < 1 || dist > 2 || has.has(k) || ctx.enemyAt.has(k)) continue;
+              const dl = (ctx.along(...h) - ctx.along(...from)) * dir; if (dl <= 0 || dl > 1.5) continue;
+              if (Math.abs(dep(k) - d) > 3 || Math.abs(dep(k) - ctx.depth(...from)) > 1) continue;
+              const v = value(k) - (dist - 1) * 2 - Math.abs(chain.length % 2 - e) * 0.5;
+              if (!best || v > best.v) best = { k, v, e };
+            }
+          }
+          if (!best) break;
+          chain.push(best.k); has.add(best.k); ends[best.e] = best.k;
+        }
+        return chain.map(k => ({ k, z }));
+      };
+      if (mem.t !== s.turn) {
+        mem.t = s.turn;
+        if (s.turn >= 4) for (const z of [main, ...[0, 1, 2].filter(z => z !== main)]) {
+          const mineZ = ownIn(z).filter(u => { const d = ctx.depth(u.c, u.r); return d >= L[z] - 5 && d <= L[z] + 4; });
+          const own = mineZ.reduce((t, u) => t + strength(u), 0), foe = foeIn(z, L[z]).reduce((t, u) => t + strength(u), 0);
+          const sl = slotsFor(z, L[z], z === main ? 1 : 2);
+          const formed = sl.length ? sl.filter(x => mineZ.some(u => E.dist([u.c, u.r], P(x.k)) <= 2)).length / sl.length : 0;
+          const tired = mineZ.length ? mineZ.reduce((t, u) => t + (u.fat || 0), 0) / mineZ.length : 0;
+          const wait = s.turn - moved[z];
+          const edge = z === main ? kn('arEdge') : kn('arSide'), st = kn('arStep');
+          if (foe > 0 && own < kn('arBack') * foe && L[z] > start[z] - 3) { if (wait >= 2) { L[z] -= 3; moved[z] = s.turn; } }   // outnumbered ahead: back to the line behind
+          else if (wait >= (foe > 0 ? kn('arGap') : 1) && formed >= kn('arForm') && tired < kn('arTired') && own >= edge * foe && (z === main || L[z] + st <= L[main] + kn('arLead'))) { L[z] += st; moved[z] = s.turn; }
+          else if (z === main && wait >= 5 && own >= 0.9 * foe && formed >= 0.4) { L[z] += 2; moved[z] = s.turn; }   // never sit for good
+          L[z] = Math.max(capD + 2, Math.min(goalD, L[z]));
+        }
+        mem.L = L.slice(); mem.moved = moved.slice();
+        if (depth === 0) { ARMY.set(side, mem); note('army', { zone: ['north', 'centre', 'south'][main], line: L.slice() }); }
+      }
+      return { main, L: mem.L.slice(), zl, lat, dep, capD, goalD, goalL, slotsFor, conv: conv() };
+    }
+
+    function armyMoves(A) {
+      const main = A.main, L = A.L;
+      const foes = enemies.filter(e => !E.TYPES[e.type].air && E.TYPES[e.type].a > 0);
+      const nearFoe = h => { let b = 99; for (const e of foes) { const d = E.dist(h, [e.c, e.r]); if (d < b) b = d; } return b; };
+      const walk = tk => { let C = WALK.get(m); if (!C) WALK.set(m, C = new Map()); const hit = C.get(tk); if (hit) return hit; const d = new Map([[tk, 0]]), q = [tk]; for (let i = 0; i < q.length; i++) { const [c, r] = P(q[i]); for (const [nc, nr] of E.nbrs(m, c, r)) { const nk = K(nc, nr); if (!d.has(nk) && !E.hexInfo(m, nk).impass) { d.set(nk, d.get(q[i]) + 1); q.push(nk); } } } C.set(tk, d); return d; };
+      const free = u => !used.has(u.id) && !plan.has(u.id);
+      const posNow = { has: k => taken.has(k) };   // hexes our units are already bound for
+      // the best hex this turn on the way to a goal: never stumble into contact or into a massed enemy on the march
+      const step = (u, tk, dm, tag) => {
+        const cur = K(u.c, u.r); let best = null;
+        const others = mine.filter(o => o !== u && armyLine(o)).map(o => { const k = plan.get(o.id); return k ? P(k) : [o.c, o.r]; });
+        for (const k of [cur, ...reach.get(u.id).keys()]) {
+          if (k !== cur && taken.has(k)) continue;
+          const d = dm.get(k); if (d == null) continue;
+          const h = P(k), nf = nearFoe(h);
+          let v = -d * 3 + E.hexInfo(m, k).def * (d <= 2 ? 2 : 0.5) + (m.river.has(k) && d <= 2 ? 1 : 0);
+          if (nf <= 1 && k !== tk) v -= 12;
+          if (nf <= 3 && ctx.massed(k) && !E.TYPES[u.type].range) { danger(ctx, u, k, 1); if (DCOL >= 4) v -= 6; }
+          if (ctx.supply && !ctx.supply.has(k)) v -= 8;
+          if (ctx.rigged.has(k)) v -= 50;
+          if (kn('arLone') && nf <= 7) { let bd = 9; for (const o of others) { const od = E.dist(h, o); if (od < bd) bd = od; } if (bd > 2) v -= kn('arLone'); else if (bd > 1) v -= kn('arLone') * 0.35; }
+          if (kn('arDng') && nf <= 5) v -= kn('arDng') * danger(ctx, u, k, 1);
+          if (kn('arSup') && nf <= 5) { let n = 0; for (const [c, r] of E.nbrs(m, ...h)) { const h2 = K(c, r); if (posNow.has(h2) && h2 !== cur) n++; } v += kn('arSup') * Math.min(2, n); }
+          if (!best || v > best.v) best = { k, v };
+        }
+        used.add(u.id);
+        if (best && best.k !== cur) { plan.set(u.id, best.k); taken.add(best.k); SRC.set(u.id, tag); } else taken.add(cur);
+      };
+      const rowMid = z => { const sl = A.slotsFor(z, L[z], 1); return sl.length ? sl[sl.length >> 1] : null; };
+      // 1. headquarters: one behind each stretch of the line (the main one first), close enough for hurt units to reach, never near the enemy
+      const hqs = mine.filter(u => u.type === 'hq' && free(u));
+      const hqAt = [];
+      const zOrder = [main, ...[0, 1, 2].filter(z => z !== main)];
+      const hqLeft = hqs.slice();
+      for (let i = 0; i < hqs.length; i++) {
+        const z = zOrder[i % 3], mid = rowMid(z); if (!mid) continue;
+        const behind = A.slotsFor(z, Math.max(A.capD, L[z] - 3), 1); const t = behind.length ? behind[behind.length >> 1] : mid;
+        const tp = P(t.k);
+        hqLeft.sort((a, b) => E.dist([a.c, a.r], tp) - E.dist([b.c, b.r], tp));
+        const u = hqLeft.shift(); if (!u) break;
+        const dm = walk(t.k), cur = K(u.c, u.r); let best = null;
+        for (const k of [cur, ...reach.get(u.id).keys()]) {
+          if (k !== cur && taken.has(k)) continue; const d = dm.get(k); if (d == null) continue;
+          const nf = nearFoe(P(k)); const v = -d - (nf <= 3 ? (4 - nf) * 8 : 0) - (ctx.supply && !ctx.supply.has(k) ? 10 : 0);
+          if (!best || v > best.v) best = { k, v };
+        }
+        used.add(u.id); if (best && best.k !== cur) { plan.set(u.id, best.k); taken.add(best.k); SRC.set(u.id, 'army'); }
+        hqAt.push(P(best ? best.k : cur));
+      }
+      // 2. hurt units go back next to a headquarters and are rebuilt
+      let sent = 0;
+      const hurt = mine.filter(u => free(u) && u.steps < 2 && !E.TYPES[u.type].steps && !u.oos && u.type !== 'hq').sort((a, b) => E.TYPES[b.type].a - E.TYPES[a.type].a);
+      for (const u of hurt) {
+        if (sent >= kn('arHurt') || !hqAt.length) break;
+        const at = [u.c, u.r], hq = hqAt.slice().sort((a, b) => E.dist(a, at) - E.dist(b, at))[0];
+        if (E.dist(hq, at) <= 1 && nearFoe(at) > 1) { used.add(u.id); taken.add(K(u.c, u.r)); sent++; continue; }
+        if (E.dist(hq, at) > 12) continue;
+        const dm = walk(K(...hq)); let best = null;
+        for (const k of reach.get(u.id).keys()) {
+          if (taken.has(k)) continue; const d = dm.get(k); if (d == null) continue;
+          const nf = nearFoe(P(k)); const v = -Math.abs(d - 1) * 3 - (nf <= 1 ? 10 : 0) + E.hexInfo(m, k).def;
+          if (!best || v > best.v) best = { k, v };
+        }
+        if (best) { used.add(u.id); plan.set(u.id, best.k); taken.add(best.k); SRC.set(u.id, 'army'); sent++; }
+      }
+      // 2b. cities for the taking: an enemy city with nobody of theirs near it is walked into by the closest unit that can reach it
+      if (kn('arCity')) for (const ct of ctx.sc.cities) {
+        const ck = K(ct.c, ct.r); if (s.owner[ck] === side || taken.has(ck) || foes.some(e => E.dist([e.c, e.r], [ct.c, ct.r]) <= kn('arCityD'))) continue;
+        const dm = walk(ck);
+        const cand = mine.filter(u => free(u) && armyLine(u) && (dm.get(K(u.c, u.r)) ?? 99) <= kn('arCity')).sort((a, b) => dm.get(K(a.c, a.r)) - dm.get(K(b.c, b.r)))[0];
+        if (cand) { if (reach.get(cand.id).has(ck)) { used.add(cand.id); plan.set(cand.id, ck); taken.add(ck); SRC.set(cand.id, 'army'); } else step(cand, ck, dm, 'army'); }
+      }
+      // 3. the line: a thin connected screen in the side zones, everyone else (capital reserve and reinforcements) in the main zone
+      const pool = mine.filter(u => free(u) && armyLine(u) && !(m.cities[K(u.c, u.r)] && s.owner[K(u.c, u.r)] === side && m.cities[K(u.c, u.r)].cap && (ctx.cityThreat[K(u.c, u.r)] || 0) > 0));
+      const total = pool.length, sideMax = Math.max(2, Math.round(total * kn('arShare')));
+      const place = (slots, max) => {
+        let n = 0;
+        for (const sl of slots) {
+          if (n >= max) break;
+          const dm = walk(sl.k); let best = null;
+          for (const u of pool) if (free(u)) { const d = dm.get(K(u.c, u.r)); if (d != null) { const v = d - (u.steps >= 2 ? 0.5 : 0); if (!best || v < best.v) best = { u, v }; } }
+          if (!best) break;
+          n++; step(best.u, sl.k, dm, 'army');
+        }
+      };
+      for (const z of zOrder.slice(1)) place(A.slotsFor(z, L[z], 2), sideMax);
+      place(A.slotsFor(main, L[main], 1), 99);
+      place(A.slotsFor(main, Math.max(A.capD, L[main] - 2), 2), 99);      // second line: the fresh troops behind the front
+      for (const z of zOrder.slice(1)) place(A.slotsFor(z, Math.max(A.capD, L[z] - 1), 2), 99);
+      // 4. guns: in range of the enemy ahead but never in contact, else up behind the main line
+      const guns = mine.filter(u => free(u) && E.TYPES[u.type].range && !E.TYPES[u.type].air && !['drn', 'msl', 'hel'].includes(E.TYPES[u.type].sym));
+      for (let i = 0; i < guns.length; i++) {
+        const u = guns[i], R = E.TYPES[u.type].range, z = i % 3 === 2 ? zOrder[1] : main;
+        const behind = A.slotsFor(z, Math.max(A.capD, L[z] - 2), 1); if (!behind.length) continue;
+        const t = behind[(i * 3 + (behind.length >> 1)) % behind.length], dm = walk(t.k), cur = K(u.c, u.r); let best = null;
+        for (const k of [cur, ...reach.get(u.id).keys()]) {
+          if (k !== cur && taken.has(k)) continue; const d = dm.get(k); if (d == null) continue;
+          const h = P(k), nf = nearFoe(h); const hits = nf >= 2 && nf <= R;
+          const v = (hits ? 20 : -d * 2) - (nf <= 1 ? 30 : 0) + E.hexInfo(m, k).def + (k === cur ? 0.5 : 0) - (ctx.supply && !ctx.supply.has(k) ? 8 : 0);
+          if (!best || v > best.v) best = { k, v };
+        }
+        used.add(u.id); if (best && best.k !== cur) { plan.set(u.id, best.k); taken.add(best.k); SRC.set(u.id, 'army'); }
+      }
+    }
+
     function frontLine() {
       const D = (c, r) => ctx.depth(c, r), L = (c, r) => ctx.along(c, r);
       const land = enemies.filter(e => !E.isShip(e) && E.TYPES[e.type].a > 0); if (!land.length) return;
@@ -8911,6 +9119,10 @@ const AI = (() => {
         if (here && !sg.done && s.turn - sg.t0 < kn('bombT') && !od.bombard && od.col < kn('bombCol')) continue;   // still softening it up
         // v0.78: no long shots: 1:1 or worse only when desperate (or 1:1 for a capital); 2:1 into a city, river or dug-in unit has to be worth it
         let oddsPen = 0;
+        if (PR.v97 && !PR.xa && String(s.scen).startsWith('bw-') && !od.bombard && !DESP) {
+          const ct = E.getMap(s.scen).cities[tk];
+          if (od.col < kn('arCol') && !(od.col === kn('arCol') - 1 && (t.steps < 2 || !cr || (ct && ct.cap) || od.mult <= 1))) continue;
+        }
         if (here && od.bombard && r.ev > -Infinity) r.ev += 1;
         if (PR.v78 && !od.bombard && !DESP) {
           const capT = (() => { const ct = E.getMap(s.scen).cities[tk]; return ct && ct.cap; })();
@@ -8935,6 +9147,9 @@ const AI = (() => {
     return best && best.score >= th ? best : null;
   }
   const SIEGEB = new Map();   // v0.96: the siege under way: { p, t0, done }
+  const WALK = new WeakMap();
+  const ARMY = new Map();   // v0.97: the army plan of each side: { scen, t, main, L: line depth per zone, moved }
+  const armyLine = u => { const t = E.TYPES[u.type]; return !t.range && !t.air && !E.isShip(u) && t.d >= 2 && !['hq', 'fhq', 'drn', 'rdu', 'aaa', 'hel', 'rad', 'eng', 'adu', 'sup', 'mp', 'alc', 'par'].includes(u.type); };
   const FOCUS = new Map();   // v0.95: the main effort of each side: { t: turn, id, p }
   const PASSIVE = {}, PUSH = {}, SIEGE = {}, BCTX = {}, MISSMEM = new Map();
   // v0.89: what makes a target worth extra: a pocket (cut off, or airborne on its own) and the soft, valuable units (guns, HQs, flak, radar, supply)
@@ -8999,7 +9214,7 @@ const AI = (() => {
   function playMoves(s, side, plan, doA) {
     if (PR.v79 && !PR.x8) for (const [id, k] of [...plan.entries()]) {   // v0.79: no going back to the hex held two turns ago unless to attack or to hold a city
       const u = E.byId(s, id), e = u && hmemOf(side, u);
-      if (e && e.t === s.turn && e.h[0] === k && k !== K(u.c, u.r) && !['grp', 'gar', 'swap', 'ring'].includes(SRC.get(id))) plan.delete(id);
+      if (e && e.t === s.turn && e.h[0] === k && k !== K(u.c, u.r) && !['grp', 'gar', 'swap', 'ring', 'army'].includes(SRC.get(id))) plan.delete(id);
     }
     let todo = [...plan.entries()];
     for (let round = 0; round < 3 && todo.length && !s.winner; round++) {
@@ -9165,7 +9380,7 @@ const AI = (() => {
   }
 
   function takeTurn(real) {
-    if (real.turn <= 1) { FOCUS.delete(real.active); SIEGEB.delete(real.active); for (const k of [...MISSMEM.keys()]) if (k.startsWith(real.active + ':')) MISSMEM.delete(k); }   // v0.89: a new game
+    if (real.turn <= 1) { FOCUS.delete(real.active); ARMY.delete(real.active); SIEGEB.delete(real.active); for (const k of [...MISSMEM.keys()]) if (k.startsWith(real.active + ':')) MISSMEM.delete(k); }   // v0.89: a new game
     if (real.phase === 'setup') {   // the computer keeps the automatic set-up, and takes the combat specialists on offer that suit the foe
       const sp = real.spec && real.spec[real.active], out = [];
       if (sp && sp.left > 0) {
@@ -9366,7 +9581,7 @@ const AI = (() => {
       else if (F.planes.length < E.AF.fleetMax) {
         const off = (F.offer && F.offer.length ? F.offer : E.afRoster(s, side)).map(id => E.AIRFRAMES[id]);
         const nf = F.planes.filter(p => E.afNum(p, 'a') >= 4).length, nb = F.planes.filter(p => E.afNum(p, 't') >= 4 || E.afNum(p, 's') >= 4).length, ns = F.planes.filter(p => E.afNum(p, 's') >= 4).length;
-        const val = f => nf <= nb && !F.pend.third ? f.a * 2 + f.t * 0.3 : F.pend.third && !ns ? f.s * 2 + f.t * 0.5 : (f.t + f.s) * 1.2 + f.a * 0.3;
+        const val = f => nf <= nb && !F.pend.third ? f.a * 2 + f.t * 0.3 : PR.v97 && String(s.scen).startsWith('bw-') ? f.t * 2 + f.s * 0.2 + f.a * 0.3 : F.pend.third && !ns ? f.s * 2 + f.t * 0.5 : (f.t + f.s) * 1.2 + f.a * 0.3;
         const pickF = off.slice().sort((x, y) => val(y) - val(x))[0];
         ch = { t: 'af_repl', choice: 'air:' + pickF.id };
       } else break;
@@ -9426,6 +9641,12 @@ const AI = (() => {
         bases.sort((x, y) => hel(y) * 6 - near(y) * 0.3 - (hel(x) * 6 - near(x) * 0.3));
         if (hel(bases[0]) > 0 || (!PR.v82 && s.turn % 3 === 0 && near(bases[0]) <= 8)) doA({ t: 'af_strat', plane: bm.id, hex: bases[0] });   // v0.82: no airfield raids for their own sake; bombers go to the front
       }
+    }
+    // v0.97: a strategic-only bomber (no troop bombing) is never left idle: it raids the nearest enemy city it can reach
+    if (PR.v97 && String(s.scen).startsWith('bw-')) for (const p of fresh().filter(p => E.afNum(p, 't') < 2 && E.afNum(p, 's') >= 4 && (p.fat || 0) <= 1)) {
+      if (F.left <= 0) break;
+      const sc = E.SCEN[s.scen], tg = sc.cities.filter(c => s.owner[K(c.c, c.r)] === foe && clearPath([c.c, c.r])).sort((a, b) => b.vp - a.vp);
+      for (const c of tg) if (!doA({ t: 'af_strat', plane: p.id, hex: [c.c, c.r] }).error) break;
     }
     // 2. strikes with what is left
     for (let n = 0; n < (PR.v82 ? 4 : 2) && F.left > 0; n++) {
@@ -10335,7 +10556,7 @@ const TerrainArt = (() => {
 // ===================== HEX STRIKE UI (formerly Hexfront) =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.96.0', BUILD = '2026-12-30';
+  const VERSION = '0.97.0', BUILD = '2026-12-30';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hex Strike v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {

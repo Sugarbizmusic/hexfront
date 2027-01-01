@@ -1914,7 +1914,17 @@ The checks already exist (ui ~2176–2197, askFirst), but the cover always reads
   tools/v95duel.js against v0.95: 52% and 49% (even). Added because the user asked for the behaviour, not for strength.
   All four stacked in their first, looser form scored 42 wins, so they were tightened.
 
+## v0.97.0 - Army plan for Border War (the player's own method)
+- ai.js armySetup()/armyMoves(), Hard level, bw- scenarios only (PR.v97). Main zone rated from terrain/water/enemy cities/distance; connected chain of positions per zone, filled from the centre outward; side zones about 22% each, the rest and reinforcements to the main zone; line advances in bounds of 5 and falls back when outnumbered; HQs behind each stretch; hurt units sent back to them; guns behind the line; nearby empty enemy cities taken; attacks need 3:1-style odds (2:1 open/reduced/no retreat); a strategic-only bomber raids cities; new planes are chosen for troop bombing.
+- Memory ARMY (side -> scen, t, main, L). Settings are the ar* knobs in KN; test with NP='{"kn":{...}}'.
+- Exam (tools/v97bw.js, new vs v0.96, both seats, 96 unseen games): 54.7% - about even. tools/v97shape.js: line units near the enemy with a friend adjacent 50% vs 35%; alone 36% vs 38%.
+- Tried and worse: fewer side troops, much stronger clustering penalty, no city capture (37%).
+
 ## Backlog (not built)
 - Computer player: British fall-back lines in North Africa and more frequent British attacks.
 - Computer player: flanking groups that aim to cut enemy supply (a first try tested worse and was left out).
 
+- Train the computer player instead of adding hand rules (31 Dec): (1) it tries several plans per turn on a copy of the game and picks the best-scoring one; (2) the scoring is tuned by thousands of self-play games (about 1 s per game, 2 cores); (3) a fixed exam against the current computer must show a clear gain (about 65%+) before shipping; the player's logs are the other test. Start with one scenario type (Border War) and ground moves and attacks only.
+- Add to the training plan: build a "you" sparring partner from the player's logs (measured habits: massing, attack odds, replacements, air and counter-battery use) and train the computer against it. True move-by-move copying needs far more logs than we have.
+- Player habits for the "you" sparring partner, from two Border War games (both 40-6, turn 27; logs in logs/bw-1.json, bw-2.json): ground assaults at 3:1 or better 58 of 60 (computer 4 of about 23); 44 and 32 attacks (computer 14, 11); artillery shells before assaults; replacements 12-13 a game (computer 3-4); bombing sorties 36-40 (computer 19); the computer entrenched 76 and 68 times. Weak-spot focus never fired in game 2.
+- Army plan (v0.97) follow-ups: WW2 maps with their own targets; rebuilds are still few (about 2 a game: one replacement point a turn and headquarters reach); units left alone near the enemy not yet reduced; weak-spot focus and siege rules not revisited.
