@@ -7730,7 +7730,7 @@ const AI = (() => {
   const ENV = (typeof process !== 'undefined' && process.env) ? process.env : {};
   const AI_FLAGS = { noGuard: true, ghosts: true, camp: true, rear: true, line: true };
   if (ENV.NF) for (const f of ENV.NF.split(',').filter(Boolean)) { if (f[0] === '-') delete AI_FLAGS[f.slice(1)]; else AI_FLAGS[f] = true; }
-  const KN = { hqLone: 3, massPen: 3, rearW: 1.2, rearF: 0.25, isoW: 3.5, flankW: 1.0, hqW: 3, hurtW: 4, artT: 3, expW: 0.5, coverW: 1.0, armorSafe: 1.6, cutW: 0.3, minCol: 3, terrW: 1.2, passes: 1, campDecay: 0.85, tiredCost: 0.6, failK: 0.8, advW: 0.12, fatW: 0.8, restW: 0.8, vmIn: 1.8, vmOut: 0.6, vmHold: 0.5, samples: 2, vpW: 4, capW: 6, loneUC: 0.3, loneB: 1.2, trapB: 2, loneTh: 0.4, pocketB: 1.2, pocketTh: 0.5, pocketR: 3, prizeB: 0.8, ctrK: 0.7, hqAir: 2.5, focusW: 0.3, focusR: 7, defRatio: 3, capF: 1.5, bombT: 1, bombR: 3, bombGuns: 1, bombCol: 3, swapN: 1, gunW: 3, arStep: 5, arEdge: 1.15, arSide: 1.5, arBack: 0.65, arCol: 3, arCity: 7, arRatio: 2, arLead: 0, arShare: 0.22, arHurt: 4, arGap: 1, arTired: 2, arForm: 0.4, arDng: 0, arSup: 2, arCityD: 2, arLone: 4, arUntil: 99, arFrom: 1, avenues: 1, sepL: 4, envelop: 1, swap: 1 };
+  const KN = { hqLone: 3, massPen: 3, rearW: 1.2, rearF: 0.25, isoW: 3.5, flankW: 1.0, hqW: 3, hurtW: 4, artT: 3, expW: 0.5, coverW: 1.0, armorSafe: 1.6, cutW: 0.3, minCol: 3, terrW: 1.2, passes: 1, campDecay: 0.85, tiredCost: 0.6, failK: 0.8, advW: 0.12, fatW: 0.8, restW: 0.8, vmIn: 1.8, vmOut: 0.6, vmHold: 0.5, samples: 2, vpW: 4, capW: 6, loneUC: 0.3, loneB: 1.2, trapB: 2, loneTh: 0.4, pocketB: 1.2, pocketTh: 0.5, pocketR: 3, prizeB: 0.8, ctrK: 0.7, hqAir: 2.5, focusW: 0.3, focusR: 7, defRatio: 3, capF: 1.5, bombT: 1, bombR: 3, bombGuns: 1, bombCol: 3, swapN: 1, gunW: 3, arStep: 5, arEdge: 1.15, arSide: 1.5, arBack: 0.65, arCol: 3, arCity: 7, arRatio: 2, arLead: 0, arShare: 0.22, arHurt: 4, arGap: 1, arTired: 2, arForm: 0.4, arDng: 0, arSup: 2, arCityD: 2, arLone: 4, arUntil: 99, arFrom: 1, arHoles: 1, arWall: 2, arArm: 6, arSafe: 1, arGuns: 1, arClose: 1, avenues: 1, sepL: 4, envelop: 1, swap: 1 };
   if (ENV.NK) Object.assign(KN, JSON.parse(ENV.NK));
   const DANGER_K = KN.DK ?? 0.7, GUARD_K = KN.GK ?? 0.6;
   const E = (typeof Engine !== 'undefined') ? Engine : require('./engine.js');
@@ -8721,7 +8721,7 @@ const AI = (() => {
         const ringRisk = PR.v82 && loneT ? group.reduce((a, z) => a + (z.risk || 0), 0) * 0.25 : 0;
         const trapped = loneT && !canRetreat(s, tgt, blocked, myPos);
         const score = r.ev - group.length * P_.unitCost * (loneT ? kn('loneUC') : 1) - expo * KN.expW - tired + (loneT ? kn('loneB') / tkk : 0) + (trapped ? kn('trapB') / tkk : 0) - ringRisk + targetBonus(ctx, tgt);
-        if (!best || score > best.score) best = { score, ev: r.ev, members: group.slice() };
+        if (!best || score > best.score) best = { score, ev: r.ev, members: group.slice(), trap: group.length > 1 && !canRetreat(s, tgt, blocked, myPos) };
       }
       return best;
     }
@@ -8738,6 +8738,12 @@ const AI = (() => {
         if (r < (t.steps < 2 ? kn('arRatio') - 1 : kn('arRatio'))) continue;
         if (ctx.depth(t.c, t.r) > army.L[army.zl(Math.round(ctx.along(t.c, t.r)))] + 5) continue;
         odds = true;
+        const behind = E.vp(s, side) < E.vp(s, E.other(side)) - (s.turn > 16 ? 2 : 6);
+        if (kn('arSafe') && !g.trap && !behind) {
+          const friends = mine.map(o => { const mm = g.members.find(x => x.u.id === o.id); return { id: o.id, p: mm ? P(mm.k) : P(plan.get(o.id) || K(o.c, o.r)) }; });
+          const stranded = g.members.filter(mm => mm.k !== K(mm.u.c, mm.u.r) && !E.TYPES[mm.u.type].range && (ctx.threatN.get(mm.k) || 0) >= 2 && !friends.some(f => f.id !== mm.u.id && E.dist(f.p, P(mm.k)) === 1));
+          if (stranded.length) continue;
+        }
       }
       const quiet = (PR.v78 && PASSIVE[side] && PASSIVE[side].q >= 2) ? Math.min(PASSIVE[side].q - 1, 3) * 0.15 : 0;
       const lt = (PR.v80 && !PR.y1 && ctx.lone && ctx.lone.has(t.id) ? kn('loneTh') : 1) * (ctx.pocket.has(t.id) ? kn('pocketTh') : 1) * (ctx.counter ? kn('ctrK') : 1);
@@ -8854,20 +8860,29 @@ const AI = (() => {
         if (!anchor) return [];
         const chain = [anchor.k], has = new Set(chain), need = step > 1 ? Math.max(3, Math.ceil(ls.length / 2)) : ls.length + 2;
         const ends = [anchor.k, anchor.k];   // the low and the high end
+        let holes = 0; const maxHoles = (step > 1 ? 1 : 2) * kn('arHoles');
+        const wall = k => E.hexInfo(m, k).impass || m.terr[k] === 'm';
         while (chain.length < need) {
           let best = null;
           for (let e = 0; e < 2; e++) {
             const from = P(ends[e]), dir = e ? 1 : -1;
             for (const k of land) {
-              const h = P(k), dist = E.dist(from, h); if (dist < 1 || dist > 2 || has.has(k) || ctx.enemyAt.has(k)) continue;
+              const h = P(k), dist = E.dist(from, h); if (dist < 1 || dist > (holes < maxHoles ? 2 : 1) || has.has(k) || ctx.enemyAt.has(k)) continue;
               const dl = (ctx.along(...h) - ctx.along(...from)) * dir; if (dl <= 0 || dl > 1.5) continue;
               if (Math.abs(dep(k) - d) > 3 || Math.abs(dep(k) - ctx.depth(...from)) > 1) continue;
-              const v = value(k) - (dist - 1) * 2 - Math.abs(chain.length % 2 - e) * 0.5;
+              const v = value(k) - (dist - 1) * 7 - Math.abs(chain.length % 2 - e) * 0.5;
               if (!best || v > best.v) best = { k, v, e };
             }
           }
           if (!best) break;
+          if (E.dist(P(ends[best.e]), P(best.k)) > 1) holes++;
           chain.push(best.k); has.add(best.k); ends[best.e] = best.k;
+        }
+        // an end that is a hex or two short of a mountain runs on to it, so the flank leans on something
+        for (let e = 0; e < 2; e++) for (let i = 0; i < kn('arWall') && !wall(ends[e]); i++) {
+          const nxt = E.nbrs(m, ...P(ends[e])).map(([c, r]) => K(c, r)).filter(k => !has.has(k) && !E.hexInfo(m, k).impass && !ctx.enemyAt.has(k) && (ctx.along(...P(k)) - ctx.along(...P(ends[e]))) * (e ? 1 : -1) > 0);
+          const hill = nxt.find(k => m.terr[k] === 'm') || nxt.find(k => E.nbrs(m, ...P(k)).some(([c, r]) => m.terr[K(c, r)] === 'm'));
+          if (!hill) break; chain.push(hill); has.add(hill); ends[e] = hill;
         }
         return chain.map(k => ({ k, z }));
       };
@@ -8967,21 +8982,45 @@ const AI = (() => {
       // 3. the line: a thin connected screen in the side zones, everyone else (capital reserve and reinforcements) in the main zone
       const pool = mine.filter(u => free(u) && armyLine(u) && !(m.cities[K(u.c, u.r)] && s.owner[K(u.c, u.r)] === side && m.cities[K(u.c, u.r)].cap && (ctx.cityThreat[K(u.c, u.r)] || 0) > 0));
       const total = pool.length, sideMax = Math.max(2, Math.round(total * kn('arShare')));
-      const place = (slots, max) => {
+      // who belongs where: infantry holds the front, mechanised can hold or flank, armour waits behind unless the ground shelters it
+      const rank = (u, sl, front) => {
+        const strong = E.hexInfo(m, sl.k).def >= 2 && nearFoe(P(sl.k)) >= 3;
+        if (front) return u.type === 'inf' ? 0 : u.type === 'mech' ? 1 : u.type === 'arm' ? (strong ? 1.5 : kn('arArm')) : 3;
+        return u.type === 'arm' ? 0 : u.type === 'mech' ? 1 : u.type === 'rcn' ? 2 : kn('arArm') * 0.7;
+      };
+      const place = (slots, max, front) => {
         let n = 0;
         for (const sl of slots) {
           if (n >= max) break;
           const dm = walk(sl.k); let best = null;
-          for (const u of pool) if (free(u)) { const d = dm.get(K(u.c, u.r)); if (d != null) { const v = d - (u.steps >= 2 ? 0.5 : 0); if (!best || v < best.v) best = { u, v }; } }
+          for (const u of pool) if (free(u)) { const d = dm.get(K(u.c, u.r)); if (d != null) { const v = d - (u.steps >= 2 ? 0.5 : 0) + rank(u, sl, front); if (!best || v < best.v) best = { u, v }; } }
           if (!best) break;
           n++; step(best.u, sl.k, dm, 'army');
         }
       };
-      for (const z of zOrder.slice(1)) place(A.slotsFor(z, L[z], 2), sideMax);
-      place(A.slotsFor(main, L[main], 1), 99);
-      place(A.slotsFor(main, Math.max(A.capD, L[main] - 2), 2), 99);      // second line: the fresh troops behind the front
-      for (const z of zOrder.slice(1)) place(A.slotsFor(z, Math.max(A.capD, L[z] - 1), 2), 99);
+      for (const z of zOrder.slice(1)) place(A.slotsFor(z, L[z], 2), sideMax, true);
+      place(A.slotsFor(main, L[main], 1), 99, true);
+      place(A.slotsFor(main, Math.max(A.capD, L[main] - 2), 2), 99, false);      // second line: armour ready to react or flank
+      for (const z of zOrder.slice(1)) place(A.slotsFor(z, Math.max(A.capD, L[z] - 1), 2), 99, false);
+      // close up: a front unit left with nobody beside it shifts next to a neighbour if it can without losing its place
+      const posOf = o => plan.get(o.id) || K(o.c, o.r);
+      if (kn('arClose')) for (const u of mine.filter(u => armyLine(u) && SRC.get(u.id) === 'army' && plan.has(u.id))) {
+        const cur = plan.get(u.id), others = mine.filter(o => o !== u && armyLine(o)).map(o => P(posOf(o)));
+        const beside = h => others.filter(o => E.dist(o, h) === 1).length;
+        const here = P(cur), nf = nearFoe(here); if (nf > 5 || beside(here)) continue;
+        let best = null;
+        for (const k of reach.get(u.id).keys()) {
+          if (taken.has(k)) continue; const h = P(k);
+          if (E.dist(h, here) > 2 || !beside(h) || nearFoe(h) < Math.min(2, nf)) continue;
+          const v = E.hexInfo(m, k).def * 2 + (m.river.has(k) ? 1 : 0) - E.dist(h, here) + Math.min(2, beside(h));
+          if (!best || v > best.v) best = { k, v };
+        }
+        if (best) { taken.delete(cur); taken.add(best.k); plan.set(u.id, best.k); }
+      }
       // 4. guns: in range of the enemy ahead but never in contact, else up behind the main line
+      // screened: one of our line units is close by and nearer the enemy than the gun is
+      const screened = h => { const nf = nearFoe(h); return mine.some(o => { if (!armyLine(o)) return false; const p = P(posOf(o)); return E.dist(p, h) <= 2 && nearFoe(p) < nf; }); };
+      const risky = (k, h) => E.hexInfo(m, k).def >= 2 && nearFoe(h) >= 3;   // good ground with room: worth a shot, or holding a gap
       const guns = mine.filter(u => free(u) && E.TYPES[u.type].range && !E.TYPES[u.type].air && !['drn', 'msl', 'hel'].includes(E.TYPES[u.type].sym));
       for (let i = 0; i < guns.length; i++) {
         const u = guns[i], R = E.TYPES[u.type].range, z = i % 3 === 2 ? zOrder[1] : main;
@@ -8990,10 +9029,22 @@ const AI = (() => {
         for (const k of [cur, ...reach.get(u.id).keys()]) {
           if (k !== cur && taken.has(k)) continue; const d = dm.get(k); if (d == null) continue;
           const h = P(k), nf = nearFoe(h); const hits = nf >= 2 && nf <= R;
-          const v = (hits ? 20 : -d * 2) - (nf <= 1 ? 30 : 0) + E.hexInfo(m, k).def + (k === cur ? 0.5 : 0) - (ctx.supply && !ctx.supply.has(k) ? 8 : 0);
+          const safe = !kn('arGuns') || screened(h);
+          const v = (hits && safe ? 20 : hits && risky(k, h) ? 8 : -d * 2) - (!safe && nf <= 5 && !risky(k, h) ? 14 : 0) - (nf <= 1 ? 30 : 0) + E.hexInfo(m, k).def + (k === cur ? 0.5 : 0) - (ctx.supply && !ctx.supply.has(k) ? 8 : 0);
           if (!best || v > best.v) best = { k, v };
         }
         used.add(u.id); if (best && best.k !== cur) { plan.set(u.id, best.k); taken.add(best.k); SRC.set(u.id, 'army'); }
+      }
+      if (kn('arGuns')) for (const u of mine.filter(u => E.TYPES[u.type].range && !E.TYPES[u.type].air && !['drn', 'msl', 'hel'].includes(E.TYPES[u.type].sym))) {
+        const at = posOf(u), ok = k => { const h = P(k); return nearFoe(h) > 4 || screened(h) || risky(k, h); };
+        if (ok(at)) continue;
+        let best = null;
+        for (const k of [K(u.c, u.r), ...reach.get(u.id).keys()]) {
+          if (k !== K(u.c, u.r) && taken.has(k)) continue; const h = P(k), nf = nearFoe(h);
+          const v = (ok(k) ? 100 : 0) + Math.min(nf, E.TYPES[u.type].range + 1) * 3 + E.hexInfo(m, k).def;
+          if (!best || v > best.v) best = { k, v };
+        }
+        if (best && best.k !== at) { taken.delete(at); taken.add(best.k); if (best.k === K(u.c, u.r)) plan.delete(u.id); else { plan.set(u.id, best.k); SRC.set(u.id, 'army'); } used.add(u.id); }
       }
     }
 
@@ -9719,7 +9770,6 @@ const AI = (() => {
   return api;
 })();
 if (typeof module !== 'undefined') module.exports = AI;
-
 </script>
 <script>
 // generated by tools/sprites.py from art/*.png
@@ -10556,7 +10606,7 @@ const TerrainArt = (() => {
 // ===================== HEX STRIKE UI (formerly Hexfront) =====================
 (() => {
   const E = Engine, K = E.K, P = E.P;
-  const VERSION = '0.97.0', BUILD = '2026-12-30';
+  const VERSION = '0.98.0', BUILD = '2027-01-02';
   const S = 30, SQ3 = Math.sqrt(3), SAVE_KEY = 'hexfront.v1';
   try { console.info(`Hex Strike v${VERSION} (${BUILD})`); } catch (e) { /* ignore */ }
   const THEMES = {

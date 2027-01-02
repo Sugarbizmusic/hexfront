@@ -1920,6 +1920,17 @@ The checks already exist (ui ~2176–2197, askFirst), but the cover always reads
 - Exam (tools/v97bw.js, new vs v0.96, both seats, 96 unseen games): 54.7% - about even. tools/v97shape.js: line units near the enemy with a friend adjacent 50% vs 35%; alone 36% vs 38%.
 - Tried and worse: fewer side troops, much stronger clustering penalty, no city capture (37%).
 
+## v0.98.0 (2027-01-02) - computer army plan: line, depth, screened guns, safer counterattacks (ai.js, Border War only)
+Built from the player's v0.97 game, with his amendments.
+- Line: planned positions touch; at most 2 one-hex holes in the main line and 1 in a side screen (knob arHoles), only if the ground is worth it. Line ends run up to 2 hexes on to a mountain (arWall); not guaranteed. A front unit left with no neighbour shifts next to one if it can (arClose).
+- Depth: infantry, then mechanised, take the front; armour waits in the second line unless the front hex is strong and 3+ from the enemy (arArm). Mechanised can do either.
+- Guns: need a line unit within 2 and nearer the enemy. Exception: strong ground 3+ from the enemy (arGuns).
+- Counterattacks: skipped if a unit that moved in would be left without a neighbour among 2+ enemies, unless the defender cannot retreat or the side is behind on VP (arSafe).
+Test games (computer v computer, fog, light): units near the enemy touching a friend 50% -> 62%, alone 34% -> 28%; guns near the enemy with no screen 75% -> 18%, guns lost per game 1.25 -> 0.33.
+Head to head against v0.97: 44.8% (96 games) and 42.2% (96 games), so slightly WORSE as a computer-v-computer score. Tried 10 setting changes; none clearly better (best 47.4% on 96 games, within noise). Not tested against a human.
+Source note: the working source was lost in a container restart; engine.js and ai.js were re-extracted from the released v0.97 page. The rule test scripts were lost and not rerun (engine unchanged).
+Open: still 28% of units near the enemy are alone; recover the win score (advance pace, city taking).
+
 ## Backlog (not built)
 - Computer player: British fall-back lines in North Africa and more frequent British attacks.
 - Computer player: flanking groups that aim to cut enemy supply (a first try tested worse and was left out).
